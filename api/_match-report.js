@@ -1,0 +1,50 @@
+// ═══════════════════════════════════════════════════════════════
+//  খেলা শেষের বাংলা ম্যাচ রিপোর্ট, AI দিয়ে প্রাণবন্ত করে লেখা (প্রতি ম্যাচে একবার, তারপর জমা)
+//  report.js-এর তথ্যভিত্তিক খসড়া (গোল, কার্ড, পরিসংখ্যান, রেটিং) আর ম্যাচের মূল তথ্য AI-কে দেওয়া হয়;
+//  AI শুধু সেই তথ্য দিয়ে পত্রিকার খেলার পাতার মতো লেখে। জমা থাকে api_cache-এর mrep:<ম্যাচ id>-এ।
+//  AI বন্ধ / ব্যর্থ হলে null, তখন সাইট খসড়াটাই দেখায়।
+// ═══════════════════════════════════════════════════════════════
+import { matchReport } from "../src/report.js";
+import { clubBn } from "../src/clubsBn.js";
+import { bnPlayer } from "../src/playersBn.js";
+import { writeReport } from "./_ask-ai.js";
+
+const base = () => (process.env.SUPABASE_URL || "").replace(/\/$/, "");
+const H = () => ({ apikey: process.env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": "application/json" });
+const get = (p) => fetch(`${base()}/rest/v1/${p}`, { headers: H() }).then((r) => (r.ok ? r.json() : [])).catch(() => []);
+const tn = (t) => t?.name_bn || clubBn(t?.short_en) || clubBn(t?.name_en) || t?.short_en || t?.name_en || "";
+
+// জমা থাকা রিপোর্ট (শুধু পড়া; page.js গুগলের জন্য এটা ব্যবহার করে)
+export async function cachedReport(id) {
+  const [row] = await get(`api_cache?key=eq.mrep%3A${id}&select=data`);
+  return row?.data?.paras?.length ? row.data : null;
+}
+
+const inflight = new Map();
+export async function aiMatchReport(id) {
+  const have = await cachedReport(id);
+  if (have) return have;
+  if (inflight.has(id)) return inflight.get(id);
+  const job = (async () => {
+    const T = "name_en,short_en,name_bn";
+    const [m] = await get(`matches?select=id,utc_date,status,home_score,away_score,pen_home,pen_away,stage,competition_code,group_name,home:teams!matches_home_fk(${T}),away:teams!matches_away_fk(${T}),competition:competitions(name_bn,name_en)&id=eq.${id}`);
+    if (!m || m.status !== "FINISHED" || m.home_score == null) return null;
+    const [L] = await get(`match_live?select=events,stats,players,lineups&match_id=eq.${id}`);
+    if (!L?.events) return null;
+    const comp = m.competition_code === "BAN" && m.group_name ? `বাংলাদেশ · ${m.group_name}` : m.competition?.name_bn || m.competition?.name_en || "";
+    const draft = matchReport(m, L, { tn, pn: (n) => bnPlayer(n, "bn") || n, comp });
+    if (!draft) return null;
+    const facts = {
+      competition: comp, stage: m.stage || null, home: tn(m.home), away: tn(m.away),
+      score: `${m.home_score}-${m.away_score}`, ...(m.pen_home != null && m.pen_away != null ? { penalties: `${m.pen_home}-${m.pen_away}` } : {}),
+      draft_title: draft.title, draft: draft.paras,
+    };
+    const out = await writeReport(facts);
+    if (!out) return null;
+    await fetch(`${base()}/rest/v1/api_cache?on_conflict=key`, { method: "POST", headers: { ...H(), Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify({ key: `mrep:${id}`, data: { ...out, at: new Date().toISOString() }, updated_at: new Date().toISOString() }) }).catch(() => {});
+    return out;
+  })().finally(() => setTimeout(() => inflight.delete(id), 1000));
+  inflight.set(id, job);
+  return job;
+}
