@@ -64,7 +64,7 @@ class Guard extends React.Component {
   static getDerivedStateFromError(err) { return { err }; }
   componentDidCatch(err, info) {
     // পুরোনো সংস্করণের ফাইল না পাওয়া: নতুন সংস্করণে নিজে থেকে ফেরা (২ মিনিটে একবার)
-    if (/dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk/i.test(String(err?.message || err))) {
+    if (/dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk|Unable to preload CSS|Loading CSS chunk/i.test(String(err?.message || err))) {
       const last = +(sessionStorage.getItem("kk_chunk_reload") || 0);
       if (Date.now() - last > 120000) { try { sessionStorage.setItem("kk_chunk_reload", String(Date.now())); } catch { /* ignore */ } location.reload(); return; }
     }
