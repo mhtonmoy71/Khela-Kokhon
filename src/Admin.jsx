@@ -382,6 +382,40 @@ function AdminLeague({ fetchQ, id, onBack, openPerson }) {
   );
 }
 // ── কোচের নাম ঠিক করা: উৎস দেরিতে বদলালে নিজে নাম বসানো (সাইটে ১০ মিনিটের মধ্যে দেখায়) ──
+// ── নোটিফিকেশনের হিসাব: আজ আর ৭ দিনে কয়টা পৌঁছাল, কয়টা ব্যর্থ, কয়টা বাদ ──
+const PUSH_KIND = { goal: "গোল", start: "ম্যাচ শুরু", end: "ম্যাচ শেষ", day: "আজ প্রিয় দলের খেলা", pred: "প্রেডিকশনের রিমাইন্ডার", predres: "প্রেডিকশনের ফল", daily: "দৈনিক চ্যালেঞ্জ", news: "ঘোষণা", alert: "অ্যাডমিন সতর্কবার্তা", other: "অন্যান্য" };
+function PushStats({ s }) {
+  if (!s) return null;
+  const n = (x) => num(x ?? 0, "bn");
+  const rate = (t) => (t.ok + t.fail ? `${n(Math.round((t.ok / (t.ok + t.fail)) * 100))}%` : "—");
+  const kinds = Object.entries(s.kinds || {}).sort((a, b) => b[1].ok - a[1].ok);
+  const max = Math.max(1, ...(s.days || []).map((d) => d.ok + d.fail));
+  return (
+    <>
+      <div className="adm-h">নোটিফিকেশন পাঠানোর হিসাব</div>
+      <div className="adm-grid">
+        <div className="card adm-tile"><b>{n(s.today.ok)}</b><span>আজ পৌঁছেছে{s.today.fail ? ` · ${n(s.today.fail)} ব্যর্থ` : ""}</span></div>
+        <div className="card adm-tile"><b>{n(s.week.ok)}</b><span>৭ দিনে পৌঁছেছে · সফল {rate(s.week)}</span></div>
+        <div className="card adm-tile"><b>{n(s.week.fail)}</b><span>৭ দিনে ব্যর্থ</span></div>
+        <div className="card adm-tile"><b>{n(s.week.gone)}</b><span>৭ দিনে বাদ (অ্যাপ মুছেছেন বা নোটিফিকেশন বন্ধ)</span></div>
+      </div>
+      {s.days?.length > 0 && (
+        <div className="card adm-list">{s.days.map((d) => (
+          <div key={d.d} className="adm-user"><div style={{ flex: 1 }}><b>{(() => { const [, mo, dd] = d.d.split("-").map(Number); return `${n(dd)} ${["জানু", "ফেব্রু", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টে", "অক্টো", "নভে", "ডিসে"][mo - 1]}`; })()}</b>
+            <div style={{ height: 6, borderRadius: 3, background: "var(--line)", marginTop: 6, overflow: "hidden" }}><div style={{ height: "100%", width: `${((d.ok + d.fail) / max) * 100}%`, background: d.fail ? "linear-gradient(90deg, var(--brand, #0a7a52) " + Math.round((d.ok / (d.ok + d.fail || 1)) * 100) + "%, #e53935 0)" : "var(--brand, #0a7a52)" }} /></div></div>
+            <small className="muted" style={{ marginLeft: 12, whiteSpace: "nowrap" }}>{n(d.ok)} পৌঁছেছে{d.fail ? ` · ${n(d.fail)} ব্যর্থ` : ""}{d.gone ? ` · ${n(d.gone)} বাদ` : ""}</small></div>
+        ))}</div>
+      )}
+      {kinds.length > 0 && (
+        <div className="card adm-list" style={{ marginTop: 8 }}>{kinds.map(([k, c]) => (
+          <div key={k} className="adm-user"><div><b>{PUSH_KIND[k] || k}</b></div><small className="muted">{n(c.ok)} পৌঁছেছে{c.fail ? ` · ${n(c.fail)} ব্যর্থ` : ""}{c.gone ? ` · ${n(c.gone)} বাদ` : ""}</small></div>
+        ))}</div>
+      )}
+      {!s.week.ok && !s.week.fail && !s.week.gone && <div className="card empty">হিসাব রাখা শুরু হয়েছে; প্রথম নোটিফিকেশন যাওয়ার পর এখানে দেখাবে।</div>}
+    </>
+  );
+}
+
 function AdminCoach({ call, fetchQ, toast }) {
   const [teams, setTeams] = useState(null);
   const [fix, setFix] = useState(null);
@@ -571,6 +605,7 @@ function AdminApp({ user, toast, goProfile, onExit }) {
         {tile(num(d.pred24 ?? 0, "bn"), `২৪ ঘণ্টায় প্রেডিকশন (মোট ${num(d.predAll ?? 0, "bn")})`)}
         {tile(num(d.pushUsers ?? 0, "bn"), "নোটিফিকেশন চালু")}
       </div>
+      <PushStats s={d.pushStats} />
       <div className="adm-h">গত ৭ দিন: প্রেডিকশন</div>
       <div className="card adm-chart">{bars("preds", maxP, "p")}</div>
     </>

@@ -323,6 +323,21 @@ export function slim(f) {
 export const VAPID_PUBLIC = "BFMXdQT5h_0cIPpPhwS5-piYi92NJHudRI63NzcxCBfCDO1JD2pK_DC-njO_aQx1DRVWsx4LKhSNs-62SRrl9OM";
 const BN_D = "০১২৩৪৫৬৭৮৯", bnN = (n) => String(n).replace(/\d/g, (d) => BN_D[d]);
 const tnm = (t) => t?.name_bn || t?.short_en || t?.name_en || "";
+// ── নোটিফিকেশনের হিসাব (অ্যাডমিন → ওভারভিউ): দিনে একটা সারি, api_cache-এর push_stats:<বাংলাদেশের তারিখ> ──
+//    ok = পৌঁছেছে (পুশ সার্ভার নিয়েছে), gone = অ্যাপ মুছে ফেলা / নোটিফিকেশন বন্ধ (সাবস্ক্রিপশন বাদ), fail = অন্য কারণে ব্যর্থ
+const pushTally = () => ({});
+const tallyAdd = (t, kind, k) => { const o = (t[kind || "other"] ||= { ok: 0, fail: 0, gone: 0 }); o[k]++; };
+async function savePushTally(t) {
+  if (!Object.keys(t).length) return;
+  try {
+    const key = `push_stats:${new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10)}`;
+    const [row] = await sb(`api_cache?key=eq.${encodeURIComponent(key)}&select=data`);
+    const d = row?.data || {};
+    for (const [kind, c] of Object.entries(t)) { const o = (d[kind] ||= { ok: 0, fail: 0, gone: 0 }); o.ok += c.ok; o.fail += c.fail; o.gone += c.gone; }
+    await sb("api_cache?on_conflict=key", { method: "POST", body: { key, data: d, updated_at: new Date().toISOString() }, prefer: "resolution=merge-duplicates,return=minimal" });
+  } catch { /* হিসাব রাখা না গেলেও নোটিফিকেশন যাওয়া থামে না */ }
+}
+
 async function sendPushes(notes) {
   if (!notes.length || !process.env.VAPID_PRIVATE_KEY) return 0;
   // একই ঘটনা দুবার না যায়: push_log-এ আগে দাবি করে নেওয়া (unique match_id+ev)
@@ -347,6 +362,7 @@ async function sendPushes(notes) {
   const dead = [];
   let sent = 0;
   const jobs = [];
+  const tally = pushTally();
   for (const n of todo) {
     const who = new Set([
       ...fans.filter((f) => f.team_id === n.hid || f.team_id === n.aid).map((f) => f.user_id),
@@ -363,10 +379,11 @@ async function sendPushes(notes) {
     for (const sub of subs.filter((x) => who.has(x.user_id) && (x.prefs?.[n.kind] ?? true))) {
       jobs.push(webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
         JSON.stringify({ title: n.title, body: n.body, url: `/match/${n.mid}`, tag: `m${n.mid}-${n.kind}` }), { TTL: n.kind === "goal" ? 600 : 1800, urgency: "high" })
-        .then(() => { sent++; }, (e) => { if (e?.statusCode === 404 || e?.statusCode === 410) dead.push(sub.id); }));
+        .then(() => { sent++; tallyAdd(tally, n.kind, "ok"); }, (e) => { if (e?.statusCode === 404 || e?.statusCode === 410) { dead.push(sub.id); tallyAdd(tally, n.kind, "gone"); } else tallyAdd(tally, n.kind, "fail"); }));
     }
   }
   await Promise.all(jobs);
+  await savePushTally(tally);
   if (dead.length) await sb(`push_subs?id=in.(${dead.join(",")})`, { method: "DELETE", prefer: "return=minimal" }).catch(() => {});
   return sent;
 }
@@ -451,10 +468,11 @@ export async function pushToUsers(items) {
   const subs = await sb(`push_subs?select=id,user_id,endpoint,p256dh,auth,prefs&user_id=in.(${users.join(",")})`);
   const { default: webpush } = await import("web-push");
   webpush.setVapidDetails("https://khelakokhon.com", VAPID_PUBLIC, process.env.VAPID_PRIVATE_KEY);
-  let sent = 0; const dead = [];
+  let sent = 0; const dead = []; const tally = pushTally();
   await Promise.all(todo.flatMap((n) => subs.filter((x) => x.user_id === n.uid && (x.prefs?.[n.kind] ?? true)).map((x) =>
     webpush.sendNotification({ endpoint: x.endpoint, keys: { p256dh: x.p256dh, auth: x.auth } }, JSON.stringify({ title: n.title, body: n.body, url: n.url, tag: n.tag }), { TTL: 3600 })
-      .then(() => { sent++; }, (e) => { if (e?.statusCode === 404 || e?.statusCode === 410) dead.push(x.id); }))));
+      .then(() => { sent++; tallyAdd(tally, n.kind, "ok"); }, (e) => { if (e?.statusCode === 404 || e?.statusCode === 410) { dead.push(x.id); tallyAdd(tally, n.kind, "gone"); } else tallyAdd(tally, n.kind, "fail"); }))));
+  await savePushTally(tally);
   if (dead.length) await sb(`push_subs?id=in.(${[...new Set(dead)].join(",")})`, { method: "DELETE", prefer: "return=minimal" }).catch(() => {});
   return sent;
 }

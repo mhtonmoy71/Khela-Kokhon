@@ -179,6 +179,17 @@ async function leagueDetail(id) {
   return { ok: true, league: { id: l.id, name: l.name, code: l.code, at: l.created_at || null, owner: names[leagueOwner(l)] || null }, rows };
 }
 
+// নোটিফিকেশনের হিসাব: গত ৭ দিন (বাংলাদেশের তারিখ ধরে), দিনে দিনে আর ধরন ধরে (live.js লিখে রাখে)
+async function pushStats() {
+  const days = [...Array(7)].map((_, i) => new Date(Date.now() + 6 * 3600000 - i * 86400000).toISOString().slice(0, 10));
+  const rows = await get(`api_cache?key=in.(${days.map((d) => `push_stats:${d}`).join(",")})&select=key,data`);
+  const byDay = Object.fromEntries((Array.isArray(rows) ? rows : []).map((r) => [r.key.slice(11), r.data || {}]));
+  const sum = (list) => { const t = { ok: 0, fail: 0, gone: 0 }; for (const d of list) for (const c of Object.values(d)) { t.ok += c.ok || 0; t.fail += c.fail || 0; t.gone += c.gone || 0; } return t; };
+  const kinds = {};
+  for (const d of Object.values(byDay)) for (const [k, c] of Object.entries(d)) { const o = (kinds[k] ||= { ok: 0, fail: 0, gone: 0 }); o.ok += c.ok || 0; o.fail += c.fail || 0; o.gone += c.gone || 0; }
+  return { today: sum([byDay[days[0]] || {}]), week: sum(Object.values(byDay)), kinds, days: days.map((d) => ({ d, ...sum([byDay[d] || {}]) })).reverse() };
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const token = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
@@ -333,6 +344,7 @@ export default async function handler(req, res) {
       users: au.length, users7: au.filter((u) => Date.parse(u.created_at) >= Date.parse(week)).length, users24: au.filter((u) => Date.parse(u.created_at) >= Date.parse(day)).length,
       active7: au.filter((u) => u.last_sign_in_at && Date.parse(u.last_sign_in_at) >= Date.parse(week)).length,
       pushUsers: new Set(subs.map((x) => x.user_id)).size, pushDevices: subs.length,
+      pushStats: await pushStats(),
       pred24, predAll, leagues, liveNow, af,
       // লাইভ আপডেট: শেষ কখন কোনো ম্যাচের বিস্তারিত হালনাগাদ হয়েছে
       live: lastLive[0] ? { at: lastLive[0].updated_at } : null,
