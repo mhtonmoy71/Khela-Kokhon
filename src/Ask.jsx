@@ -201,7 +201,7 @@ function AskPage({ teams, preds, onOpen, chat, setChat }) {
     try {
       const u = chip ? null : await understand(t);
       if (u?.action === "reply") {
-        setChat((c) => [...c, { text: u.reply, matches: [], chips: HELP_CHIPS[lang === "bn" ? "bn" : "en"].slice(0, 4), ctx }]);
+        setChat((c) => [...c, { text: u.reply, matches: [], chips: u.suggestions?.length ? u.suggestions : HELP_CHIPS[lang === "bn" ? "bn" : "en"].slice(0, 4), ctx }]);
         if (sound) chime();
         setBusy(false);
         return;
