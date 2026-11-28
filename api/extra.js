@@ -2,12 +2,12 @@ import { createHash } from "node:crypto";
 import { askAI } from "./_ask-ai.js";
 // ═══════════════════════════════════════════════════════════════
 //  /api/extra — দরকার পড়লে football-data.org থেকে আনে, তারপর Supabase-এ জমিয়ে রাখে
-//    ?type=team&id=86        → দলের খেলোয়াড় তালিকা, কোচ, মাঠ (৭ দিন জমা থাকে)
+//    ?type=team&id=86        → দলের খেলোয়াড় তালিকা, কোচ, মাঠ (১ দিন জমা থাকে)
 //    ?type=h2h&match=123456  → দুই দলের আগের মুখোমুখি লড়াই (৩ দিন জমা থাকে)
 //    ?type=crest&u=<লিংক>    → দলের লোগো নিজের ঠিকানা দিয়ে (শেয়ার-কার্ডের ছবির জন্য)
-//    ?type=player&id=44      → খেলোয়াড়ের পরিচয় আর এই মৌসুমের হিসাব (২ দিন জমা থাকে)
+//    ?type=player&id=44      → খেলোয়াড়ের পরিচয় আর এই মৌসুমের হিসাব (১ দিন জমা থাকে)
 //    ?type=photos&team=86    → স্কোয়াডের সবার ছোট ছবি; ?type=photos&ids=1,2 → নির্দিষ্ট খেলোয়াড়দের
-//    ?type=players           → ছয় লিগের সব খেলোয়াড়ের তালিকা (সার্চের জন্য, সপ্তাহে একবার নতুন)
+//    ?type=players           → ছয় লিগের সব খেলোয়াড়ের তালিকা (সার্চের জন্য, দুই দিনে একবার নতুন)
 //    ?type=quizseed          → কুইজের প্রশ্ন ডেটাবেসে তোলে (আগে থাকলে কিছু বদলায় না)
 //    ?type=ask (POST)        → জিজ্ঞেস করুন: আগের কথা মিলিয়ে প্রশ্ন বোঝা (_ask-ai.js)
 //  একই জিনিস বারবার চাইলে football-data-এ আর যায় না, তাই ফ্রি সীমার মধ্যে থাকে।
@@ -183,7 +183,7 @@ async function fetchPlayer(id, club) {
 
 // ── ছয় লিগের সব খেলোয়াড় (সার্চের জন্য) ──
 // football-data-র /competitions/{code}/teams একবারেই লিগের সব দল আর পুরো স্কোয়াড দেয়: মোট ৬টা অনুরোধ।
-// তালিকা সপ্তাহে একবার নতুন করে বানানো হয় (কেউ সার্চ খুললে); সঙ্গে প্রতিটা দলের স্কোয়াডও জমা হয় (team:<id>)।
+// তালিকা দুই দিনে একবার নতুন করে বানানো হয় (কেউ সার্চ খুললে); সঙ্গে প্রতিটা দলের স্কোয়াডও জমা হয় (team:<id>)।
 const ALL_COMPS = ["PL", "PD", "BL1", "SA", "FL1", "CL"];
 async function allPlayers(req, res) {
   const [c] = await sb(`api_cache?key=eq.players%3Aall&select=data,updated_at`);
@@ -191,7 +191,7 @@ async function allPlayers(req, res) {
     res.setHeader("Cache-Control", fresh ? "public, s-maxage=21600, stale-while-revalidate=604800" : "public, s-maxage=300");
     return res.status(200).json({ ok: true, data });
   };
-  if (c && Date.now() - new Date(c.updated_at).getTime() < 7 * DAY) return send(c.data, true);
+  if (c && Date.now() - new Date(c.updated_at).getTime() < 2 * DAY) return send(c.data, true);
 
   const h = { headers: { "X-Auth-Token": process.env.FD_KEY } };
   const results = await Promise.all(ALL_COMPS.map((code) => fetch(`${FD}/competitions/${code}/teams`, h).then((r) => (r.ok ? r.json() : null)).catch(() => null)));
@@ -246,9 +246,9 @@ export default async function handler(req, res) {
 
   let cacheKey, fdPath, maxAge, trim, check;
   if (q.type === "team" && /^\d{1,7}$/.test(q.id || "")) {
-    cacheKey = `team:${q.id}`; fdPath = `/teams/${q.id}`; maxAge = 7 * DAY; trim = trimTeam; check = `teams?id=eq.${q.id}&select=id`;
+    cacheKey = `team:${q.id}`; fdPath = `/teams/${q.id}`; maxAge = DAY; // কোচ বদল এক দিনের মধ্যে ধরা পড়ে trim = trimTeam; check = `teams?id=eq.${q.id}&select=id`;
   } else if (q.type === "player" && /^\d{1,9}$/.test(q.id || "")) {
-    cacheKey = `player7:${q.id}`; maxAge = 2 * DAY;
+    cacheKey = `player7:${q.id}`; maxAge = DAY;
     // সাইটে দেখা খেলোয়াড় হলেই: গোলদাতার তালিকায় আছে, বা কোনো দলের জমা স্কোয়াডে আছে
     check = [`scorers?player_id=eq.${q.id}&select=player_id&limit=1`,
       `api_cache?key=like.team%3A*&data->squad=cs.${encodeURIComponent(JSON.stringify([{ id: +q.id }]))}&select=key&limit=1`];
