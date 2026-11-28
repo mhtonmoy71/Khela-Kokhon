@@ -1,6 +1,7 @@
 // ═══════════════════════════════════════════════════════════════
 //  /api/log — ইউজারের ব্রাউজারে সাইটের কোনো ভুল (এরর) হলে এখানে আসে (main.jsx পাঠায়)
-//  client_errors টেবিলে জমা; নতুন ভুল হলে আর ১০, ১০০ বার হলে অ্যাডমিনের ফোনে নোটিফিকেশন
+//  client_errors টেবিলে জমা; নতুন ভুল হলে আর ১০, ১০০ বার হলে অ্যাডমিনের ফোনে নোটিফিকেশন;
+//  পাতা ভেঙে গেলে (src "render") দিনে একবার করে সবসময়
 // ═══════════════════════════════════════════════════════════════
 import { createHash } from "crypto";
 
@@ -14,7 +15,10 @@ export default async function handler(req, res) {
     if (typeof b === "string") b = JSON.parse(b || "{}");
     const msg = String(b?.msg || "").slice(0, 500);
     const stack = String(b?.stack || "").slice(0, 2000);
-    if (!msg || NOISE.test(msg) || NOISE.test(stack.split("\n").slice(0, 3).join(" "))) return res.status(204).end();
+    const src = String(b?.src || "");
+    // পাতা ভেঙে "গোলমাল হয়েছে" দেখানো (main.jsx-এর Guard): কখনো বাদ নয়, পুরোনো সংস্করণের ভুল হলেও
+    const crash = src === "render" || src === "render-chunk";
+    if (!msg || (!crash && (NOISE.test(msg) || NOISE.test(stack.split("\n").slice(0, 3).join(" "))))) return res.status(204).end();
     // ছাপ: বার্তা + প্রথম কোডের জায়গা (ফাইলের হ্যাশ বাদ দিয়ে, যাতে নতুন সংস্করণেও একই ভুল একসাথে গোনে)
     const frame = (stack.split("\n").find((l) => /\/assets\//.test(l)) || b?.src || "").replace(/index-[A-Za-z0-9_-]+\.js/, "index.js").replace(/:\d+:\d+/, "");
     const fp = createHash("sha1").update(msg.replace(/\d+/g, "#") + "|" + frame).digest("hex").slice(0, 16);
@@ -24,9 +28,15 @@ export default async function handler(req, res) {
       body: JSON.stringify({ p: { fp, msg, src: String(b?.src || "").slice(0, 300), stack, url: String(b?.url || "").slice(0, 300), ua: String(req.headers["user-agent"] || "").slice(0, 300), build: String(b?.build || "").slice(0, 40) } }),
     });
     const n = r.ok ? await r.json() : 0;
-    if (n === 1 || n === 10 || n === 100 || n === 1000) {
+    const where = String(b?.url || "").replace(/^https?:\/\/[^/]+/, "") || "/";
+    if (crash) {
+      // ভাঙা পাতা: একই ভুল দিনে একবার (বাংলাদেশের তারিখ), কতবার হলো সেটাসহ
       const { adminAlert } = await import("./live.js");
-      const where = String(b?.url || "").replace(/^https?:\/\/[^/]+/, "") || "/";
+      const day = new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10);
+      await adminAlert(`crash:${fp}:${day}`, src === "render-chunk" ? "নতুন সংস্করণে যাওয়ার সময় কারও পাতা ভেঙেছে" : "কারও পাতা ভেঙে গেছে",
+        `${msg.slice(0, 100)} · ${where}${n > 1 ? ` · মোট ${n} বার` : ""}`, "/admin").catch(() => {});
+    } else if (n === 1 || n === 10 || n === 100 || n === 1000) {
+      const { adminAlert } = await import("./live.js");
       await adminAlert(`err:${fp}:${n}`, n === 1 ? "সাইটে নতুন একটা ভুল ধরা পড়েছে" : `একই ভুল ${n} বার হয়েছে`, `${msg.slice(0, 110)} · ${where}`, "/").catch(() => {});
     }
     return res.status(204).end();
