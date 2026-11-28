@@ -112,6 +112,11 @@ async function track(fn) {
     fn(d);
     d.last = d.last.slice(-100);
     await fetch(`${SBU()}/rest/v1/api_cache?on_conflict=key`, { method: "POST", headers: { ...SBH(), Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ key, data: d, updated_at: new Date().toISOString() }) });
+    // প্রাইভেসি পলিসি অনুযায়ী ৩০ দিনের বেশি পুরনো প্রশ্ন মুছে ফেলা (প্রতি ২০ বারে একবার দেখা হয়)
+    if (Math.random() < 0.05) {
+      const cut = new Date(Date.now() + 6 * 3600000 - 30 * 86400000).toISOString().slice(0, 10);
+      await fetch(`${SBU()}/rest/v1/api_cache?key=like.ask_stats%3A*&key=lt.ask_stats%3A${cut}`, { method: "DELETE", headers: { ...SBH(), Prefer: "return=minimal" } }).catch(() => {});
+    }
   } catch { /* হিসাব রাখা না গেলেও উত্তর থামে না */ }
 }
 // অ্যাডমিন থেকে AI বন্ধ রাখা (api_cache-এর ask_ai_off); ৩০ সেকেন্ড মনে রাখা
