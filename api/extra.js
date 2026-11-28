@@ -202,10 +202,10 @@ async function allPlayers(req, res) {
   const now = new Date().toISOString();
   // আগে API-Football থেকে আনা কোচ থাকলে সেটা রাখা (football-data-র কোচ দেরিতে বদলায়)
   const prev = await sb(`api_cache?key=like.team%3A*&select=key,coach:data->coach,checked:data->coachChecked`).catch(() => []);
-  const keep = Object.fromEntries(prev.filter((x) => x.checked).map((x) => [x.key, x]));
+  const keep = Object.fromEntries(prev.filter((x) => x.checked === 2).map((x) => [x.key, x]));
   const rows = [...teams.values()].map((t) => {
     const d = trimTeam(t), k = `team:${t.id}`;
-    if (keep[k]) { if (keep[k].coach?.src === "af") d.coach = keep[k].coach; d.coachChecked = true; }
+    if (keep[k]) { if (keep[k].coach?.src === "af") d.coach = keep[k].coach; d.coachChecked = keep[k].checked; }
     return { key: k, data: d, updated_at: now };
   });
   for (let i = 0; i < rows.length; i += 40)
@@ -256,13 +256,16 @@ async function afGet(path) {
 }
 const plainName = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\b(fc|cf|afc|sc|ac|ssc|as|ss|club|de|futbol|football)\b/g, "").replace(/[^a-z0-9]/g, "");
 async function afCoach(fd) {
-  const term = String(fd.shortName || fd.name || "").replace(/[^A-Za-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
-  if (term.length < 3) return null;
-  const list = await afGet(`/teams?search=${encodeURIComponent(term)}`);
+  const clean = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\b(FC|CF|AFC|SC|AC|SSC|SAD|CD|UD|SD)\b\.?/g, "").replace(/[^A-Za-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
   const want = plainName(fd.name), wantShort = plainName(fd.shortName);
-  const cands = list.filter((x) => !x.team?.national && !/\b(W|U\d{2}|II|B)$/.test(x.team?.name || "") && (!fd.area?.name || x.team?.country === fd.area.name));
-  const pick = cands.find((x) => plainName(x.team.name) === want || plainName(x.team.name) === wantShort)
-    || cands.find((x) => fd.founded && x.team.founded === fd.founded) || (cands.length === 1 ? cands[0] : null);
+  let pick = null;
+  for (const term of [...new Set([clean(fd.name), clean(fd.shortName)])].filter((t) => t.length >= 3)) {
+    const list = await afGet(`/teams?search=${encodeURIComponent(term)}`);
+    const cands = list.filter((x) => !x.team?.national && !/\b(W|U\d{2}|II|B)$/.test(x.team?.name || "") && (!fd.area?.name || x.team?.country === fd.area.name));
+    pick = cands.find((x) => plainName(x.team.name) === want || plainName(x.team.name) === wantShort)
+      || cands.find((x) => fd.founded && x.team.founded === fd.founded) || (cands.length === 1 ? cands[0] : null);
+    if (pick) break;
+  }
   if (!pick) return null;
   const id = pick.team.id;
   const coaches = await afGet(`/coachs?team=${id}`);
@@ -270,7 +273,15 @@ async function afCoach(fd) {
   for (const c of coaches) for (const j of c.career || []) {
     if (j.team?.id === id && !j.end && String(j.start || "") > bestStart) { best = c; bestStart = String(j.start || ""); }
   }
-  return best ? { name: best.firstname && best.lastname ? `${best.firstname.split(" ")[0]} ${best.lastname}` : best.name, nationality: best.nationality || null, src: "af" } : null;
+  if (!best) return null;
+  // একই মানুষ হলে football-data-র ছোট, পরিচিত নামটাই ("José Mourinho", "José dos Santos Mourinho Félix" নয়)
+  const full = `${best.firstname || ""} ${best.lastname || ""} ${best.name || ""}`;
+  const fdName = fd.coach?.name || "";
+  const same = fdName && plainName(fdName).length && fdName.split(/\s+/).some((w) => w.length > 3 && plainName(full).includes(plainName(w)));
+  // API-Football-এর "M. Pochettino" থেকে পদবি, firstname-এর প্রথম শব্দ: "Mauricio Pochettino"
+  const surname = String(best.name || "").replace(/^([A-Z]\.\s*)+/, "").trim();
+  const short = best.firstname && surname ? `${best.firstname.split(" ")[0]} ${surname}` : best.name;
+  return { name: same ? fdName : short, nationality: best.nationality || fd.coach?.nationality || null, src: "af" };
 }
 
 export default async function handler(req, res) {
@@ -298,7 +309,7 @@ export default async function handler(req, res) {
   try {
     const [cached] = await sb(`api_cache?key=eq.${encodeURIComponent(cacheKey)}&select=data,updated_at`);
     // দলের তথ্যে API-Football-এর কোচ মিলিয়ে দেখা না হয়ে থাকলে একবার নতুন করে আনা
-    if (cached && Date.now() - new Date(cached.updated_at).getTime() < maxAge && (q.type !== "team" || cached.data?.coachChecked)) {
+    if (cached && Date.now() - new Date(cached.updated_at).getTime() < maxAge && (q.type !== "team" || cached.data?.coachChecked === 2)) {
       res.setHeader("Cache-Control", "public, s-maxage=3600");
       return res.status(200).json({ ok: true, data: cached.data });
     }
@@ -335,7 +346,7 @@ export default async function handler(req, res) {
       const raw = await r.json();
       data = trim(raw);
       // কোচ: football-data অনেক সময় দেরিতে বদলায়, তাই API-Football-এর এখনকার কোচ পেলে সেটাই
-      if (q.type === "team") { const c = await afCoach(raw).catch(() => null); if (c) data.coach = c; data.coachChecked = true; }
+      if (q.type === "team") { const c = await afCoach(raw).catch(() => null); if (c) data.coach = c; data.coachChecked = 2; }
     }
     // জমা রাখতে না পারলেও উত্তর দেওয়া (জমা রাখা ব্যর্থ হলে কারণ হেডারে)
     await sb("api_cache?on_conflict=key", { method: "POST", body: { key: cacheKey, data, updated_at: new Date().toISOString() }, prefer: "resolution=merge-duplicates,return=minimal" })
