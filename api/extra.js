@@ -22,7 +22,7 @@ async function sb(path, { method = "GET", body, prefer } = {}) {
     headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...(prefer ? { Prefer: prefer } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (!r.ok) throw new Error(`supabase ${r.status}`);
+  if (!r.ok) throw new Error(`supabase ${r.status} ${method} ${path.split("?")[0]} ${(await r.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 100)}`);
   return r.status === 204 || method !== "GET" ? null : r.json();
 }
 
@@ -337,7 +337,9 @@ export default async function handler(req, res) {
       // কোচ: football-data অনেক সময় দেরিতে বদলায়, তাই API-Football-এর এখনকার কোচ পেলে সেটাই
       if (q.type === "team") { const c = await afCoach(raw).catch(() => null); if (c) data.coach = c; data.coachChecked = true; }
     }
-    await sb("api_cache?on_conflict=key", { method: "POST", body: { key: cacheKey, data, updated_at: new Date().toISOString() }, prefer: "resolution=merge-duplicates,return=minimal" });
+    // জমা রাখতে না পারলেও উত্তর দেওয়া (জমা রাখা ব্যর্থ হলে কারণ হেডারে)
+    await sb("api_cache?on_conflict=key", { method: "POST", body: { key: cacheKey, data, updated_at: new Date().toISOString() }, prefer: "resolution=merge-duplicates,return=minimal" })
+      .catch((e) => res.setHeader("X-Cache-Write", String(e.message || e).slice(0, 160)));
     res.setHeader("Cache-Control", "public, s-maxage=3600");
     return res.status(200).json({ ok: true, data });
   } catch (e) {
