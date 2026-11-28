@@ -1569,3 +1569,8 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .ap-bar i { display: block; height: 8px; border-radius: 4px; background: var(--green); min-width: 2px; }
 .ap-bar b { text-align: right; font-weight: 600; }
 .ap-pg { display: flex; justify-content: space-between; padding: 6px 2px; font-size: 13px; }
+
+/* জিজ্ঞেস করুন: উত্তর লেখা চলার সময় শেষে মিটমিটে দাগ */
+.ask-writing::after { content: ""; display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -2px; background: currentColor; opacity: .55; animation: askCaret 1s steps(2) infinite; }
+@keyframes askCaret { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ask-writing::after { animation: none; } }
