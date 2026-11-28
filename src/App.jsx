@@ -121,6 +121,7 @@ const NAT_BN = {
 const natName = (n, lang) => (lang === "bn" ? NAT_BN[n] || (n === "Bangladesh" ? "বাংলাদেশ" : n) : n);
 // কোচদের নাম বাংলায়
 const COACH_BN = {
+  "Mauricio Pochettino": "মাউরিসিও পচেত্তিনো", "Michael Carrick": "মাইকেল ক্যারিক", "Andoni Iraola": "আন্দোনি ইরাওলা", "Bruno Saltor": "ব্রুনো সালতোর", "Luciano Spalletti": "লুসিয়ানো স্পালেত্তি",
   "José Mourinho": "জোসে মরিনিও", "Vincent Kompany": "ভিনসেন্ট কোম্পানি", "Mikel Arteta": "মিকেল আর্তেতা", "Pep Guardiola": "পেপ গার্দিওলা", "Josep Guardiola": "পেপ গার্দিওলা",
   "Arne Slot": "আর্নে স্লট", "Hans-Dieter Flick": "হান্সি ফ্লিক", "Hansi Flick": "হান্সি ফ্লিক", "Diego Simeone": "দিয়েগো সিমিওনে", "Carlo Ancelotti": "কার্লো আনচেলত্তি",
   "Xabi Alonso": "জাবি আলোনসো", "Luis Enrique": "লুইস এনরিকে", "Enzo Maresca": "এনজো মারেসকা", "Ruben Amorim": "রুবেন আমোরিম", "Rúben Amorim": "রুবেন আমোরিম",

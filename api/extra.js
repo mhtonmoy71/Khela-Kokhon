@@ -244,6 +244,12 @@ async function quizSeed(req, res) {
 }
 
 
+// ── দুই উৎসই দেরি করলে হাতে বসানো কোচ (football-data-র দলের id → কোচ) ──
+//    উৎস নিজে নতুন নাম দেখানো শুরু করলে বা "until" পার হলে এটা আর লাগে না; তখন মুছে দেওয়া যায়
+const COACH_FIX = {
+  66: { name: "Mauricio Pochettino", nationality: "Argentina", until: "2027-01-31" }, // ম্যানচেস্টার ইউনাইটেড, দায়িত্ব ১৮ নভেম্বর ২০২৬ থেকে
+};
+
 // ── API-Football থেকে দলের এখনকার কোচ (নাম আর দেশ মিলিয়ে দল খুঁজে; না মিললে null) ──
 const AFB = "https://v3.football.api-sports.io";
 async function afGet(path) {
@@ -311,6 +317,8 @@ export default async function handler(req, res) {
     // দলের তথ্যে API-Football-এর কোচ মিলিয়ে দেখা না হয়ে থাকলে একবার নতুন করে আনা
     if (cached && Date.now() - new Date(cached.updated_at).getTime() < maxAge && (q.type !== "team" || cached.data?.coachChecked === 2)) {
       res.setHeader("Cache-Control", "public, s-maxage=3600");
+      const fix = q.type === "team" && COACH_FIX[q.id];
+      if (fix && new Date() < new Date(fix.until)) cached.data.coach = { name: fix.name, nationality: fix.nationality, src: "fix" };
       return res.status(200).json({ ok: true, data: cached.data });
     }
     // শুধু সাইটের ডাটাবেসে থাকা দল বা ম্যাচের জন্যই football-data-তে যাবে
@@ -346,7 +354,11 @@ export default async function handler(req, res) {
       const raw = await r.json();
       data = trim(raw);
       // কোচ: football-data অনেক সময় দেরিতে বদলায়, তাই API-Football-এর এখনকার কোচ পেলে সেটাই
-      if (q.type === "team") { const c = await afCoach(raw).catch(() => null); if (c) data.coach = c; data.coachChecked = 2; }
+      if (q.type === "team") {
+        const c = await afCoach(raw).catch(() => null); if (c) data.coach = c; data.coachChecked = 2;
+        const fix = COACH_FIX[q.id];
+        if (fix && new Date() < new Date(fix.until)) data.coach = { name: fix.name, nationality: fix.nationality, src: "fix" };
+      }
     }
     // জমা রাখতে না পারলেও উত্তর দেওয়া (জমা রাখা ব্যর্থ হলে কারণ হেডারে)
     await sb("api_cache?on_conflict=key", { method: "POST", body: { key: cacheKey, data, updated_at: new Date().toISOString() }, prefer: "resolution=merge-duplicates,return=minimal" })
