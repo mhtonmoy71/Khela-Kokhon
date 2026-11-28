@@ -4,6 +4,7 @@
 //  POST {fix: fp} / {fixAll}: ভুল "ঠিক হয়েছে" (তালিকা থেকে মুছে ফেলা)
 //  POST {broadcast: {title, body, url}}: নোটিফিকেশন চালু থাকা সবাইকে ঘোষণা
 //  POST {manual: {id, action}}: API-Football খবর না দিলে টিভি দেখে নিজে আপডেট (শুরু, গোল, বিরতি, শেষ)
+//  GET ?ask=1 / POST {askAi: {off}}: জিজ্ঞেস করুন-এর হিসাব, সাম্প্রতিক প্রশ্ন, AI বন্ধ-চালু
 //  GET ?coaches=1 / POST {coach: {team, name, name_bn, nationality} | {team, remove}}: কোচের নাম হাতে ঠিক করা (_coachfix.js)
 //  POST {run: "..."}: এখনই আপডেট (লিগ, টেবিল, গোলদাতা, বাংলাদেশ, রিমাইন্ডার) — নিজেদের ক্রন পথই CRON_SECRET দিয়ে ডাকা
 //  লগিন টোকেন দিয়ে যাচাই; ADMIN_UIDS-এ না থাকলে ৪০৩
@@ -219,6 +220,11 @@ export default async function handler(req, res) {
         const out = await applyManual(b.manual.id, String(b.manual.action || ""), b.manual.min ?? b.manual.goal);
         return res.status(200).json(out);
       }
+      if (b?.askAi) {
+        const off = Boolean(b.askAi.off);
+        await fetch(`${base()}/rest/v1/api_cache?on_conflict=key`, { method: "POST", headers: { ...H(), "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ key: "ask_ai_off", data: { off, at: new Date().toISOString() }, updated_at: new Date().toISOString() }) });
+        return res.status(200).json({ ok: true, off });
+      }
       if (b?.coach) {
         const { getCoachFix, saveCoachFix } = await import("./_coachfix.js");
         const team = parseInt(b.coach.team, 10);
@@ -272,6 +278,16 @@ export default async function handler(req, res) {
         for (const x of ps) names[x.id] = x.display_name || "নাম নেই";
       }
       return res.status(200).json({ ok: true, from, to, plays, answers, sets, questions, names, rooms, roomPlayers: rp, roomAnswers: ra });
+    }
+    if (qq.ask) {
+      // জিজ্ঞেস করুন: গত ৭ দিনের প্রশ্ন, AI কী বুঝল, টোকেন আর আনুমানিক খরচ (Haiku 5.5: ইনপুট $0.10, আউটপুট $0.50 প্রতি ১০ লাখ টোকেন)
+      const days = [...Array(7)].map((_, i) => new Date(Date.now() + 6 * 3600000 - i * 86400000).toISOString().slice(0, 10));
+      const [rows, off] = await Promise.all([get(`api_cache?key=in.(${days.map((d) => `ask_stats:${d}`).join(",")})&select=key,data`), get("api_cache?key=eq.ask_ai_off&select=data")]);
+      const by = Object.fromEntries((Array.isArray(rows) ? rows : []).map((r) => [r.key.slice(10), r.data || {}]));
+      const cost = (x) => ((x.tin || 0) * 0.1 + (x.tout || 0) * 0.5) / 1e6;
+      const list = days.map((d) => { const x = by[d] || {}; return { d, n: x.n || 0, query: x.query || 0, reply: x.reply || 0, fail: x.fail || 0, compose: x.compose || 0, composeFail: x.composeFail || 0, cost: cost(x) }; }).reverse();
+      const recent = days.flatMap((d) => (by[d]?.last || [])).sort((x, y) => y.t - x.t).slice(0, 80);
+      return res.status(200).json({ ok: true, off: Boolean(off?.[0]?.data?.off), keySet: Boolean(process.env.ANTHROPIC_API_KEY), days: list, recent });
     }
     if (qq.coaches) { const { getCoachFix } = await import("./_coachfix.js"); return res.status(200).json({ ok: true, fix: await getCoachFix(true) }); }
     if (qq.people) return res.status(200).json({ ok: true, people: await peopleList() });

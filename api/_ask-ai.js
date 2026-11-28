@@ -97,12 +97,42 @@ const pauseIf = (e) => {
   if (e?.status === 401 || e?.status === 403 || (e?.status === 400 && /credit|balance|billing/i.test(m))) pausedUntil = Date.now() + 600000;
 };
 
+// ── হিসাব (অ্যাডমিন → জিজ্ঞেস): দিনে একটা সারি api_cache-এর ask_stats:<বাংলাদেশের তারিখ>
+//    প্রশ্নের লেখা রাখা হয় নাম/অ্যাকাউন্ট ছাড়া, শুধু উত্তর ভালো করার জন্য; দিনে শেষ ১০০টা
+const SBU = () => (process.env.SUPABASE_URL || "").replace(/\/$/, "");
+const SBH = () => ({ apikey: process.env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": "application/json" });
+const bdDay = () => new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10);
+async function track(fn) {
+  if (!process.env.SUPABASE_URL) return;
+  try {
+    const key = `ask_stats:${bdDay()}`;
+    const r = await fetch(`${SBU()}/rest/v1/api_cache?key=eq.${encodeURIComponent(key)}&select=data`, { headers: SBH() });
+    const [row] = r.ok ? await r.json() : [];
+    const d = { n: 0, query: 0, reply: 0, fail: 0, compose: 0, composeFail: 0, tin: 0, tout: 0, last: [], ...(row?.data || {}) };
+    fn(d);
+    d.last = d.last.slice(-100);
+    await fetch(`${SBU()}/rest/v1/api_cache?on_conflict=key`, { method: "POST", headers: { ...SBH(), Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ key, data: d, updated_at: new Date().toISOString() }) });
+  } catch { /* হিসাব রাখা না গেলেও উত্তর থামে না */ }
+}
+// অ্যাডমিন থেকে AI বন্ধ রাখা (api_cache-এর ask_ai_off); ৩০ সেকেন্ড মনে রাখা
+let offMemo = null, offAt = 0;
+async function adminOff() {
+  if (offMemo !== null && Date.now() - offAt < 30000) return offMemo;
+  try {
+    const r = await fetch(`${SBU()}/rest/v1/api_cache?key=eq.ask_ai_off&select=data`, { headers: SBH() });
+    const [row] = r.ok ? await r.json() : [];
+    offMemo = Boolean(row?.data?.off);
+  } catch { offMemo = false; }
+  offAt = Date.now();
+  return offMemo;
+}
+
 const clip = (s, n) => String(s || "").replace(/\s+/g, " ").trim().slice(0, n);
 
 export async function askAI(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") return res.status(405).json({ ok: false });
-  if (!process.env.ANTHROPIC_API_KEY || Date.now() < pausedUntil) return res.status(200).json({ ok: false, why: "off" });
+  if (!process.env.ANTHROPIC_API_KEY || Date.now() < pausedUntil || await adminOff()) return res.status(200).json({ ok: false, why: "off" });
   const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "x";
   if (limited(ip)) return res.status(429).json({ ok: false, why: "rate" });
 
@@ -131,10 +161,17 @@ export async function askAI(req, res) {
       system: SYSTEM,
       messages: [{ role: "user", content }],
     });
-    if (r.stop_reason === "refusal") return res.status(200).json({ ok: false, why: "refusal" });
     const text = r.content.find((b) => b.type === "text")?.text || "";
-    let out;
-    try { out = JSON.parse(text); } catch { return res.status(200).json({ ok: false, why: "parse" }); }
+    let out = null;
+    try { out = JSON.parse(text); } catch { /* নিচে */ }
+    const act = r.stop_reason === "refusal" ? "refusal" : out?.action === "query" && out.query ? "query" : out?.action === "reply" && out.reply ? "reply" : "fail";
+    await track((d) => {
+      d.n++; d[act === "query" || act === "reply" ? act : "fail"]++;
+      d.tin += r.usage?.input_tokens || 0; d.tout += r.usage?.output_tokens || 0;
+      d.last.push({ t: Date.now(), q: msg, a: act, o: clip(act === "query" ? out.query : act === "reply" ? out.reply : "", 160) });
+    });
+    if (r.stop_reason === "refusal") return res.status(200).json({ ok: false, why: "refusal" });
+    if (!out) return res.status(200).json({ ok: false, why: "parse" });
     const sug = (Array.isArray(out.suggestions) ? out.suggestions : []).map((x) => clip(x, 80)).filter(Boolean).slice(0, 3);
     if (out.action === "reply" && out.reply) return res.status(200).json({ ok: true, action: "reply", reply: clip(out.reply, 900), suggestions: sug });
     if (out.action === "query" && out.query) return res.status(200).json({ ok: true, action: "query", query: clip(out.query, 200) });
@@ -143,6 +180,7 @@ export async function askAI(req, res) {
     // Vercel-এর Logs-এ কারণ দেখা যায় (কি বা প্রশ্নের লেখা নয়, শুধু এররের ধরন)
     console.warn("ask-ai", e?.status || "", e?.name || "", String(e?.message || "").slice(0, 160));
     pauseIf(e);
+    await track((d) => { d.n++; d.fail++; d.last.push({ t: Date.now(), q: msg, a: "error", o: String(e?.status || e?.name || "") }); });
     if (e instanceof Anthropic.RateLimitError) return res.status(200).json({ ok: false, why: "busy" });
     if (e instanceof Anthropic.AuthenticationError) return res.status(200).json({ ok: false, why: "key" });
     return res.status(200).json({ ok: false, why: String(e?.status || e?.name || "err") });
@@ -175,11 +213,13 @@ async function compose(res, msg, hist, data) {
       }
     }
     const fin = await stream.finalMessage();
+    await track((d) => { d.compose++; d.tin += fin.usage?.input_tokens || 0; d.tout += fin.usage?.output_tokens || 0; });
     if (fin.stop_reason === "refusal" && !sent) return res.status(204).end();
     return res.end();
   } catch (e) {
     console.warn("ask-compose", e?.status || "", e?.name || "", String(e?.message || "").slice(0, 160));
     pauseIf(e);
+    await track((d) => { d.composeFail++; });
     if (!sent) return res.status(204).end();
     return res.end();
   }
