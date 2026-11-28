@@ -1125,6 +1125,8 @@ const compName = (c, lang) => (c ? (lang === "bn" ? COMP_BN_FIX[c.code] || c.nam
 
 // খেলোয়াড়ের বাংলা নাম (পত্রিকার বানান): গোলদাতা তালিকার উপরের দিক, পরিচিত তারকা আর বড় ১৪ দলের পুরো স্কোয়াড; বাকিরা ইংরেজিতে
 const playerName = (name, lang) => (lang === "bn" && PLAYER_BN[name]) || name;
+// কোচের নাম: অ্যাডমিনের দেওয়া বাংলা নাম, না হলে জানা তালিকা, না হলে উচ্চারণ অনুযায়ী
+const coachName = (c, lang) => (!c?.name ? "" : lang !== "bn" ? c.name : c.name_bn || COACH_BN[c.name] || PLAYER_BN[c.name] || bnPlayer(c.name, "bn") || c.name);
 // খেলোয়াড়ের সারি ধরে নাম: API-Football-এর খেলোয়াড় (আইডি ১ কোটি+) হলে বাংলা রূপান্তর
 const pName = (r, lang) => (r && r.player_id >= 10000000 ? bnPlayer(r.player_name, lang) : playerName(r?.player_name, lang));
 
@@ -4888,7 +4890,7 @@ async function answer(raw, teams, lang, ctx = {}, favIds = []) {
     if (!info) return done({ text: bn ? "দলের তথ্য এখন আনা যাচ্ছে না, একটু পরে চেষ্টা করুন।" : "Team info isn't available right now.", matches: [] });
     const parts = [];
     const all = is("info");
-    if ((is("coach") || all) && info.coach?.name) parts.push(bn ? `${poss(nm(one), "bn")} কোচ ${COACH_BN[info.coach.name] || playerName(info.coach.name, "bn")}${info.coach.nationality ? ` (${natName(info.coach.nationality, "bn")})` : ""}।` : `${nm(one)}'s coach is ${info.coach.name}${info.coach.nationality ? ` (${info.coach.nationality})` : ""}.`);
+    if ((is("coach") || all) && info.coach?.name) parts.push(bn ? `${poss(nm(one), "bn")} কোচ ${coachName(info.coach, "bn")}${info.coach.nationality ? ` (${natName(info.coach.nationality, "bn")})` : ""}।` : `${nm(one)}'s coach is ${info.coach.name}${info.coach.nationality ? ` (${info.coach.nationality})` : ""}.`);
     if ((is("venue") || all) && info.venue) parts.push(bn ? `হোম মাঠ ${info.venue}।` : `Home ground: ${info.venue}.`);
     if ((is("founded") || all) && info.founded) parts.push(bn ? `প্রতিষ্ঠা ${num(info.founded, "bn")} সালে, বয়স ${num(new Date().getFullYear() - info.founded, "bn")} বছর।` : `Founded in ${info.founded}.`);
     if ((is("squad") || all) && info.squad?.length) {
@@ -5617,7 +5619,7 @@ function Squad({ info, lang, photos = {} }) {
   return (
     <>
       {info.coach && (
-        <div className="card info-row"><span className="muted">{bn ? "কোচ" : "Coach"}</span><b>{info.coach.name}</b></div>
+        <div className="card info-row"><span className="muted">{bn ? "কোচ" : "Coach"}</span><b>{coachName(info.coach, lang)}</b></div>
       )}
       {groups.map(([label, list]) => (
         <div key={label}>
@@ -6021,7 +6023,7 @@ function Team({ id, teamsById, preds, onOpen, isFav, onToggleFav, user, toast, o
     [bn ? "মাঠ" : "Stadium", info.venue && [info.venue, info.city].filter(Boolean).join(", ")],
     [bn ? "দর্শক ধারণক্ষমতা" : "Capacity", info.capacity && num(info.capacity, lang)],
     [bn ? "প্রতিষ্ঠা" : "Founded", info.founded && num(info.founded, lang)],
-    [bn ? "কোচ" : "Coach", info.coach?.name],
+    [bn ? "কোচ" : "Coach", coachName(info.coach, lang)],
   ].filter(([, v]) => v) : [];
 
   return (
@@ -6595,4 +6597,4 @@ export default function App() {
 
 
 // আলাদা করা পাতাগুলোর (Ask, Admin, Quiz…) দরকারি জিনিস
-export { poss, whenText, BN_DAYS_SHORT, BN_MONTHS, BadgeGrid, BadgeIcon, CARD_FONT, CARD_W, CalIcon, Crest, DAILY_Q, DAILY_SEC, DEMO, DEMO_QUIZ_Q, DatedRows, EN_MONTHS, FavCtx, FbIcon, FlameIcon, Friends, GameSwitch, HELP_CHIPS, I, League, Leagues, LevelBadges, LevelIcon, Loading, Logo, MailIcon, MatchRow, MoonIcon, PlayIcon, Predict, Profile, QuizIcon, RES, RankBadge, ReplayIcon, S, SearchIcon, ShareIcon, SparkIcon, TargetIcon, Team, TrophyIcon, UserAvatar, UserIcon, UsersIcon, W, answer, badgeOf, clockLogo, compLabel, countdown, dailyCall, dayKey, dayLabel, everyMin, has, ls, lvParse, lvTier, num, ok, ord, pName, rpc, sb, shortName, store, stored, teamName, timeLabel, useBackClose, useDaily, useDailyProgress, useNav, useT, useWide, zone };
+export { poss, coachName, whenText, BN_DAYS_SHORT, BN_MONTHS, BadgeGrid, BadgeIcon, CARD_FONT, CARD_W, CalIcon, Crest, DAILY_Q, DAILY_SEC, DEMO, DEMO_QUIZ_Q, DatedRows, EN_MONTHS, FavCtx, FbIcon, FlameIcon, Friends, GameSwitch, HELP_CHIPS, I, League, Leagues, LevelBadges, LevelIcon, Loading, Logo, MailIcon, MatchRow, MoonIcon, PlayIcon, Predict, Profile, QuizIcon, RES, RankBadge, ReplayIcon, S, SearchIcon, ShareIcon, SparkIcon, TargetIcon, Team, TrophyIcon, UserAvatar, UserIcon, UsersIcon, W, answer, badgeOf, clockLogo, compLabel, countdown, dailyCall, dayKey, dayLabel, everyMin, has, ls, lvParse, lvTier, num, ok, ord, pName, rpc, sb, shortName, store, stored, teamName, timeLabel, useBackClose, useDaily, useDailyProgress, useNav, useT, useWide, zone };

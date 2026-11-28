@@ -1160,7 +1160,9 @@ export default async function handler(req, res) {
         coach: coach ? { name: dec(coach.name), nationality: coach.nationality || null, photo: coach.photo || null } : null,
         squad: (sq?.players || []).map((p) => ({ id: POFF + p.id, name: dec(p.name), position: p.position || null, number: p.number ?? null, age: p.age ?? null, photo: p.photo || null })),
       };
-      res.setHeader("Cache-Control", d.squad.length ? "public, s-maxage=86400, max-age=21600" : "public, s-maxage=600, max-age=300");
+      const { withCoachFix } = await import("./_coachfix.js");
+      await withCoachFix(id, d);
+      res.setHeader("Cache-Control", d.squad.length ? "public, s-maxage=1800, max-age=600" : "public, s-maxage=600, max-age=300");
       return res.status(200).json(d);
     } catch (e) { return res.status(500).json({ ok: false, error: String(e.message || e).slice(0, 200) }); }
   }

@@ -4,6 +4,7 @@
 //  POST {fix: fp} / {fixAll}: ভুল "ঠিক হয়েছে" (তালিকা থেকে মুছে ফেলা)
 //  POST {broadcast: {title, body, url}}: নোটিফিকেশন চালু থাকা সবাইকে ঘোষণা
 //  POST {manual: {id, action}}: API-Football খবর না দিলে টিভি দেখে নিজে আপডেট (শুরু, গোল, বিরতি, শেষ)
+//  GET ?coaches=1 / POST {coach: {team, name, name_bn, nationality} | {team, remove}}: কোচের নাম হাতে ঠিক করা (_coachfix.js)
 //  POST {run: "..."}: এখনই আপডেট (লিগ, টেবিল, গোলদাতা, বাংলাদেশ, রিমাইন্ডার) — নিজেদের ক্রন পথই CRON_SECRET দিয়ে ডাকা
 //  লগিন টোকেন দিয়ে যাচাই; ADMIN_UIDS-এ না থাকলে ৪০৩
 // ═══════════════════════════════════════════════════════════════
@@ -207,6 +208,20 @@ export default async function handler(req, res) {
         const out = await applyManual(b.manual.id, String(b.manual.action || ""), b.manual.min ?? b.manual.goal);
         return res.status(200).json(out);
       }
+      if (b?.coach) {
+        const { getCoachFix, saveCoachFix } = await import("./_coachfix.js");
+        const team = parseInt(b.coach.team, 10);
+        if (!(team > 0)) return res.status(400).json({ ok: false, error: "দল বেছে নিন" });
+        const map = { ...(await getCoachFix(true)) };
+        if (b.coach.remove) delete map[team];
+        else {
+          const name = String(b.coach.name || "").trim().slice(0, 80);
+          if (!name) return res.status(400).json({ ok: false, error: "কোচের নাম লিখুন" });
+          map[team] = { name, name_bn: String(b.coach.name_bn || "").trim().slice(0, 80) || null, nationality: String(b.coach.nationality || "").trim().slice(0, 40) || null, at: new Date().toISOString() };
+        }
+        await saveCoachFix(map);
+        return res.status(200).json({ ok: true, fix: map });
+      }
       if (b?.run) {
         const RUNS = { "fd-quick": "/api/sync?mode=quick", "fd-full": "/api/sync", "fd-tables": "/api/sync?mode=tables", "fd-scorers": "/api/sync?mode=scorers",
           "af-all": "/api/live?mode=leagues", "af-tables": "/api/live?mode=tables", remind: "/api/live?mode=remind" };
@@ -247,6 +262,7 @@ export default async function handler(req, res) {
       }
       return res.status(200).json({ ok: true, from, to, plays, answers, sets, questions, names, rooms, roomPlayers: rp, roomAnswers: ra });
     }
+    if (qq.coaches) { const { getCoachFix } = await import("./_coachfix.js"); return res.status(200).json({ ok: true, fix: await getCoachFix(true) }); }
     if (qq.people) return res.status(200).json({ ok: true, people: await peopleList() });
     if (qq.person) return UUID.test(qq.person) ? res.status(200).json(await personDetail(qq.person)) : res.status(400).json({ ok: false });
     if (qq.league) return /^[\w-]{1,64}$/.test(qq.league) ? res.status(200).json(await leagueDetail(qq.league)) : res.status(400).json({ ok: false });
