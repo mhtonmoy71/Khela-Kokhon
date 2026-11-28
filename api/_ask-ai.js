@@ -248,6 +248,11 @@ Rules:
 - Body: 3–5 short paragraphs, 1–3 sentences each, about 90–170 words in total. Open with the result and its main story (comeback, late winner, big win, goalless stalemate…); then tell the goals in order as a story, not a list; then cards or missed penalties if any; end with one line on the match picture from the stats (possession, shots) or the best-rated player, if given.
 - Natural newspaper Bengali: active verbs, varied sentences, no bullet points, no emoji, no markdown. Avoid stiff words like "রয়েছে", "উল্লেখযোগ্য", "দলটি". Prothom Alo spelling.
 - If the facts are thin (e.g. no scorers), keep it shorter rather than padding.
+- The draft in the facts is a dry template; don't copy its sentences or its headline pattern ("X-কে ২–০ গোলে হারাল Y"). Rewrite everything in your own lively words, the way a good sports writer would tell the story.
+- Example. Facts: Inter 2-0 Stuttgart (Champions League), 57' Sučić penalty, 74' Lautaro (assist Dimarco), possession 51%, shots 20-13 (on target 5-2), best rating Sučić 7.8.
+  Bad (dry): title "স্টুটগার্টকে ২–০ গোলে হারাল ইন্টার মিলান"; "চ্যাম্পিয়ন্স লিগের ম্যাচে ঘরের মাঠে স্টুটগার্টকে ২–০ গোলে হারিয়েছে ইন্টার মিলান। ৫৭ মিনিটে পেনাল্টি থেকে গোল করে… বল দখলে এগিয়ে ছিল ইন্টার মিলান, ৫১ শতাংশ।"
+  Good: title "সুচিচের পেনাল্টিতে তালা খুলল, লাউতারোয় নিশ্চিত ইন্টারের জয়"; paras: ["প্রথমার্ধে অনেক চেষ্টাতেও গোলের দেখা মেলেনি। দ্বিতীয়ার্ধে পেনাল্টি থেকে সেই তালা খুললেন পেতার সুচিচ, আর শেষ দিকে লাউতারো মার্তিনেজের গোলে চ্যাম্পিয়ন্স লিগে স্টুটগার্টকে ২–০ গোলে হারাল ইন্টার মিলান।", "৫৭ মিনিটে পেনাল্টি পায় ইন্টার, ঠান্ডা মাথায় জালে বল পাঠান সুচিচ। ৭৪ মিনিটে ফেদেরিকো দিমার্কোর পাস থেকে ব্যবধান দ্বিগুণ করেন লাউতারো, তাতেই ম্যাচের ভাগ্য অনেকটা লেখা হয়ে যায়।", "পুরো ম্যাচে ২০টি শট নিয়েছে ইন্টার, লক্ষ্যে ছিল ৫টি; স্টুটগার্টের ১৩ শটের মাত্র ২টি গোলমুখে। ম্যাচের সর্বোচ্চ ৭.৮ রেটিং পেয়েছেন সুচিচই।"]
+  (Only say "প্রথমার্ধে গোল হয়নি" when the facts show the first goal came after 45 minutes, as here.)
 Output JSON only: {"title": "...", "paras": ["...", "..."]}.`;
 const REPORT_SCHEMA = { type: "object", properties: { title: { type: "string" }, paras: { type: "array", items: { type: "string" } } }, required: ["title", "paras"], additionalProperties: false };
 
