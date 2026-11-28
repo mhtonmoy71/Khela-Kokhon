@@ -4396,6 +4396,51 @@ async function playerSeasonFull(pid) {
 }
 const LG_BN = [[/world cup - qual/i, "বিশ্বকাপ বাছাই"], [/club world cup/i, "ক্লাব বিশ্বকাপ"], [/world cup/i, "বিশ্বকাপ"], [/friendl/i, "প্রীতি ম্যাচ"], [/super ?cup|supercopa|supercoppa/i, "সুপার কাপ"], [/euro.*qual/i, "ইউরো বাছাই"], [/leagues cup/i, "লিগস কাপ"], [/copa am[eé]rica/i, "কোপা আমেরিকা"], [/africa cup|afcon/i, "আফ্রিকান নেশনস কাপ"], [/asian cup/i, "এশিয়ান কাপ"], [/king'?s cup|copa del rey/i, "কোপা দেল রে"], [/fa cup/i, "এফএ কাপ"], [/league cup|efl cup/i, "কারাবাও কাপ"], [/saff/i, "সাফ চ্যাম্পিয়নশিপ"]];
 const lgLabel = (c, lang) => (c.code ? compLabel(c.code, lang) : lang === "bn" ? (LG_BN.find(([re]) => re.test(c.league || ""))?.[1] || c.league) : c.league);
+// দুই খেলোয়াড় পাশাপাশি: এই মৌসুম (সব প্রতিযোগিতা), "ক্যারিয়ার" থাকলে পুরো ক্যারিয়ার
+async function comparePlayers(ps, q, scorers, teams, lang) {
+  const bn = lang === "bn";
+  const n = (x) => num(x ?? 0, lang);
+  const career = has(q, ["ক্যারিয়ার", "ক্যারিয়ারে", "ক্যারিয়ারের", "সারা জীবনে", "career", "all-time", "all time"]);
+  const stat = await Promise.all(ps.map(async (r) => {
+    if (career) {
+      try {
+        const d = await fetch(`/api/live?pcareer=${r.player_id}`).then((x) => x.json());
+        const R = (Array.isArray(d) ? d : []).filter((x) => x.apps != null);
+        if (R.length) return { g: R.reduce((t, x) => t + (x.goals || 0), 0), a: R.reduce((t, x) => t + (x.assists || 0), 0), m: R.reduce((t, x) => t + (x.apps || 0), 0) };
+      } catch { /* নিচে মৌসুমের হিসাব */ }
+      return null;
+    }
+    const full = await playerSeasonFull(r.player_id);
+    if (full) {
+      const cs = full.comps.filter((c) => (c.apps || 0) > 0 || (c.goals || 0) > 0);
+      return { g: cs.reduce((t, c) => t + (c.goals || 0), 0), a: cs.reduce((t, c) => t + (c.assists || 0), 0), m: cs.reduce((t, c) => t + (c.apps || 0), 0) };
+    }
+    const rows = scorers.filter((x) => x.player_id === r.player_id);
+    return rows.length ? { g: rows.reduce((t, x) => t + x.goals, 0), a: rows.reduce((t, x) => t + (x.assists || 0), 0), m: rows.reduce((t, x) => t + (x.played || 0), 0) || null } : null;
+  }));
+  const names = ps.map((r) => pName(r, lang));
+  const club = (r) => (r.team ? teamName(r.team, lang) : "");
+  const per = (s) => (s?.m ? (s.g / s.m) : null);
+  const when = career ? (bn ? "ক্যারিয়ারে (ক্লাব ও জাতীয় দল মিলিয়ে)" : "Career (club and country)") : (bn ? "এই মৌসুমে (সব প্রতিযোগিতা মিলিয়ে)" : "This season (all competitions)");
+  const line = (r, s, i) => !s ? (bn ? `• ${names[i]}: হিসাব পাওয়া যায়নি` : `• ${names[i]}: no data`)
+    : bn ? `• ${names[i]}${club(r) && !career ? ` (${club(r)})` : ""}: ${s.m ? `${n(s.m)} ম্যাচে ` : ""}${n(s.g)} গোল, ${n(s.a)} অ্যাসিস্ট${per(s) != null ? `; ম্যাচপ্রতি ${num(per(s).toFixed(2), "bn")} গোল` : ""}`
+      : `• ${names[i]}${club(r) && !career ? ` (${club(r)})` : ""}: ${s.m ? `${s.g} goals, ${s.a} assists in ${s.m} matches` : `${s.g} goals, ${s.a} assists`}${per(s) != null ? ` (${per(s).toFixed(2)} per match)` : ""}`;
+  const [A, B] = stat;
+  let verdict = "";
+  if (A && B) {
+    const lead = (k, w) => (A[k] === B[k] ? (bn ? `${w}ে দুজন সমান` : `level on ${w}`) : bn ? `${w}ে এগিয়ে ${A[k] > B[k] ? names[0] : names[1]}` : `${A[k] > B[k] ? names[0] : names[1]} ahead on ${w}`);
+    verdict = bn ? `\n${lead("g", "গোল")}, ${lead("a", "অ্যাসিস্ট")}।` : `\n${lead("g", "goals")}, ${lead("a", "assists")}.`;
+  }
+  const note = career ? (bn ? "\nহিসাব আমাদের ডেটা-উৎসের মৌসুমভিত্তিক তথ্য থেকে; খুব পুরনো কিছু মৌসুম না থাকলে সংখ্যা একটু কম হতে পারে।" : "\nBased on our data source's season records.") : "";
+  const top = (r) => { const rows = scorers.filter((x) => x.player_id === r.player_id).sort((a, b) => b.goals - a.goals); return rows[0] ? { ...rows[0], team: r.team, code: rows[0].competition_code } : { ...r, code: null, goals: null }; };
+  return {
+    text: `${bn ? `${names[0]} বনাম ${names[1]}, ${when}:` : `${names[0]} vs ${names[1]}, ${when}:`}\n${ps.map((r, i) => line(r, stat[i], i)).join("\n")}${verdict}${note}`,
+    matches: [], players: ps.map(top),
+    chips: bn ? [career ? `${names[0]} বনাম ${names[1]} এই মৌসুমে` : `${names[0]} বনাম ${names[1]} ক্যারিয়ারে`, `${names[0]} কয়টা গোল করেছে`, `${names[1]} কয়টা গোল করেছে`]
+      : [career ? `${names[0]} vs ${names[1]} this season` : `${names[0]} vs ${names[1]} career`, `${names[0]} goals`, `${names[1]} goals`],
+  };
+}
+
 function playerFullAnswer(d, r, comp, teams, lang) {
   const bn = lang === "bn";
   const n = (x) => num(x ?? 0, lang);
@@ -4456,6 +4501,12 @@ async function answerPlayer(q, teams, lang) {
   const known = new Set(scorers.map((x) => x.player_id));
   const byTeam = Object.fromEntries(teams.map((t) => [t.id, t]));
   const pool = [...scorers, ...squad.filter(([id]) => !known.has(id)).map(([id, n, tid, pos]) => ({ player_id: id, player_name: n, team_id: tid, team: byTeam[tid], position: pos, goals: 0, competition_code: null }))];
+  // দুই খেলোয়াড়ের তুলনা: "ইয়ামাল বনাম এমবাপ্পে", "মেসি নাকি রোনালদো", "হলান্ড আর কেইনের গোল"
+  const halves = q.split(/\s(?:বনাম|ভার্সেস|ভার্সাস|vs|versus|নাকি|আর|ও|and)\s/);
+  if (halves.length >= 2) {
+    const pa = findPlayer(halves[0], pool, teams), pb = findPlayer(halves.slice(1).join(" "), pool, teams);
+    if (pa && pb && pa.player_id !== pb.player_id) return comparePlayers([pa, pb].map((x) => ({ ...x, team: x.team || byTeam[x.team_id] })), q, scorers, teams, lang);
+  }
   const found = findPlayer(q, pool, teams);
   const r = found && { ...found, team: found.team || byTeam[found.team_id], position: found.position || squad.find(([id]) => id === found.player_id)?.[3] || null };
   if (!r) {
