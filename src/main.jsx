@@ -48,6 +48,17 @@ addEventListener("focusout", () => {
 });
 
 // পাতার কোনো অংশ ভেঙে গেলে পুরো সাইট সাদা না হয়ে একটা বার্তা আর আবার চেষ্টার বোতাম
+// সার্ভারে এখনকার সংস্করণ আর চালু থাকা সংস্করণ আলাদা কি না (main-*.js ফাইলের নাম মিলিয়ে)
+async function newerBuild() {
+  try {
+    const mine = [...document.scripts].map((x) => x.src).find((x) => /\/assets\/main-[\w-]+\.js/.test(x))?.match(/main-[\w-]+\.js/)?.[0];
+    if (!mine) return false;
+    const html = await fetch(`/?v=${Date.now()}`, { cache: "no-store" }).then((r) => r.text());
+    const live = html.match(/main-[\w-]+\.js/)?.[0];
+    return Boolean(live && live !== mine);
+  } catch { return false; }
+}
+
 class Guard extends React.Component {
   constructor(p) { super(p); this.state = { err: null }; }
   static getDerivedStateFromError(err) { return { err }; }
@@ -56,7 +67,16 @@ class Guard extends React.Component {
     if (/dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk/i.test(String(err?.message || err))) {
       const last = +(sessionStorage.getItem("kk_chunk_reload") || 0);
       if (Date.now() - last > 120000) { try { sessionStorage.setItem("kk_chunk_reload", String(Date.now())); } catch { /* ignore */ } location.reload(); return; }
-    } report(err?.message || String(err), (err?.stack || "") + "\n" + (info?.componentStack || "").slice(0, 800), "render"); }
+    }
+    report(err?.message || String(err), (err?.stack || "") + "\n" + (info?.componentStack || "").slice(0, 800), "render");
+    // পুরোনো সংস্করণে আটকে থাকা ভুল (যেমন ফেসবুকের ভেতরের ব্রাউজারে জমা পুরোনো ফাইল): নতুন সংস্করণ থাকলে নিজে থেকে সেটায় ফেরা
+    newerBuild().then((yes) => {
+      const last = +(sessionStorage.getItem("kk_build_reload") || 0);
+      if (!yes || Date.now() - last < 120000) return;
+      try { sessionStorage.setItem("kk_build_reload", String(Date.now())); } catch { /* ignore */ }
+      navigator.serviceWorker?.getRegistration?.().then((r) => r?.update()).catch(() => {}).finally(() => setTimeout(() => location.reload(), 600));
+    });
+  }
   render() {
     if (!this.state.err) return this.props.children;
     return (
