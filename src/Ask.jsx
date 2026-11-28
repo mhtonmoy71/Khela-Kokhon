@@ -1,6 +1,6 @@
 // Ask.jsx: App.jsx থেকে আলাদা (দরকার হলে তখনই নামে)
-import { Fragment, useContext, useEffect, useRef, useState } from "react";
-import { BN_MONTHS, Crest, DatedRows, EN_MONTHS, FavCtx, HELP_CHIPS, I, League, MailIcon, MatchRow, MoonIcon, QuizIcon, RES, SearchIcon, SparkIcon, TargetIcon, Team, TrophyIcon, UserIcon, UsersIcon, W, answer, compLabel, dayKey, num, pName, shortName, teamName, useNav, useT, zone } from "./App.jsx";
+import { Fragment, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { poss, BN_MONTHS, Crest, DatedRows, EN_MONTHS, FavCtx, HELP_CHIPS, I, League, MailIcon, MatchRow, MoonIcon, QuizIcon, RES, SearchIcon, SparkIcon, TargetIcon, Team, TrophyIcon, UserIcon, UsersIcon, W, answer, compLabel, dayKey, num, pName, shortName, teamName, useNav, useT, zone } from "./App.jsx";
 
 const EXAMPLES = {
   bn: ["রিয়ালের পরের খেলা কবে", "লা লিগায় এমবাপ্পে কয়টা গোল করেছে", "প্রিমিয়ার লিগের সর্বোচ্চ গোলদাতা", "বার্সার শেষ ম্যাচের ফল", "আজ কী খেলা"],
@@ -102,6 +102,17 @@ function AskPage({ teams, preds, onOpen, chat, setChat }) {
   const [sound, setSound] = useState(() => { try { return localStorage.getItem("kk_ask_sound") !== "0"; } catch { return true; } });
   const flipSound = () => { const n = !sound; setSound(n); try { localStorage.setItem("kk_ask_sound", n ? "1" : "0"); } catch { /* ignore */ } if (n) { wakeAudio(); chime(); } };
   const recRef = useRef(null);
+  // শুরুর পরামর্শ: প্রিয় দল থাকলে সেই দল দিয়ে, না থাকলে জনপ্রিয় প্রশ্ন; সংখ্যায় কম, যাতে এক নজরে দেখা যায়
+  const startChips = useMemo(() => {
+    const bn = lang === "bn";
+    const favs = favIds.map((id) => teams.find((t) => t.id === id)).filter(Boolean).slice(0, 2).map((t) => teamName(t, lang));
+    const list = bn
+      ? [...(favs[0] ? [`${poss(favs[0], "bn")} পরের খেলা`, `${poss(favs[0], "bn")} শেষ ম্যাচের সারাংশ`] : ["রিয়ালের পরের খেলা কবে", "বার্সেলোনার ফর্ম কেমন"]),
+        ...(favs[1] ? [`${favs[1]} টেবিলে কততম`] : []), "আজ কী খেলা", "এখন কী খেলা চলছে", "প্রিমিয়ার লিগ টেবিল", "কুইজ কীভাবে খেলব", "কী কী জিজ্ঞেস করা যায়"]
+      : [...(favs[0] ? [`${favs[0]} next match`, `${favs[0]} match summary`] : ["Real Madrid next match", "Barcelona form"]),
+        ...(favs[1] ? [`${favs[1]} table position`] : []), "Today's matches", "Live now", "Premier League table", "How does the quiz work", "What can I ask?"];
+    return list.slice(0, 8);
+  }, [favIds, teams, lang]);
   // আগের প্রশ্নের দল বা লিগ মনে রাখা
   const ctx = [...chat].reverse().find((m) => m.ctx && (m.ctx.ids?.length || m.ctx.comp))?.ctx || {};
   function listen() {
@@ -172,10 +183,10 @@ function AskPage({ teams, preds, onOpen, chat, setChat }) {
           {chat.length === 0 && (
             <>
               <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.6, marginBottom: 10 }}>
-                {lang === "bn" ? "দল, লিগ বা খেলোয়াড় নিয়ে যা খুশি জিজ্ঞেস করুন: সূচি, ফল, টেবিল, ফর্ম, হেড টু হেড, গোল, কোচ, স্টেডিয়াম। সময় বলব বাংলাদেশ সময়ে।" : "Ask anything about teams, leagues or players: fixtures, results, tables, form, head to head, goals, coach, stadium."}
+                {lang === "bn" ? "ফুটবল নিয়ে যা খুশি জিজ্ঞেস করুন, বন্ধুকে যেভাবে জিজ্ঞেস করেন সেভাবেই। আগের কথা মনে রেখে উত্তর দেব, তাই \"আর ওদের পরের খেলা?\" লিখলেও বুঝব। বাংলিশেও লিখতে পারেন। সময় বলব বাংলাদেশ সময়ে।" : "Ask anything about football, the way you'd ask a friend. I remember the conversation, so follow-ups like \"and their next match?\" work too. Times are in Bangladesh time."}
               </p>
               <div className="ask-ex">
-                {[...HELP_CHIPS[lang === "bn" ? "bn" : "en"], lang === "bn" ? "কী কী জিজ্ঞেস করা যায়" : "What can I ask?"].map((e) => <button key={e} className="chip" onClick={() => ask(e, true)}>{e}</button>)}
+                {startChips.map((e) => <button key={e} className="chip" onClick={() => ask(e, true)}>{e}</button>)}
               </div>
             </>
           )}
