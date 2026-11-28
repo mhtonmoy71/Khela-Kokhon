@@ -8,7 +8,7 @@ const agoBn = (iso) => {
   return m < 1 ? "এইমাত্র" : m < 60 ? `${num(m, "bn")} মিনিট আগে` : m < 1440 ? `${num(Math.round(m / 60), "bn")} ঘণ্টা আগে` : `${num(Math.round(m / 1440), "bn")} দিন আগে`;
 };
 const uaShort = (ua) => (!ua ? "" : `${/iPhone|iPad/.test(ua) ? "আইফোন" : /Android/.test(ua) ? "অ্যান্ড্রয়েড" : /Windows/.test(ua) ? "উইন্ডোজ" : /Mac/.test(ua) ? "ম্যাক" : "অন্য"} · ${/SamsungBrowser/.test(ua) ? "স্যামসাং" : /Edg\//.test(ua) ? "এজ" : /Firefox/.test(ua) ? "ফায়ারফক্স" : /Chrome/.test(ua) ? "ক্রোম" : /Safari/.test(ua) ? "সাফারি" : "ব্রাউজার"}`);
-const ADMIN_TABS = [["ov", "ওভারভিউ"], ["live", "ম্যাচ"], ["quiz", "কুইজ"], ["usage", "ব্যবহার"], ["users", "ইউজার"], ["errors", "এরর"], ["news", "ঘোষণা"], ["coach", "কোচ"], ["sync", "আপডেট"]];
+const ADMIN_TABS = [["ov", "ওভারভিউ"], ["live", "ম্যাচ"], ["quiz", "কুইজ"], ["usage", "ব্যবহার"], ["users", "ইউজার"], ["errors", "এরর"], ["news", "ঘোষণা"], ["ask", "জিজ্ঞেস"], ["coach", "কোচ"], ["sync", "আপডেট"]];
 const RUN_LIST = [
   ["fd-quick", "আজকের ম্যাচ (ইউরোপের ৬ লিগ)", "গতকাল থেকে আগামীকাল পর্যন্ত স্কোর আর সময়"],
   ["fd-full", "পুরো সূচি (ইউরোপের ৬ লিগ)", "সিজনের সব ম্যাচ নতুন করে"],
@@ -382,6 +382,64 @@ function AdminLeague({ fetchQ, id, onBack, openPerson }) {
   );
 }
 // ── কোচের নাম ঠিক করা: উৎস দেরিতে বদলালে নিজে নাম বসানো (সাইটে ১০ মিনিটের মধ্যে দেখায়) ──
+// ── জিজ্ঞেস করুন: কতজন কী জিজ্ঞেস করছেন, AI কী বুঝল, খরচ; AI বন্ধ-চালু ──
+const ASK_ACT = { query: ["তথ্য খুঁজেছে", ""], reply: ["নিজে উত্তর দিয়েছে", ""], fail: ["বুঝতে পারেনি", "bad"], refusal: ["উত্তর দেয়নি", "bad"], error: ["AI সাড়া দেয়নি", "bad"] };
+const BN_MON = ["জানু", "ফেব্রু", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টে", "অক্টো", "নভে", "ডিসে"];
+function AdminAsk({ call, fetchQ, toast }) {
+  const [d, setD] = useState(null);
+  const [err, setErr] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { fetchQ("ask=1").then((r) => (r?.ok ? setD(r) : setErr(true))).catch(() => setErr(true)); }, []);
+  if (err) return <div className="card empty">তথ্য আনা গেল না। একটু পরে আবার চেষ্টা করুন।</div>;
+  if (!d) return <div className="card"><div className="spin" /></div>;
+  const n = (x) => num(x ?? 0, "bn");
+  const tot = d.days.reduce((t, x) => ({ n: t.n + x.n, cost: t.cost + x.cost, bad: t.bad + x.fail + x.composeFail }), { n: 0, cost: 0, bad: 0 });
+  const today = d.days[d.days.length - 1] || { n: 0, cost: 0 };
+  const usd = (x) => `$${x < 0.01 && x > 0 ? x.toFixed(4) : x.toFixed(2)}`;
+  const max = Math.max(1, ...d.days.map((x) => x.n));
+  const dayBn = (k) => { const [, mo, dd] = k.split("-").map(Number); return `${n(dd)} ${BN_MON[mo - 1]}`; };
+  const flip = async () => {
+    const off = !d.off;
+    if (off && !window.confirm("AI বন্ধ করবেন? তখন জিজ্ঞেস করুন আগের নিয়মে (AI ছাড়া) উত্তর দেবে, কোনো খরচ হবে না।")) return;
+    setBusy(true);
+    const r = await call({ askAi: { off } }).catch(() => ({ ok: false }));
+    setBusy(false);
+    if (!r.ok) return toast("বদলানো গেল না");
+    setD({ ...d, off: r.off });
+    toast(r.off ? "AI বন্ধ, ৩০ সেকেন্ডের মধ্যে কার্যকর" : "AI চালু, ৩০ সেকেন্ডের মধ্যে কার্যকর");
+  };
+  const tm = (t) => { const x = new Date(t + 6 * 3600000); const h = x.getUTCHours(); return `${dayBn(x.toISOString().slice(0, 10))}, ${n(h % 12 || 12)}:${n(String(x.getUTCMinutes()).padStart(2, "0"))} ${h < 12 ? "AM" : "PM"}`; };
+  return (
+    <>
+      <div className="card adm-form" style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <div><b>AI {!d.keySet ? "বসানো নেই" : d.off ? "বন্ধ" : "চালু"}</b><div className="muted" style={{ fontSize: 12.5, marginTop: 3 }}>{!d.keySet ? "Vercel-এ ANTHROPIC_API_KEY নেই, তাই আগের নিয়মে উত্তর যাচ্ছে" : d.off ? "এখন AI ছাড়া আগের নিয়মে উত্তর যাচ্ছে, খরচ হচ্ছে না" : "প্রশ্ন বোঝা আর উত্তর লেখা Claude Haiku দিয়ে"}</div></div>
+        {d.keySet && <button className={"btn" + (d.off ? "" : " ghost")} disabled={busy} onClick={flip}>{d.off ? "চালু করুন" : "বন্ধ করুন"}</button>}
+      </div>
+      <div className="adm-grid">
+        <div className="card adm-tile"><b>{n(today.n)}</b><span>আজ প্রশ্ন</span></div>
+        <div className="card adm-tile"><b>{n(tot.n)}</b><span>৭ দিনে প্রশ্ন</span></div>
+        <div className="card adm-tile"><b>{usd(tot.cost)}</b><span>৭ দিনে আনুমানিক খরচ (আজ {usd(today.cost)})</span></div>
+        <div className="card adm-tile"><b>{n(tot.bad)}</b><span>৭ দিনে AI ব্যর্থ (তখন আগের নিয়মে উত্তর গেছে)</span></div>
+      </div>
+      <div className="card adm-list">{d.days.map((x) => (
+        <div key={x.d} className="adm-user"><div style={{ flex: 1 }}><b>{dayBn(x.d)}</b>
+          <div style={{ height: 6, borderRadius: 3, background: "var(--line)", marginTop: 6, overflow: "hidden" }}><div style={{ height: "100%", width: `${(x.n / max) * 100}%`, background: "var(--brand, #0a7a52)" }} /></div></div>
+          <small className="muted" style={{ marginLeft: 12, whiteSpace: "nowrap" }}>{n(x.n)} প্রশ্ন · {usd(x.cost)}</small></div>
+      ))}</div>
+      <div className="adm-h">সাম্প্রতিক প্রশ্ন <span className="muted">নাম ছাড়া, শুধু উত্তর ভালো করার জন্য</span></div>
+      {!d.recent.length ? <div className="card empty">এখনো কোনো প্রশ্ন জমা হয়নি। কেউ জিজ্ঞেস করলে এখানে দেখাবে।</div> : (
+        <div className="card adm-list">{d.recent.map((x, i) => (
+          <div key={i} className="adm-user" style={{ alignItems: "flex-start" }}><div style={{ minWidth: 0 }}>
+            <b style={{ whiteSpace: "normal" }}>{x.q}</b>
+            <small className="muted" style={{ whiteSpace: "normal" }}>{tm(x.t)} · <span style={ASK_ACT[x.a]?.[1] === "bad" ? { color: "#e53935" } : undefined}>{ASK_ACT[x.a]?.[0] || x.a}</span>{x.o ? `: ${x.o}` : ""}</small>
+          </div></div>
+        ))}</div>
+      )}
+      <div className="muted adm-note">কোনো প্রশ্নের উত্তর ভুল বা অদ্ভুত লাগলে প্রশ্নটা কপি করে Claude-এর চ্যাটে পাঠান, নির্দেশনা ঠিক করে দেওয়া হবে। খরচের হিসাব আনুমানিক; আসল বিল Claude Console-এ।</div>
+    </>
+  );
+}
+
 // ── নোটিফিকেশনের হিসাব: আজ আর ৭ দিনে কয়টা পৌঁছাল, কয়টা ব্যর্থ, কয়টা বাদ ──
 const PUSH_KIND = { goal: "গোল", start: "ম্যাচ শুরু", end: "ম্যাচ শেষ", day: "আজ প্রিয় দলের খেলা", pred: "প্রেডিকশনের রিমাইন্ডার", predres: "প্রেডিকশনের ফল", daily: "দৈনিক চ্যালেঞ্জ", news: "ঘোষণা", alert: "অ্যাডমিন সতর্কবার্তা", other: "অন্যান্য" };
 function PushStats({ s }) {
@@ -820,7 +878,7 @@ function AdminApp({ user, toast, goProfile, onExit }) {
   );
   if (view?.k === "person") return shell(<AdminPerson key={view.id} fetchQ={fetchQ} id={view.id} onBack={() => setView(null)} openLeague={openLeague} />);
   if (view?.k === "league") return shell(<AdminLeague key={view.id} fetchQ={fetchQ} id={view.id} onBack={() => setView(null)} openPerson={openPerson} />);
-  return shell(tab === "quiz" ? <AdminQuiz fetchQ={fetchQ} /> : tab === "live" ? live : tab === "usage" ? usage : tab === "users" ? users : tab === "errors" ? errors : tab === "news" ? news : tab === "coach" ? <AdminCoach call={call} fetchQ={fetchQ} toast={toast} /> : tab === "sync" ? sync : ov);
+  return shell(tab === "quiz" ? <AdminQuiz fetchQ={fetchQ} /> : tab === "live" ? live : tab === "usage" ? usage : tab === "users" ? users : tab === "errors" ? errors : tab === "news" ? news : tab === "ask" ? <AdminAsk call={call} fetchQ={fetchQ} toast={toast} /> : tab === "coach" ? <AdminCoach call={call} fetchQ={fetchQ} toast={toast} /> : tab === "sync" ? sync : ov);
 }
 
 export { ADMIN_TABS, AdminApp, AdminLeague, AdminPeople, AdminPerson, AdminQuiz, PLAT_BN, RUN_LIST, SEC_BN, SRC_BN, agoBn, bdDayStr, clockBn, dayBn, durBn, minBn, uaShort };
