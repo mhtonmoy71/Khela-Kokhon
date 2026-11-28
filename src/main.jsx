@@ -63,22 +63,24 @@ class Guard extends React.Component {
   constructor(p) { super(p); this.state = { err: null }; }
   static getDerivedStateFromError(err) { return { err }; }
   componentDidCatch(err, info) {
-    // পুরোনো সংস্করণের ফাইল না পাওয়া: নতুন সংস্করণে নিজে থেকে ফেরা (২ মিনিটে একবার)
-    if (/dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk|Unable to preload CSS|Loading CSS chunk/i.test(String(err?.message || err))) {
-      const last = +(sessionStorage.getItem("kk_chunk_reload") || 0);
-      if (Date.now() - last > 120000) { try { sessionStorage.setItem("kk_chunk_reload", String(Date.now())); } catch { /* ignore */ } location.reload(); return; }
-    }
-    report(err?.message || String(err), (err?.stack || "") + "\n" + (info?.componentStack || "").slice(0, 800), "render");
-    // পুরোনো সংস্করণে আটকে থাকা ভুল (যেমন ফেসবুকের ভেতরের ব্রাউজারে জমা পুরোনো ফাইল): নতুন সংস্করণ থাকলে নিজে থেকে সেটায় ফেরা
-    newerBuild().then((yes) => {
-      const last = +(sessionStorage.getItem("kk_build_reload") || 0);
-      if (!yes || Date.now() - last < 120000) return;
-      try { sessionStorage.setItem("kk_build_reload", String(Date.now())); } catch { /* ignore */ }
-      navigator.serviceWorker?.getRegistration?.().then((r) => r?.update()).catch(() => {}).finally(() => setTimeout(() => location.reload(), 600));
+    const msg = err?.message || String(err);
+    const chunk = /dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk|Unable to preload CSS|Loading CSS chunk/i.test(msg);
+    // সব ভাঙা পাতার খবর অ্যাডমিনের কাছে যায় (পুরোনো সংস্করণের ভুলও, যাতে কোনোটা চোখ এড়িয়ে না যায়)
+    report(msg, (err?.stack || "") + "\n" + (info?.componentStack || "").slice(0, 800), chunk ? "render-chunk" : "render");
+    // ব্যবহারকারী যাতে আটকে না থাকেন: ২ মিনিটে একবার নিজে থেকে আবার চেষ্টা (নতুন সংস্করণ থাকলে সেটা নামিয়ে)
+    const last = +(sessionStorage.getItem("kk_crash_reload") || 0);
+    if (Date.now() - last < 120000) return;   // একটু আগেই চেষ্টা হয়েছে: তখন "আবার চেষ্টা করুন" পাতা
+    try { sessionStorage.setItem("kk_crash_reload", String(Date.now())); } catch { /* ignore */ }
+    this.retrying = true;
+    const go = () => setTimeout(() => location.reload(), 700);   // খবরটা পাঠানোর সময় দেওয়া
+    (chunk ? Promise.resolve(true) : newerBuild()).then((yes) => {
+      if (yes) navigator.serviceWorker?.getRegistration?.().then((r) => r?.update()).catch(() => {}).finally(go);
+      else go();
     });
   }
   render() {
     if (!this.state.err) return this.props.children;
+    if (this.retrying) return <div style={{ minHeight: "100vh", background: "#064e3b" }} />;
     return (
       <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, textAlign: "center", fontFamily: "'Hind Siliguri', sans-serif", background: "#064e3b", color: "#fff" }}>
         <div>
