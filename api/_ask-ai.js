@@ -87,12 +87,19 @@ function limited(ip) {
   return w.length > 40; // প্রতি প্রশ্নে দুবার (বোঝা + লেখা)
 }
 
+// ক্রেডিট ফুরালে বা কি বাতিল হলে ১০ মিনিট AI-কে আর ডাকা হয় না: সাইট সঙ্গে সঙ্গে আগের নিয়মে উত্তর দেয়
+let pausedUntil = 0;
+const pauseIf = (e) => {
+  const m = String(e?.message || "");
+  if (e?.status === 401 || e?.status === 403 || (e?.status === 400 && /credit|balance|billing/i.test(m))) pausedUntil = Date.now() + 600000;
+};
+
 const clip = (s, n) => String(s || "").replace(/\s+/g, " ").trim().slice(0, n);
 
 export async function askAI(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") return res.status(405).json({ ok: false });
-  if (!process.env.ANTHROPIC_API_KEY) return res.status(200).json({ ok: false, why: "off" });
+  if (!process.env.ANTHROPIC_API_KEY || Date.now() < pausedUntil) return res.status(200).json({ ok: false, why: "off" });
   const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "x";
   if (limited(ip)) return res.status(429).json({ ok: false, why: "rate" });
 
@@ -132,6 +139,7 @@ export async function askAI(req, res) {
   } catch (e) {
     // Vercel-এর Logs-এ কারণ দেখা যায় (কি বা প্রশ্নের লেখা নয়, শুধু এররের ধরন)
     console.warn("ask-ai", e?.status || "", e?.name || "", String(e?.message || "").slice(0, 160));
+    pauseIf(e);
     if (e instanceof Anthropic.RateLimitError) return res.status(200).json({ ok: false, why: "busy" });
     if (e instanceof Anthropic.AuthenticationError) return res.status(200).json({ ok: false, why: "key" });
     return res.status(200).json({ ok: false, why: String(e?.status || e?.name || "err") });
@@ -168,6 +176,7 @@ async function compose(res, msg, hist, data) {
     return res.end();
   } catch (e) {
     console.warn("ask-compose", e?.status || "", e?.name || "", String(e?.message || "").slice(0, 160));
+    pauseIf(e);
     if (!sent) return res.status(204).end();
     return res.end();
   }
