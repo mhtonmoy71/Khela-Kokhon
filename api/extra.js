@@ -283,7 +283,7 @@ export default async function handler(req, res) {
 
   let cacheKey, fdPath, maxAge, trim, check;
   if (q.type === "team" && /^\d{1,7}$/.test(q.id || "")) {
-    cacheKey = `team:${q.id}`; fdPath = `/teams/${q.id}`; maxAge = DAY; // কোচ বদল এক দিনের মধ্যে ধরা পড়ে trim = trimTeam; check = `teams?id=eq.${q.id}&select=id`;
+    cacheKey = `team:${q.id}`; fdPath = `/teams/${q.id}`; maxAge = DAY; trim = trimTeam; check = `teams?id=eq.${q.id}&select=id`;  // কোচ বদল এক দিনের মধ্যে ধরা পড়ে
   } else if (q.type === "player" && /^\d{1,9}$/.test(q.id || "")) {
     cacheKey = `player7:${q.id}`; maxAge = DAY;
     // সাইটে দেখা খেলোয়াড় হলেই: গোলদাতার তালিকায় আছে, বা কোনো দলের জমা স্কোয়াডে আছে
