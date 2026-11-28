@@ -1035,7 +1035,7 @@ button.pm { background: none; border: 0; padding: 0; cursor: pointer; font: inhe
 .adm-exit { background: #00e676; color: #06201a; }
 .adm-tabs { position: sticky; top: 52px; z-index: 19; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); }
 .adm-tabs::-webkit-scrollbar { display: none; }
-.adm-tabs button { flex: none; height: 34px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.adm-tabs button { flex: none; height: 34px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .adm-tabs button.on { background: var(--greenDim); color: var(--text); }
 .adm-tabs em { font-style: normal; font-size: 11px; background: #e11d48; color: #fff; border-radius: 999px; padding: 0 6px; line-height: 17px; }
 .adm-main { max-width: 860px; margin: 0 auto; padding: 14px 16px 60px; }
@@ -1147,9 +1147,11 @@ button.pm { background: none; border: 0; padding: 0; cursor: pointer; font: inhe
 .adm-h { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; margin: 18px 0 8px; }
 .adm-h .link { margin-left: auto; font-size: 13px; }
 .adm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-.adm-tile { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
-.adm-tile b { font-size: 20px; }
-.adm-tile small { font-size: 12px; color: var(--muted); }
+.adm-tile { position: relative; overflow: hidden; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px 12px 16px; display: flex; flex-direction: column; gap: 3px; min-height: 76px; }
+.adm-tile b { font-size: 21px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.adm-tile small { font-size: 12px; line-height: 1.45; color: var(--muted); }
+.adm-tile.ok::before, .adm-tile.warn::before, .adm-tile.bad::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--green); }
+.adm-tile.warn::before { background: #d97706; } .adm-tile.bad::before { background: #e11d48; }
 .adm-tile.ok b { color: var(--green); } .adm-tile.warn b { color: #d97706; } .adm-tile.bad b { color: #e11d48; }
 .adm-warn { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: rgba(225,29,72,.08); color: #e11d48; font-size: 13px; word-break: break-word; }
 .adm-errs { padding: 4px 0; }
@@ -1574,3 +1576,22 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .ask-writing::after { content: ""; display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -2px; background: currentColor; opacity: .55; animation: askCaret 1s steps(2) infinite; }
 @keyframes askCaret { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ask-writing::after { animation: none; } }
+
+/* অ্যাডমিন: কার্ডের মাঝে ফাঁক, দিনের দাগ, দুই পাশের সারি, সুইচ */
+.adm-main .card + .card, .adm-main .card + .adm-grid, .adm-main .adm-grid + .card, .adm-main .adm-grid + .adm-grid { margin-top: 10px; }
+.adm-days { padding: 6px 14px; }
+.adm-day { display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 10px; row-gap: 6px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.adm-day:last-child { border-bottom: 0; }
+.adm-day b { font-size: 13.5px; }
+.adm-day small { font-size: 12px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.adm-day i { grid-column: 1 / -1; height: 6px; border-radius: 99px; background: var(--card2, var(--line)); overflow: hidden; display: block; }
+.adm-day i span { display: flex; justify-content: flex-end; height: 100%; border-radius: 99px; background: var(--green); }
+.adm-day i em { display: block; height: 100%; background: #e11d48; }
+.adm-kv { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.adm-kv:last-child { border-bottom: 0; }
+.adm-kv b { font-size: 14px; } .adm-kv small { font-size: 12px; color: var(--muted); text-align: right; }
+.adm-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; }
+.adm-switch .btn { flex: none; height: 36px; padding: 0 16px; }
+@media (min-width: 720px) { .adm-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.adm-main .card + .adm-note { margin-top: 10px; }
+.adm-h .muted { font-weight: 500; font-size: 12.5px; }

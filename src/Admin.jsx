@@ -238,11 +238,12 @@ function AdminPeople({ fetchQ, openPerson }) {
   if (!data) return <div className="card"><div className="spin" /></div>;
   const key = { new: (x) => -Date.parse(x.at), seen: (x) => -(Date.parse(x.seen || x.last || 0) || 0), points: (x) => -x.points, preds: (x) => -x.preds, min: (x) => -x.min, daily: (x) => -x.daily };
   const t = q.trim().toLowerCase();
-  const list = data.people.filter((u) => !t || u.name.toLowerCase().includes(t) || u.email.toLowerCase().includes(t)).sort((a, b) => key[sort](a) - key[sort](b));
+  const people = Array.isArray(data.people) ? data.people : [];
+  const list = people.filter((u) => !t || (u.name || "").toLowerCase().includes(t) || (u.email || "").toLowerCase().includes(t)).sort((a, b) => key[sort](a) - key[sort](b));
   const S2 = [["new", "নতুন"], ["seen", "সম্প্রতি সক্রিয়"], ["points", "পয়েন্ট"], ["preds", "প্রেডিকশন"], ["daily", "চ্যালেঞ্জ"], ["min", "সময়"]];
   return (
     <>
-      <div className="adm-h">সব ইউজার <span className="muted">{num(data.people.length, "bn")} জন</span></div>
+      <div className="adm-h">সব ইউজার <span className="muted">{num(people.length, "bn")} জন</span></div>
       <div className="search-box ap-find"><input value={q} onChange={(e) => { setQ(e.target.value); setN(40); }} placeholder="নাম বা ইমেইল দিয়ে খুঁজুন" /></div>
       <div className="aq-seg ap-sort">{S2.map(([k, l]) => <button key={k} className={sort === k ? "on" : ""} onClick={() => setSort(k)}>{l}</button>)}</div>
       <div className="card adm-list">
@@ -275,7 +276,7 @@ function AdminPerson({ fetchQ, id, onBack, openLeague }) {
   const best = d.plays.reduce((m, p) => Math.max(m, p.streak || 0), 0);
   const a = d.activity;
   const maxM = Math.max(1, ...d.days.map((x) => x.min));
-  const tile = (v, l) => <div className="card adm-tile"><b>{v}</b><span>{l}</span></div>;
+  const tile = (v, l) => <div className="adm-tile"><b>{v}</b><small>{l}</small></div>;
   return (
     <>
       {back}
@@ -382,9 +383,23 @@ function AdminLeague({ fetchQ, id, onBack, openPerson }) {
   );
 }
 // ── কোচের নাম ঠিক করা: উৎস দেরিতে বদলালে নিজে নাম বসানো (সাইটে ১০ মিনিটের মধ্যে দেখায়) ──
+// ── অ্যাডমিনের ছোট অংশ: সংখ্যার টাইল, দিনের দাগ, দুই পাশে লেখা ──
+const Tile = ({ v, l, tone }) => <div className={"adm-tile" + (tone ? " " + tone : "")}><b>{v}</b><small>{l}</small></div>;
+const BN_MON = ["জানু", "ফেব্রু", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টে", "অক্টো", "নভে", "ডিসে"];
+// একটা দিন: বাঁয়ে তারিখ, ডানে সংখ্যা, নিচে পুরো চওড়া দাগ (bad অংশ লাল)
+function DayBar({ d, total, bad = 0, max, right }) {
+  const w = max ? Math.max(total ? 2 : 0, (total / max) * 100) : 0;
+  return (
+    <div className="adm-day">
+      <b>{dayBn(d)}</b><small>{right}</small>
+      <i><span style={{ width: `${w}%` }}>{bad > 0 && <em style={{ width: `${(bad / (total || 1)) * 100}%` }} />}</span></i>
+    </div>
+  );
+}
+const KV = ({ k, v }) => <div className="adm-kv"><b>{k}</b><small>{v}</small></div>;
+
 // ── জিজ্ঞেস করুন: কতজন কী জিজ্ঞেস করছেন, AI কী বুঝল, খরচ; AI বন্ধ-চালু ──
 const ASK_ACT = { query: ["তথ্য খুঁজেছে", ""], reply: ["নিজে উত্তর দিয়েছে", ""], fail: ["বুঝতে পারেনি", "bad"], refusal: ["উত্তর দেয়নি", "bad"], error: ["AI সাড়া দেয়নি", "bad"] };
-const BN_MON = ["জানু", "ফেব্রু", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টে", "অক্টো", "নভে", "ডিসে"];
 function AdminAsk({ call, fetchQ, toast }) {
   const [d, setD] = useState(null);
   const [err, setErr] = useState(false);
@@ -397,7 +412,6 @@ function AdminAsk({ call, fetchQ, toast }) {
   const today = d.days[d.days.length - 1] || { n: 0, cost: 0 };
   const usd = (x) => `$${x < 0.01 && x > 0 ? x.toFixed(4) : x.toFixed(2)}`;
   const max = Math.max(1, ...d.days.map((x) => x.n));
-  const dayBn = (k) => { const [, mo, dd] = k.split("-").map(Number); return `${n(dd)} ${BN_MON[mo - 1]}`; };
   const flip = async () => {
     const off = !d.off;
     if (off && !window.confirm("AI বন্ধ করবেন? তখন জিজ্ঞেস করুন আগের নিয়মে (AI ছাড়া) উত্তর দেবে, কোনো খরচ হবে না।")) return;
@@ -408,24 +422,20 @@ function AdminAsk({ call, fetchQ, toast }) {
     setD({ ...d, off: r.off });
     toast(r.off ? "AI বন্ধ, ৩০ সেকেন্ডের মধ্যে কার্যকর" : "AI চালু, ৩০ সেকেন্ডের মধ্যে কার্যকর");
   };
-  const tm = (t) => { const x = new Date(t + 6 * 3600000); const h = x.getUTCHours(); return `${dayBn(x.toISOString().slice(0, 10))}, ${n(h % 12 || 12)}:${n(String(x.getUTCMinutes()).padStart(2, "0"))} ${h < 12 ? "AM" : "PM"}`; };
+  const tm = (t) => `${dayBn(new Date(t + 6 * 3600000).toISOString().slice(0, 10))}, ${clockBn(new Date(t).toISOString())}`;
   return (
     <>
-      <div className="card adm-form" style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+      <div className="card adm-switch">
         <div><b>AI {!d.keySet ? "বসানো নেই" : d.off ? "বন্ধ" : "চালু"}</b><div className="muted" style={{ fontSize: 12.5, marginTop: 3 }}>{!d.keySet ? "Vercel-এ ANTHROPIC_API_KEY নেই, তাই আগের নিয়মে উত্তর যাচ্ছে" : d.off ? "এখন AI ছাড়া আগের নিয়মে উত্তর যাচ্ছে, খরচ হচ্ছে না" : "প্রশ্ন বোঝা আর উত্তর লেখা Claude Haiku দিয়ে"}</div></div>
         {d.keySet && <button className={"btn" + (d.off ? "" : " ghost")} disabled={busy} onClick={flip}>{d.off ? "চালু করুন" : "বন্ধ করুন"}</button>}
       </div>
       <div className="adm-grid">
-        <div className="card adm-tile"><b>{n(today.n)}</b><span>আজ প্রশ্ন</span></div>
-        <div className="card adm-tile"><b>{n(tot.n)}</b><span>৭ দিনে প্রশ্ন</span></div>
-        <div className="card adm-tile"><b>{usd(tot.cost)}</b><span>৭ দিনে আনুমানিক খরচ (আজ {usd(today.cost)})</span></div>
-        <div className="card adm-tile"><b>{n(tot.bad)}</b><span>৭ দিনে AI ব্যর্থ (তখন আগের নিয়মে উত্তর গেছে)</span></div>
+        <Tile v={n(today.n)} l="আজ প্রশ্ন" />
+        <Tile v={n(tot.n)} l="৭ দিনে প্রশ্ন" />
+        <Tile v={usd(tot.cost)} l={`৭ দিনে আনুমানিক খরচ (আজ ${usd(today.cost)})`} />
+        <Tile v={n(tot.bad)} l="৭ দিনে AI ব্যর্থ, তখন আগের নিয়মে উত্তর গেছে" tone={tot.bad ? "warn" : ""} />
       </div>
-      <div className="card adm-list">{d.days.map((x) => (
-        <div key={x.d} className="adm-user"><div style={{ flex: 1 }}><b>{dayBn(x.d)}</b>
-          <div style={{ height: 6, borderRadius: 3, background: "var(--line)", marginTop: 6, overflow: "hidden" }}><div style={{ height: "100%", width: `${(x.n / max) * 100}%`, background: "var(--brand, #0a7a52)" }} /></div></div>
-          <small className="muted" style={{ marginLeft: 12, whiteSpace: "nowrap" }}>{n(x.n)} প্রশ্ন · {usd(x.cost)}</small></div>
-      ))}</div>
+      <div className="card adm-days">{d.days.map((x) => <DayBar key={x.d} d={x.d} total={x.n} max={max} right={`${n(x.n)} প্রশ্ন · ${usd(x.cost)}`} />)}</div>
       <div className="adm-h">সাম্প্রতিক প্রশ্ন <span className="muted">নাম ছাড়া, শুধু উত্তর ভালো করার জন্য</span></div>
       {!d.recent.length ? <div className="card empty">এখনো কোনো প্রশ্ন জমা হয়নি। কেউ জিজ্ঞেস করলে এখানে দেখাবে।</div> : (
         <div className="card adm-list">{d.recent.map((x, i) => (
@@ -452,22 +462,14 @@ function PushStats({ s }) {
     <>
       <div className="adm-h">নোটিফিকেশন পাঠানোর হিসাব</div>
       <div className="adm-grid">
-        <div className="card adm-tile"><b>{n(s.today.ok)}</b><span>আজ পৌঁছেছে{s.today.fail ? ` · ${n(s.today.fail)} ব্যর্থ` : ""}</span></div>
-        <div className="card adm-tile"><b>{n(s.week.ok)}</b><span>৭ দিনে পৌঁছেছে · সফল {rate(s.week)}</span></div>
-        <div className="card adm-tile"><b>{n(s.week.fail)}</b><span>৭ দিনে ব্যর্থ</span></div>
-        <div className="card adm-tile"><b>{n(s.week.gone)}</b><span>৭ দিনে বাদ (অ্যাপ মুছেছেন বা নোটিফিকেশন বন্ধ)</span></div>
+        <Tile v={n(s.today.ok)} l={`আজ পৌঁছেছে${s.today.fail ? ` · ${n(s.today.fail)} ব্যর্থ` : ""}`} />
+        <Tile v={n(s.week.ok)} l={`৭ দিনে পৌঁছেছে · সফল ${rate(s.week)}`} tone="ok" />
+        <Tile v={n(s.week.fail)} l="৭ দিনে ব্যর্থ" tone={s.week.fail ? "warn" : ""} />
+        <Tile v={n(s.week.gone)} l="৭ দিনে বাদ: অ্যাপ মুছেছেন বা নোটিফিকেশন বন্ধ" />
       </div>
-      {s.days?.length > 0 && (
-        <div className="card adm-list">{s.days.map((d) => (
-          <div key={d.d} className="adm-user"><div style={{ flex: 1 }}><b>{(() => { const [, mo, dd] = d.d.split("-").map(Number); return `${n(dd)} ${["জানু", "ফেব্রু", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টে", "অক্টো", "নভে", "ডিসে"][mo - 1]}`; })()}</b>
-            <div style={{ height: 6, borderRadius: 3, background: "var(--line)", marginTop: 6, overflow: "hidden" }}><div style={{ height: "100%", width: `${((d.ok + d.fail) / max) * 100}%`, background: d.fail ? "linear-gradient(90deg, var(--brand, #0a7a52) " + Math.round((d.ok / (d.ok + d.fail || 1)) * 100) + "%, #e53935 0)" : "var(--brand, #0a7a52)" }} /></div></div>
-            <small className="muted" style={{ marginLeft: 12, whiteSpace: "nowrap" }}>{n(d.ok)} পৌঁছেছে{d.fail ? ` · ${n(d.fail)} ব্যর্থ` : ""}{d.gone ? ` · ${n(d.gone)} বাদ` : ""}</small></div>
-        ))}</div>
-      )}
+      {s.days?.length > 0 && <div className="card adm-days">{s.days.map((d) => <DayBar key={d.d} d={d.d} total={d.ok + d.fail} bad={d.fail} max={max} right={`${n(d.ok)} পৌঁছেছে${d.fail ? ` · ${n(d.fail)} ব্যর্থ` : ""}${d.gone ? ` · ${n(d.gone)} বাদ` : ""}`} />)}</div>}
       {kinds.length > 0 && (
-        <div className="card adm-list" style={{ marginTop: 8 }}>{kinds.map(([k, c]) => (
-          <div key={k} className="adm-user"><div><b>{PUSH_KIND[k] || k}</b></div><small className="muted">{n(c.ok)} পৌঁছেছে{c.fail ? ` · ${n(c.fail)} ব্যর্থ` : ""}{c.gone ? ` · ${n(c.gone)} বাদ` : ""}</small></div>
-        ))}</div>
+        <div className="card adm-list">{kinds.map(([k, c]) => <KV key={k} k={PUSH_KIND[k] || k} v={`${n(c.ok)} পৌঁছেছে${c.fail ? ` · ${n(c.fail)} ব্যর্থ` : ""}${c.gone ? ` · ${n(c.gone)} বাদ` : ""}`} />)}</div>
       )}
       {!s.week.ok && !s.week.fail && !s.week.gone && <div className="card empty">হিসাব রাখা শুরু হয়েছে; প্রথম নোটিফিকেশন যাওয়ার পর এখানে দেখাবে।</div>}
     </>
@@ -486,7 +488,7 @@ function AdminCoach({ call, fetchQ, toast }) {
     sb.from("team_list").select("id,name_en,short_en,name_bn").order("name_en").limit(3000).then(({ data }) => setTeams(data || []));
     fetchQ("coaches=1").then((r) => setFix(r?.fix || {})).catch(() => setFix({}));
   }, []);
-  const tn = (id) => { const t = teams?.find((x) => x.id === +id); return t ? teamName(t, "bn") : `দল ${id}`; };
+  const tn = (id) => { const t = teams?.find((x) => x.id === +id); return t ? teamName(t, "bn") : `দল ${num(id, "bn")}`; };
   const low = q.trim().toLowerCase();
   const found = !low || !teams ? [] : teams.filter((t) => [t.name_bn, t.name_en, t.short_en, teamName(t, "bn")].some((x) => (x || "").toLowerCase().includes(low))).slice(0, 8);
   const choose = (t) => {
