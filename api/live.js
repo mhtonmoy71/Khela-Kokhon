@@ -882,7 +882,7 @@ async function playerMatchesAf(afId, teamIds) {
   }).filter((x) => x.squad).sort((a, b) => b.date.localeCompare(a.date));
 }
 
-// ক্যারিয়ার: প্রতিটা মৌসুমে কোন দলে, আর সেই মৌসুমের ম্যাচ, গোল, অ্যাসিস্ট, রেটিং (সব মৌসুম একসাথে আনা; ৭ দিন জমা)
+// ক্যারিয়ার: প্রতিটা মৌসুমে কোন দলে, আর সেই মৌসুমের ম্যাচ, গোল, অ্যাসিস্ট, রেটিং (সব মৌসুম একসাথে আনা; ১ দিন জমা)
 let careerPartial = false;
 async function playerCareerAf(afId) {
   careerPartial = false;
@@ -1187,7 +1187,7 @@ export default async function handler(req, res) {
       const long = q0.pcareer && !careerPartial;
       // অসম্পূর্ণ ক্যারিয়ার জমা রাখা হয় না, আর জানিয়ে দেওয়া হয় (জিজ্ঞেস করুন-এ সতর্কবার্তার জন্য)
       if (q0.pcareer && careerPartial) { res.setHeader("Cache-Control", "no-store"); res.setHeader("X-Career-Partial", "1"); }
-      else res.setHeader("Cache-Control", `public, s-maxage=${long ? 604800 : 21600}, max-age=${long ? 86400 : 600}`);
+      else res.setHeader("Cache-Control", `public, s-maxage=${long ? 86400 : 21600}, max-age=${long ? 21600 : 600}`);
       return res.status(200).json(d);
     } catch (e) { return res.status(500).json({ ok: false, error: String(e.message || e).slice(0, 200) }); }
   }
