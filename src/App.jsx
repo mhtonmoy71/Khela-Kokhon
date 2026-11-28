@@ -1980,8 +1980,17 @@ function MatchCommentary({ L, m, lang }) {
 // খেলা শেষে বাংলায় ম্যাচ রিপোর্ট (গোল, কার্ড, স্ট্যাটস থেকে নিজে থেকে লেখা; report.js)
 function MatchReport({ m, L, lang }) {
   const [full, setFull] = useState(false);
+  const [ai, setAi] = useState(null);
   const bn = lang === "bn";
-  const r = useMemo(() => (L?.events ? matchReport(m, L, { lang, tn: (t) => teamName(t, lang), pn: (n) => (bn ? bnPlayer(n, "bn") : n), comp: mComp(m, lang) }) : null), [m?.id, m?.status, m?.home_score, m?.away_score, L, lang]);
+  const r0 = useMemo(() => (L?.events ? matchReport(m, L, { lang, tn: (t) => teamName(t, lang), pn: (n) => (bn ? bnPlayer(n, "bn") : n), comp: mComp(m, lang) }) : null), [m?.id, m?.status, m?.home_score, m?.away_score, L, lang]);
+  // বাংলায় খেলা শেষ হলে AI-এর লেখা প্রাণবন্ত রিপোর্ট (প্রথমবার লিখতে কয়েক সেকেন্ড; না পেলে নিচের খসড়াই)
+  useEffect(() => {
+    if (!bn || DEMO || m?.status !== "FINISHED" || !L?.events) return;
+    let alive = true;
+    fetch(`/api/extra?type=report&id=${m.id}`).then((x) => x.json()).then((d) => alive && d?.ok && d.paras?.length && setAi({ title: d.title, paras: d.paras })).catch(() => {});
+    return () => { alive = false; };
+  }, [m?.id, m?.status, bn, !!L?.events]);
+  const r = ai || r0;
   if (!r) return null;
   const show = full ? r.paras : r.paras.slice(0, 2);
   return (
@@ -5015,6 +5024,10 @@ async function matchSummary(m, lang) {
   const H = teamName(m.home, lang), A = teamName(m.away, lang);
   const pn = (n) => (bn ? bnPlayer(n, "bn") : n);
   if (m.status === "FINISHED") {
+    if (bn && !DEMO) {
+      const ai = await fetch(`/api/extra?type=report&id=${m.id}`).then((x) => x.json()).catch(() => null);
+      if (ai?.ok && ai.paras?.length) return { text: ai.title + "\n\n" + ai.paras.join("\n\n") };
+    }
     const r = matchReport(m, L, { lang, tn: (t) => teamName(t, lang), pn, comp: mComp(m, lang) });
     if (r) return { text: r.title + "\n\n" + r.paras.join("\n\n") };
     return { text: describe(m, null, true, lang) };

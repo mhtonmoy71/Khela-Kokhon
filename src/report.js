@@ -119,11 +119,10 @@ export function matchReport(m, live, { tn, pn = (x) => x, comp = "", lang = "bn"
   for (const x of miss.slice(0, 1)) paras.push(`${minTxt(x)} মিনিটে পেনাল্টি মিস করেন ${er(name(x.s))} ${pn(x.p)}।`);
 
   // ── স্ট্যাটস ──
-  const pos = statOf(live?.stats, "Ball Possession"), sh = statOf(live?.stats, "Total Shots"), on = statOf(live?.stats, "Shots on Goal"), xg = statOf(live?.stats, "expected_goals");
+  const pos = statOf(live?.stats, "Ball Possession"), sh = statOf(live?.stats, "Total Shots"), on = statOf(live?.stats, "Shots on Goal");
   const st = [];
   if (pos?.h != null && pos?.a != null && pos.h !== pos.a) st.push(`বল দখলে এগিয়ে ছিল ${name(pos.h > pos.a ? "h" : "a")} (${bn(Math.max(pos.h, pos.a))}%)`);
   if (sh?.h != null && sh?.a != null) st.push(`শট ${bn(sh.h)}–${bn(sh.a)}${on?.h != null ? `, লক্ষ্যে ${bn(on.h)}–${bn(on.a)}` : ""}`);
-  if (xg?.h != null && xg?.a != null) st.push(`এক্সজি ${bn(xg.h.toFixed(2))}–${bn(xg.a.toFixed(2))}`);
   if (st.length) paras.push(st.join("। ") + "।");
 
   // ── সেরা রেটিং ──
@@ -200,11 +199,10 @@ function reportEn(m, live, { tn, pn, comp }) {
   const miss = ev.filter((e) => e.t === "Goal" && /missed/i.test(e.d || ""));
   for (const x of miss.slice(0, 1)) paras.push(`${poss(name(x.s))} ${pn(x.p)} missed a penalty (${ordMin(x)}).`);
 
-  const pos = statOf(live?.stats, "Ball Possession"), sh = statOf(live?.stats, "Total Shots"), on = statOf(live?.stats, "Shots on Goal"), xg = statOf(live?.stats, "expected_goals");
+  const pos = statOf(live?.stats, "Ball Possession"), sh = statOf(live?.stats, "Total Shots"), on = statOf(live?.stats, "Shots on Goal");
   const st = [];
   if (pos?.h != null && pos?.a != null && pos.h !== pos.a) st.push(`${name(pos.h > pos.a ? "h" : "a")} had more of the ball (${Math.max(pos.h, pos.a)}%)`);
   if (sh?.h != null && sh?.a != null) st.push(`Shots ${sh.h}-${sh.a}${on?.h != null ? `, on target ${on.h}-${on.a}` : ""}`);
-  if (xg?.h != null && xg?.a != null) st.push(`xG ${xg.h.toFixed(2)}-${xg.a.toFixed(2)}`);
   if (st.length) paras.push(st.join(". ") + ".");
   const best = bestPlayer(live);
   if (best && best.r >= 7) paras.push(`Top-rated player: ${pn(best.name)} (${name(best.side)}), ${best.r.toFixed(1)}.`);

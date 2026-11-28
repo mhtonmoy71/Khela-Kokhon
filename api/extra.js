@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { askAI } from "./_ask-ai.js";
 import { withCoachFix } from "./_coachfix.js";
+import { aiMatchReport } from "./_match-report.js";
 // ═══════════════════════════════════════════════════════════════
 //  /api/extra — দরকার পড়লে football-data.org থেকে আনে, তারপর Supabase-এ জমিয়ে রাখে
 //    ?type=team&id=86        → দলের খেলোয়াড় তালিকা, কোচ, মাঠ (১ দিন জমা থাকে)
@@ -11,6 +12,7 @@ import { withCoachFix } from "./_coachfix.js";
 //    ?type=players           → ছয় লিগের সব খেলোয়াড়ের তালিকা (সার্চের জন্য, দুই দিনে একবার নতুন)
 //    ?type=quizseed          → কুইজের প্রশ্ন ডেটাবেসে তোলে (আগে থাকলে কিছু বদলায় না)
 //    ?type=ask (POST)        → জিজ্ঞেস করুন: আগের কথা মিলিয়ে প্রশ্ন বোঝা (_ask-ai.js)
+//    ?type=report&id=123     → খেলা শেষের AI ম্যাচ রিপোর্ট (_match-report.js)
 //  একই জিনিস বারবার চাইলে football-data-এ আর যায় না, তাই ফ্রি সীমার মধ্যে থাকে।
 // ═══════════════════════════════════════════════════════════════
 const FD = "https://api.football-data.org/v4";
@@ -288,6 +290,15 @@ async function afCoach(fd) {
 export default async function handler(req, res) {
   const q = req.query || {};
   if (q.type === "ask") return askAI(req, res);
+  if (q.type === "report") {
+    // খেলা শেষের AI ম্যাচ রিপোর্ট (প্রতি ম্যাচে একবার লেখা, তারপর জমা থেকে)
+    const id = parseInt(q.id, 10);
+    if (!(id > 0)) return res.status(400).json({ ok: false });
+    const r = await aiMatchReport(id).catch(() => null);
+    if (!r) { res.setHeader("Cache-Control", "public, s-maxage=300"); return res.status(200).json({ ok: false }); }
+    res.setHeader("Cache-Control", "public, s-maxage=86400, max-age=3600");
+    return res.status(200).json({ ok: true, title: r.title, paras: r.paras });
+  }
   if (q.type === "crest") return crest(req, res);
   if (q.type === "players") return allPlayers(req, res).catch((e) => res.status(500).json({ ok: false, error: String(e.message || e).slice(0, 120) }));
   if (q.type === "quizseed") return quizSeed(req, res).catch((e) => res.status(500).json({ ok: false, error: String(e.message || e).slice(0, 120) }));

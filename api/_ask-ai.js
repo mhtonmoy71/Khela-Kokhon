@@ -237,3 +237,41 @@ async function compose(res, msg, hist, data) {
     return res.end();
   }
 }
+
+// ── ম্যাচ রিপোর্ট লেখা (_match-report.js থেকে): খসড়ার তথ্য দিয়ে পত্রিকার খেলার পাতার মতো ──
+const REPORT = `You are a sports reporter on the football desk of a leading Bengali newspaper in Bangladesh (Prothom Alo style). Write a short, lively match report in Bengali from the FACTS given.
+
+Rules:
+- Use ONLY the facts given (teams, score, goal minutes and scorers, assists, cards, missed penalties, possession, shots, best rating). Never add anything else: no injuries, quotes, table positions, history, form, weather, crowd, transfer talk, or reasons not in the facts. Never use or mention xG / এক্সজি.
+- Keep every number, minute, name and score exactly as given. Use Bengali digits.
+- Headline: 5–11 words, vivid and specific (who won and the key moment), no colon-heavy or clickbait style, no question.
+- Body: 3–5 short paragraphs, 1–3 sentences each, about 90–170 words in total. Open with the result and its main story (comeback, late winner, big win, goalless stalemate…); then tell the goals in order as a story, not a list; then cards or missed penalties if any; end with one line on the match picture from the stats (possession, shots) or the best-rated player, if given.
+- Natural newspaper Bengali: active verbs, varied sentences, no bullet points, no emoji, no markdown. Avoid stiff words like "রয়েছে", "উল্লেখযোগ্য", "দলটি". Prothom Alo spelling.
+- If the facts are thin (e.g. no scorers), keep it shorter rather than padding.
+Output JSON only: {"title": "...", "paras": ["...", "..."]}.`;
+const REPORT_SCHEMA = { type: "object", properties: { title: { type: "string" }, paras: { type: "array", items: { type: "string" } } }, required: ["title", "paras"], additionalProperties: false };
+
+export async function writeReport(facts) {
+  if (!process.env.ANTHROPIC_API_KEY || Date.now() < pausedUntil || await adminOff()) return null;
+  try {
+    const client = new Anthropic({ timeout: 20000, maxRetries: 1 });
+    const r = await client.messages.create({
+      model: MODEL,
+      max_tokens: 1500,
+      thinking: { type: "disabled" },
+      output_config: { effort: "low", format: { type: "json_schema", schema: REPORT_SCHEMA } },
+      system: REPORT,
+      messages: [{ role: "user", content: `<facts>\n${JSON.stringify(facts)}\n</facts>` }],
+    });
+    if (r.stop_reason !== "end_turn") return null;
+    const out = JSON.parse(r.content.find((b) => b.type === "text")?.text || "null");
+    await track((d) => { d.reports = (d.reports || 0) + 1; d.tin += r.usage?.input_tokens || 0; d.tout += r.usage?.output_tokens || 0; });
+    const paras = (Array.isArray(out?.paras) ? out.paras : []).map((p) => clip(p, 900)).filter(Boolean).slice(0, 6);
+    if (!out?.title || paras.length < 2 || /এক্সজি|\bxG\b/i.test(paras.join(" "))) return null;
+    return { title: clip(out.title, 140), paras };
+  } catch (e) {
+    console.warn("ask-report", e?.status || "", e?.name || "", String(e?.message || "").slice(0, 160));
+    pauseIf(e);
+    return null;
+  }
+}

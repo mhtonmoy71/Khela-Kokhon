@@ -3,6 +3,7 @@
 //  (ফেসবুক, মেসেঞ্জার, হোয়াটসঅ্যাপ লিংকের প্রিভিউ এখান থেকে নেয়; ব্যবহারকারীর কাছে সাইট আগের মতোই)
 // ═══════════════════════════════════════════════════════════════
 import { matchReport } from "../src/report.js";
+import { cachedReport } from "./_match-report.js";
 import { FAQ } from "../src/faq.js";
 const SITE = "https://khelakokhon.com";
 const BN = "০১২৩৪৫৬৭৮৯", bn = (n) => String(n).replace(/\d/g, (d) => BN[d]);
@@ -122,6 +123,8 @@ export default async function handler(req, res) {
         const [L] = await sbGet(`match_live?select=events,stats,players,lineups&match_id=eq.${m.id}`).catch(() => []);
         const compBn = m.competition_code === "BAN" && m.group_name ? `বাংলাদেশ · ${m.group_name}` : comp;
         rep = L?.events ? matchReport(m, L, { tn, comp: compBn }) : null;
+        // AI-এর লেখা রিপোর্ট জমা থাকলে গুগলও সেটাই পায়
+        rep = (await cachedReport(m.id).catch(() => null)) || rep;
       }
       html = setMeta(html, { title: (rep ? rep.title : title) + " · খেলা কখন?", desc: rep ? rep.paras[0].slice(0, 300) : desc, image: `${SITE}/api/og?match=${m.id}&v=${ver}`, url: `${SITE}/match/${m.id}` });
       // গুগলের ইভেন্টের তথ্য (SportsEvent): শেষের সময়, জায়গা, বর্ণনা, ছবি, আয়োজক
