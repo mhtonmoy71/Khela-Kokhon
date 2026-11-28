@@ -570,6 +570,18 @@ export async function runReminders(force) {
         body: st >= 2 ? `আপনার ${bnN(st)} দিনের স্ট্রিক আজ রাতেই ভেঙে যাবে। ৫টা প্রশ্নে ধরে রাখুন` : "৫টা প্রশ্ন, ১ মিনিট। আজকের পয়েন্ট নিয়ে নিন", url: "/quiz/daily", tag: "daily" });
     }
   }
+  // ৩খ) নতুন দৈনিক চ্যালেঞ্জ: রাত ১২টায় (বাংলাদেশ সময়ে নতুন দিন শুরু হলে), নোটিফিকেশন চালু সবাইকে একবার
+  if (bh === 0) {
+    const users = [...new Set(subs.map((x) => x.user_id))];
+    const yest = new Date(Date.parse(today + "T00:00:00Z") - 24 * 3600000).toISOString().slice(0, 10);
+    const plays = await sb(`daily_plays?select=user_id,streak&day=eq.${yest}&user_id=in.(${users.join(",")})`).catch(() => []);
+    for (const u of users) {
+      const st = plays.find((p) => p.user_id === u)?.streak || 0;
+      items.push({ uid: u, mid: 0, ev: `dnew:${today}:${u}`, kind: "daily", title: "নতুন দৈনিক চ্যালেঞ্জ এসেছে",
+        body: st >= 2 ? `আপনার ${bnN(st)} দিনের স্ট্রিক চলছে। আজকের ৫টা প্রশ্নে সেটা আরও বাড়ান` : "আজকের ৫টা নতুন প্রশ্ন অপেক্ষা করছে। এখনই খেলে স্ট্রিক শুরু করুন",
+        url: "/quiz/daily", tag: "dnew" });
+    }
+  }
   // ৪) প্রেডিকশনের ফল: খেলা শেষে পয়েন্ট হিসাব হলেই, যারা প্রেডিক্ট করেছিলেন তাদের (প্রতি ম্যাচে একবার)
   {
     const users = new Set(subs.map((x) => x.user_id));
