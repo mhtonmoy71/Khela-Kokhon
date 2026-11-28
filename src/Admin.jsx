@@ -1,6 +1,6 @@
 // Admin.jsx: App.jsx থেকে আলাদা (দরকার হলে তখনই নামে)
 import { useEffect, useState } from "react";
-import { BN_DAYS_SHORT, DEMO, Loading, Logo, S, answer, compLabel, everyMin, ls, num, ok, sb, timeLabel } from "./App.jsx";
+import { BN_DAYS_SHORT, DEMO, Loading, Logo, S, answer, coachName, compLabel, everyMin, ls, num, ok, sb, teamName, timeLabel } from "./App.jsx";
 
 const agoBn = (iso) => {
   if (!iso) return "—";
@@ -8,7 +8,7 @@ const agoBn = (iso) => {
   return m < 1 ? "এইমাত্র" : m < 60 ? `${num(m, "bn")} মিনিট আগে` : m < 1440 ? `${num(Math.round(m / 60), "bn")} ঘণ্টা আগে` : `${num(Math.round(m / 1440), "bn")} দিন আগে`;
 };
 const uaShort = (ua) => (!ua ? "" : `${/iPhone|iPad/.test(ua) ? "আইফোন" : /Android/.test(ua) ? "অ্যান্ড্রয়েড" : /Windows/.test(ua) ? "উইন্ডোজ" : /Mac/.test(ua) ? "ম্যাক" : "অন্য"} · ${/SamsungBrowser/.test(ua) ? "স্যামসাং" : /Edg\//.test(ua) ? "এজ" : /Firefox/.test(ua) ? "ফায়ারফক্স" : /Chrome/.test(ua) ? "ক্রোম" : /Safari/.test(ua) ? "সাফারি" : "ব্রাউজার"}`);
-const ADMIN_TABS = [["ov", "ওভারভিউ"], ["live", "ম্যাচ"], ["quiz", "কুইজ"], ["usage", "ব্যবহার"], ["users", "ইউজার"], ["errors", "এরর"], ["news", "ঘোষণা"], ["sync", "আপডেট"]];
+const ADMIN_TABS = [["ov", "ওভারভিউ"], ["live", "ম্যাচ"], ["quiz", "কুইজ"], ["usage", "ব্যবহার"], ["users", "ইউজার"], ["errors", "এরর"], ["news", "ঘোষণা"], ["coach", "কোচ"], ["sync", "আপডেট"]];
 const RUN_LIST = [
   ["fd-quick", "আজকের ম্যাচ (ইউরোপের ৬ লিগ)", "গতকাল থেকে আগামীকাল পর্যন্ত স্কোর আর সময়"],
   ["fd-full", "পুরো সূচি (ইউরোপের ৬ লিগ)", "সিজনের সব ম্যাচ নতুন করে"],
@@ -381,6 +381,71 @@ function AdminLeague({ fetchQ, id, onBack, openPerson }) {
     </>
   );
 }
+// ── কোচের নাম ঠিক করা: উৎস দেরিতে বদলালে নিজে নাম বসানো (সাইটে ১০ মিনিটের মধ্যে দেখায়) ──
+function AdminCoach({ call, fetchQ, toast }) {
+  const [teams, setTeams] = useState(null);
+  const [fix, setFix] = useState(null);
+  const [q, setQ] = useState("");
+  const [pick, setPick] = useState(null);      // বেছে নেওয়া দল
+  const [cur, setCur] = useState(undefined);   // সেই দলের এখনকার কোচ (উৎস থেকে)
+  const [f, setF] = useState({ name: "", name_bn: "", nationality: "" });
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    sb.from("team_list").select("id,name_en,short_en,name_bn").order("name_en").limit(3000).then(({ data }) => setTeams(data || []));
+    fetchQ("coaches=1").then((r) => setFix(r?.fix || {})).catch(() => setFix({}));
+  }, []);
+  const tn = (id) => { const t = teams?.find((x) => x.id === +id); return t ? teamName(t, "bn") : `দল ${id}`; };
+  const low = q.trim().toLowerCase();
+  const found = !low || !teams ? [] : teams.filter((t) => [t.name_bn, t.name_en, t.short_en, teamName(t, "bn")].some((x) => (x || "").toLowerCase().includes(low))).slice(0, 8);
+  const choose = (t) => {
+    setPick(t); setQ(""); setCur(undefined);
+    const ex = fix?.[t.id];
+    setF({ name: ex?.name || "", name_bn: ex?.name_bn || "", nationality: ex?.nationality || "" });
+    fetch(t.id >= 10000000 ? `/api/live?team=${t.id}` : `/api/extra?type=team&id=${t.id}`).then((r) => r.json()).then((d) => setCur((d.data || d)?.coach || null)).catch(() => setCur(null));
+  };
+  const save = async (remove) => {
+    if (!pick) return;
+    if (!remove && !f.name.trim()) return toast("কোচের নাম ইংরেজিতে লিখুন");
+    setBusy(true);
+    const r = await call({ coach: remove ? { team: pick.id, remove: true } : { team: pick.id, ...f } }).catch(() => ({ ok: false }));
+    setBusy(false);
+    if (!r.ok) return toast(r.error || "সেভ হলো না, আবার চেষ্টা করুন");
+    setFix(r.fix);
+    toast(remove ? "সরানো হয়েছে, এখন উৎসের নামই দেখাবে" : "সেভ হয়েছে, সাইটে ১০ মিনিটের মধ্যে দেখাবে");
+    if (remove) setF({ name: "", name_bn: "", nationality: "" });
+  };
+  const list = Object.entries(fix || {});
+  return (
+    <>
+      <div className="muted adm-note">কোচ বদলের খবর আমাদের তথ্য-উৎসে অনেক সময় কয়েক দিন দেরিতে আসে। তখন এখান থেকে নিজে নাম বসিয়ে দিন। উৎস ঠিক হয়ে গেলে "সরিয়ে দিন" চাপলে আবার উৎসের নাম দেখাবে।</div>
+      <div className="card adm-form">
+        <label>দল খুঁজুন<input value={q} onChange={(e) => setQ(e.target.value)} placeholder={teams ? "যেমন: ম্যানচেস্টার ইউনাইটেড বা Man United" : "দলের তালিকা আসছে…"} /></label>
+        {found.length > 0 && <div className="adm-list">{found.map((t) => <button key={t.id} className="adm-user" style={{ width: "100%", textAlign: "left" }} onClick={() => choose(t)}><div><b>{teamName(t, "bn")}</b><small className="muted">{t.name_en}</small></div></button>)}</div>}
+        {pick && (
+          <>
+            <div><b>{teamName(pick, "bn")}</b><div className="muted" style={{ fontSize: 13, marginTop: 4 }}>উৎসে এখন কোচ: {cur === undefined ? "দেখা হচ্ছে…" : cur ? `${coachName(cur, "bn")} (${cur.name})${cur.src === "admin" ? ", আপনার বসানো" : ""}` : "তথ্য নেই"}</div></div>
+            <label>নতুন কোচের নাম (ইংরেজিতে)<input value={f.name} maxLength={80} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="যেমন: Mauricio Pochettino" /></label>
+            <label>বাংলা নাম (ঐচ্ছিক)<input value={f.name_bn} maxLength={80} onChange={(e) => setF({ ...f, name_bn: e.target.value })} placeholder="যেমন: মাউরিসিও পচেত্তিনো" /></label>
+            <label>দেশ, ইংরেজিতে (ঐচ্ছিক)<input value={f.nationality} maxLength={40} onChange={(e) => setF({ ...f, nationality: e.target.value })} placeholder="যেমন: Argentina" /></label>
+            <div className="adm-actions">
+              {fix?.[pick.id] && <button className="btn ghost" disabled={busy} onClick={() => save(true)}>সরিয়ে দিন</button>}
+              <button className="btn" disabled={busy} onClick={() => save(false)}>{busy ? "সেভ হচ্ছে…" : "সেভ করুন"}</button>
+            </div>
+          </>
+        )}
+      </div>
+      <div className="adm-h" style={{ margin: "16px 0 8px", fontWeight: 700 }}>এখন হাতে বসানো কোচ</div>
+      {fix === null ? <div className="card"><div className="spin" /></div> : !list.length ? <div className="card empty">কোনো দলে হাতে বসানো কোচ নেই</div> : (
+        <div className="card adm-list">{list.map(([id, c]) => (
+          <button key={id} className="adm-user" style={{ width: "100%", textAlign: "left" }} onClick={() => teams && choose(teams.find((t) => t.id === +id) || { id: +id, name_en: "" })}>
+            <div><b>{tn(id)}</b><small className="muted">{c.name_bn || c.name}{c.at ? ` · ${new Date(c.at).toLocaleDateString("bn-BD", { day: "numeric", month: "short" })}` : ""}</small></div>
+          </button>
+        ))}</div>
+      )}
+    </>
+  );
+}
+
 function AdminApp({ user, toast, goProfile, onExit }) {
   const [d, setD] = useState(null);
   const [err, setErr] = useState("");
@@ -720,7 +785,7 @@ function AdminApp({ user, toast, goProfile, onExit }) {
   );
   if (view?.k === "person") return shell(<AdminPerson key={view.id} fetchQ={fetchQ} id={view.id} onBack={() => setView(null)} openLeague={openLeague} />);
   if (view?.k === "league") return shell(<AdminLeague key={view.id} fetchQ={fetchQ} id={view.id} onBack={() => setView(null)} openPerson={openPerson} />);
-  return shell(tab === "quiz" ? <AdminQuiz fetchQ={fetchQ} /> : tab === "live" ? live : tab === "usage" ? usage : tab === "users" ? users : tab === "errors" ? errors : tab === "news" ? news : tab === "sync" ? sync : ov);
+  return shell(tab === "quiz" ? <AdminQuiz fetchQ={fetchQ} /> : tab === "live" ? live : tab === "usage" ? usage : tab === "users" ? users : tab === "errors" ? errors : tab === "news" ? news : tab === "coach" ? <AdminCoach call={call} fetchQ={fetchQ} toast={toast} /> : tab === "sync" ? sync : ov);
 }
 
 export { ADMIN_TABS, AdminApp, AdminLeague, AdminPeople, AdminPerson, AdminQuiz, PLAT_BN, RUN_LIST, SEC_BN, SRC_BN, agoBn, bdDayStr, clockBn, dayBn, durBn, minBn, uaShort };
