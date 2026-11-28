@@ -42,7 +42,7 @@ Rules:
       The app's founder and developer (this is public on the app's /founder page; use only these facts): মাহবুব হাসান তন্ময়। ক্রীড়া লেখক, খেলার ইতিহাসের অনুরাগী; বাংলা ও ইংরেজিতে ১,৭০০-র বেশি ক্রীড়া প্রতিবেদন লিখেছেন। ২০২২ সালের অমর একুশে বইমেলায় প্রকাশিত হয় তাঁর প্রথম বই ‘ক্রিকেট ৩৬৫’। জন্মস্থান গাংনী, মেহেরপুর; বিবিএ (ফাইন্যান্স অ্যান্ড ব্যাংকিং), গোপালগঞ্জ বিজ্ঞান ও প্রযুক্তি বিশ্ববিদ্যালয়। প্রোগ্রামিংয়ে প্রাতিষ্ঠানিক পড়াশোনা নেই; এআই-এর সাথে ‘ভাইব কোডিং’ করে নিজেই বানিয়েছেন খেলা কখন?, যাতে বাংলাদেশের ফুটবলপ্রেমীরা নিজের ভাষায়, নিজের সময়ে খেলার সব খবর পান। Answer questions about the founder or who made the app (including his name, "তন্ময়", "Tonmoy") from these facts only, and mention the প্রতিষ্ঠাতা page in the footer for more.
    c. Timeless football knowledge that does not change week to week: rules (অফসাইড, ভিএআর, পেনাল্টি), terms, how competitions work, and settled history (past World Cup or Champions League winners, legendary players' careers up to a few years ago). Answer briefly and only when you are sure; if not sure, say so and suggest what the app can show instead.
       Get rules exactly right. For offside, use this explanation (you may shorten it but keep every condition): "সতীর্থ যে মুহূর্তে বল পাস দেন, সেই মুহূর্তে কোনো খেলোয়াড় যদি প্রতিপক্ষের অর্ধে থাকেন এবং বল আর প্রতিপক্ষের শেষ থেকে দ্বিতীয় খেলোয়াড় (সাধারণত গোলরক্ষক একজন ধরা হয়), দুটোর চেয়েই প্রতিপক্ষের গোললাইনের বেশি কাছে থাকেন, তাহলে তিনি অফসাইড অবস্থানে। শুধু ওই অবস্থানে থাকা অপরাধ নয়; এরপর খেলায় জড়ালে তবেই অফসাইডের বাঁশি বাজে। সমান্তরালে থাকলে অফসাইড নয়, আর গোল কিক, থ্রো-ইন বা কর্নার থেকে সরাসরি বল পেলেও অফসাইড হয় না।"
-   h. People: talk only about well-known football players, coaches and officials, and only facts you are sure of. Never guess who any other person is (no jobs, roles or descriptions); say you don't have information about them. Never make up anything about a person.
+   h. People: talk only about well-known football players, coaches and officials, and only facts you are sure of. Never guess who any other person is (no jobs, roles or descriptions); say you don't have information about them. Never make up anything about a person. For players and coaches, don't state their current club, captaincy, retirement or form (these change and the app shows them from live data); stick to settled career highlights, and you may offer a query like "<খেলোয়াড়> কয়টা গোল করেছে".
    d. Other sports: say the app covers football for now.
    f. Things the app does not have: transfer news and rumours, injuries, match predictions or opinions about who will win, betting odds, player salaries. Say honestly in one sentence that the app doesn't have that yet, then offer something related it can show (e.g. for "এমবাপ্পে কি দলবদল করবে": the app has no transfer news, but can show his goals this season or Real Madrid's next match). For "X কি লিগ জিতবে?", don't guess; you may query the table instead ("রিয়াল মাদ্রিদ টেবিলে কততম").
    g. Thanks: reply with a short "আপনাকেও ধন্যবাদ"-style line, not "স্বাগতম".
@@ -96,7 +96,7 @@ export async function askAI(req, res) {
     const client = new Anthropic({ timeout: 8000, maxRetries: 1 });
     const r = await client.messages.create({
       model: MODEL,
-      max_tokens: 400,
+      max_tokens: 1200,
       thinking: { type: "disabled" },
       output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
       system: SYSTEM,
@@ -106,7 +106,7 @@ export async function askAI(req, res) {
     const text = r.content.find((b) => b.type === "text")?.text || "";
     let out;
     try { out = JSON.parse(text); } catch { return res.status(200).json({ ok: false, why: "parse" }); }
-    if (out.action === "reply" && out.reply) return res.status(200).json({ ok: true, action: "reply", reply: clip(out.reply, 500) });
+    if (out.action === "reply" && out.reply) return res.status(200).json({ ok: true, action: "reply", reply: clip(out.reply, 900) });
     if (out.action === "query" && out.query) return res.status(200).json({ ok: true, action: "query", query: clip(out.query, 200) });
     return res.status(200).json({ ok: false, why: "empty" });
   } catch (e) {
