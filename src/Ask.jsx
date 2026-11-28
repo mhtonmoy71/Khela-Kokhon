@@ -1,6 +1,6 @@
 // Ask.jsx: App.jsx থেকে আলাদা (দরকার হলে তখনই নামে)
 import { Fragment, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { poss, BN_MONTHS, Crest, DatedRows, EN_MONTHS, FavCtx, HELP_CHIPS, I, League, MailIcon, MatchRow, MoonIcon, QuizIcon, RES, SearchIcon, SparkIcon, TargetIcon, Team, TrophyIcon, UserIcon, UsersIcon, W, answer, compLabel, dayKey, num, pName, shortName, teamName, useNav, useT, zone } from "./App.jsx";
+import { poss, whenText, BN_MONTHS, Crest, DatedRows, EN_MONTHS, FavCtx, HELP_CHIPS, I, League, MailIcon, MatchRow, MoonIcon, QuizIcon, RES, SearchIcon, SparkIcon, TargetIcon, Team, TrophyIcon, UserIcon, UsersIcon, W, answer, compLabel, dayKey, num, pName, shortName, teamName, useNav, useT, zone } from "./App.jsx";
 
 const EXAMPLES = {
   bn: ["রিয়ালের পরের খেলা কবে", "লা লিগায় এমবাপ্পে কয়টা গোল করেছে", "প্রিমিয়ার লিগের সর্বোচ্চ গোলদাতা", "বার্সার শেষ ম্যাচের ফল", "আজ কী খেলা"],
@@ -138,6 +138,7 @@ function AskPage({ teams, preds, onOpen, chat, setChat }) {
   useEffect(() => () => { clearTimeout(kbTimer.current); document.documentElement.classList.remove("kb-open"); }, []);
 
   // আগের কথা মিলিয়ে প্রশ্নটা বোঝা (সার্ভারে AI); না পেলে বা দেরি হলে প্রশ্ন যেমন আছে তেমনই
+  const understandOff = useRef(false); // সার্ভারে AI কি না থাকলে লেখার ধাপও বাদ
   async function understand(t) {
     const history = chat.slice(-8).map((m) => (m.me ? { role: "user", text: m.me } : { role: "assistant", text: m.text || "" }));
     const ac = new AbortController();
@@ -145,16 +146,57 @@ function AskPage({ teams, preds, onOpen, chat, setChat }) {
     try {
       const r = await fetch("/api/extra?type=ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: t, history }), signal: ac.signal });
       const d = await r.json();
+      understandOff.current = d?.why === "off";
       return d?.ok ? d : null;
     } catch { return null; } finally { clearTimeout(timer); }
   }
 
-  // chip = পরামর্শের বোতাম: লেখা আগেই স্পষ্ট, তাই AI লাগে না
+  // ডেটাবেসের উত্তর থেকে AI-কে দেওয়ার মতো ছোট তথ্য (নাম বাংলায়, সময় বাংলাদেশ সময়ে লেখা)
+  function compact(a) {
+    const bn = lang === "bn";
+    const tn = (t) => (t ? teamName(t, lang) : "");
+    const st = (m) => (m.status === "FINISHED" ? "শেষ" : ["IN_PLAY", "PAUSED", "LIVE"].includes(m.status) ? "চলছে" : ["POSTPONED", "CANCELLED", "SUSPENDED"].includes(m.status) ? "স্থগিত/বাতিল" : "সামনে");
+    const d = { draft: a.text || "" };
+    if (a.matches?.length) d.matches = a.matches.slice(0, 8).map((m) => ({
+      home: tn(m.home), away: tn(m.away), competition: compLabel(m.competition_code, lang), status: st(m),
+      when: whenText(m.utc_date, lang, { abs: true }),
+      ...(m.home_score != null ? { score: `${m.home_score}-${m.away_score}` } : {}),
+      ...(m.minute ? { minute: m.minute } : {}),
+      ...(m.pen_home != null && m.pen_away != null ? { penalties: `${m.pen_home}-${m.pen_away}` } : {}),
+    }));
+    if (a.table?.rows?.length) d.table = { competition: compLabel(a.table.code, lang), rows: a.table.rows.slice(0, 10).map((r) => ({ pos: r.position, team: tn(r.team), played: r.played, points: r.points, gd: r.gd })) };
+    if (a.players?.length) d.players = a.players.slice(0, 6).map((r) => ({ name: pName(r, lang), team: tn(r.team), competition: r.code ? compLabel(r.code, lang) : null, goals: r.goals, assists: r.assists ?? null, played: r.played ?? null }));
+    if (a.h2h) d.head_to_head = { team_a: tn(teams.find((t) => t.id === a.h2h.a)), team_b: tn(teams.find((t) => t.id === a.h2h.b)), a_wins: a.h2h.ra.w, b_wins: a.h2h.rb.w, draws: a.h2h.ra.d };
+    if (!bn) d.reply_language = "English";
+    return d;
+  }
+
+  // AI-এর লেখা উত্তর একটু একটু করে আসে; onText প্রতিবার পুরো লেখাটা পায়। ব্যর্থ হলে null
+  async function compose(t, a, history, onText) {
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 15000);
+    try {
+      const r = await fetch("/api/extra?type=ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "compose", message: t, history, data: compact(a) }), signal: ac.signal });
+      if (r.status !== 200 || !r.body || !(r.headers.get("content-type") || "").startsWith("text/plain")) return null;
+      const reader = r.body.getReader(), dec = new TextDecoder();
+      let out = "";
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        out += dec.decode(value, { stream: true });
+        if (out.trim().length > 12) onText(out);
+      }
+      return out.trim().length > 12 ? out.trim() : null;
+    } catch { return null; } finally { clearTimeout(timer); }
+  }
+
+  // chip = পরামর্শের বোতাম: লেখা আগেই স্পষ্ট, তাই প্রশ্ন বোঝার ধাপ লাগে না (উত্তর লেখা আগের মতোই AI করে)
   async function ask(text, chip = false) {
     const t = text.trim();
     if (!t || busy) return;
     setQ(""); setBusy(true);
     if (sound) wakeAudio();
+    const history = chat.slice(-8).map((m) => (m.me ? { role: "user", text: m.me } : { role: "assistant", text: m.text || "" }));
     setChat((c) => [...c, { me: t }]);
     try {
       const u = chip ? null : await understand(t);
@@ -164,9 +206,26 @@ function AskPage({ teams, preds, onOpen, chat, setChat }) {
         setBusy(false);
         return;
       }
-      const a = await answer(u?.action === "query" ? u.query : t, teams, lang, ctx, favIds);
-      setChat((c) => [...c, a || { text: "…", matches: [] }]);
-      if (sound) chime();
+      const a = (await answer(u?.action === "query" ? u.query : t, teams, lang, ctx, favIds)) || { text: "…", matches: [] };
+      // গাইড, "কী কী জিজ্ঞেস করা যায়" আর ম্যাচ রিপোর্ট আগে থেকেই গোছানো লেখা; বাকিগুলো AI কথা বলার ঢঙে লেখে
+      const plain = a.guide || a.narr || a.chips === HELP_CHIPS.bn || a.chips === HELP_CHIPS.en || !a.text || a.text === "…";
+      if (plain || u === null && !chip && understandOff.current) {
+        setChat((c) => [...c, a]);
+        if (sound) chime();
+      } else {
+        const id = Date.now() + Math.random();
+        setChat((c) => [...c, { ...a, id, draft: a.text, text: "", writing: true }]);
+        setBusy(false);
+        let rang = false;
+        const put = (txt, writing) => setChat((c) => c.map((m) => (m.id === id ? { ...m, text: txt, writing } : m)));
+        const out = await compose(t, a, [...history, { role: "user", text: t }], (txt) => {
+          put(txt, true);
+          if (!rang && sound) { chime(); rang = true; }
+        });
+        put(out || a.text, false);
+        if (!rang && sound) chime();
+        return;
+      }
     } catch {
       setChat((c) => [...c, { text: lang === "bn" ? "দুঃখিত, এখন উত্তর আনা যাচ্ছে না। একটু পরে চেষ্টা করুন।" : "Sorry, couldn't fetch that right now.", matches: [] }]);
     }
@@ -194,7 +253,7 @@ function AskPage({ teams, preds, onOpen, chat, setChat }) {
             <div key={i} className="bubble me">{m.me}</div>
           ) : (
             <div key={i} className="bubble bot">
-              <div style={{ whiteSpace: "pre-line" }}>{m.text}</div>
+              <div style={{ whiteSpace: "pre-line" }} className={m.writing ? "ask-writing" : undefined}>{m.text || (m.writing ? "…" : "")}</div>
               {m.players?.length > 0 && (
                 <div className="card" style={{ marginTop: 8 }}>
                   {m.players.map((x) => (
