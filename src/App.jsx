@@ -4498,7 +4498,9 @@ async function answerPlayer(q, teams, lang) {
     const R = (career || []).filter((x) => x.apps != null);
     if (!R.length) return { text: bn ? `${poss(name, "bn")} ক্যারিয়ারের হিসাব এখন আনা যাচ্ছে না। খেলোয়াড়ের পাতার "ক্যারিয়ার" ট্যাবে একটু পরে দেখুন।` : `Couldn't load ${name}'s career right now.`, matches: [], players: [await pRow()] };
     const sum = (k) => R.reduce((a, x) => a + (x[k] || 0), 0);
-    const tn = (n) => (bn ? clubBn(n) || NAT_BN[n] || trName(n) || n : n);
+    // দলের নাম: আগে সাইটের দলের তালিকার সাথে মিলিয়ে (PSG, ইন্টার মায়ামি…), না পেলে বাংলা নামের তালিকা
+    const key = (x) => (x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\b(fc|cf|sc|afc|cd|ac)\b/g, "").replace(/[^a-z0-9]/g, "");
+    const tn = (n) => { const t = teams.find((y) => key(y.name_en) === key(n) || key(y.short_en) === key(n)); return t ? teamName(t, lang) : bn ? clubBn(n) || NAT_BN[n] || trName(n) || n : n; };
     const byClub = {};
     for (const x of R) { const k = x.team?.name || "?"; byClub[k] = (byClub[k] || 0) + (x.goals || 0); }
     const top = Object.entries(byClub).filter(([, g]) => g > 0).sort((a, b) => b[1] - a[1]).slice(0, 4);
