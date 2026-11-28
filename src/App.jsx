@@ -4908,7 +4908,7 @@ async function answer(raw, teams, lang, ctx = {}, favIds = []) {
       const me = fIds[0], opp = teamName(rm.home_id === me ? rm.away : rm.home, lang);
       const live = isLive(rm);
       const ask = bn
-        ? (live ? `${poss(opp, "bn")} বিপক্ষে খেলাটা এখন চলছে। এ পর্যন্ত কী কী হয়েছে, জানতে চান?` : `${poss(opp, "bn")} বিপক্ষে ${((l) => (l === "আজ" ? "আজকের" : l === "গতকাল" ? "গতকালের" : l.split(", ")[1] + "-এর"))(dayLabel(dayKey(rm.utc_date), "bn"))} ম্যাচের পুরো সারাংশ চান?`)
+        ? (live ? `${poss(opp, "bn")} বিপক্ষে খেলাটা এখন চলছে। এ পর্যন্ত কী কী হয়েছে, জানতে চান?` : `${poss(opp, "bn")} বিপক্ষে ${((l) => (l === "আজ" ? "আজকের" : l === "গতকাল" ? "গতকালের" : poss(l.split(", ")[1], "bn")))(dayLabel(dayKey(rm.utc_date), "bn"))} ম্যাচের পুরো সারাংশ চান?`)
         : (live ? `The game against ${opp} is live. Want a rundown so far?` : `Want the full summary of the match against ${opp}?`);
       out.text = (out.text ? out.text + "\n\n" : "") + ask;
       out.chips = [bn ? (live ? "হ্যাঁ, জানাও" : "হ্যাঁ, সারাংশ দাও") : (live ? "Yes, tell me" : "Yes, show summary"), ...(out.chips || [])].slice(0, 6);
