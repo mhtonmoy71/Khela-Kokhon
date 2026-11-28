@@ -200,7 +200,10 @@ async function allPlayers(req, res) {
   if (!teams.size) return c ? send(c.data, false) : res.status(503).json({ ok: false, error: "source unavailable" });
 
   const now = new Date().toISOString();
-  const rows = [...teams.values()].map((t) => ({ key: `team:${t.id}`, data: trimTeam(t), updated_at: now }));
+  // আগে API-Football থেকে আনা কোচ থাকলে সেটা রাখা (football-data-র কোচ দেরিতে বদলায়)
+  const prev = await sb(`api_cache?key=like.team%3A*&select=key,coach:data->coach`).catch(() => []);
+  const afCoachOf = Object.fromEntries(prev.filter((x) => x.coach?.src === "af").map((x) => [x.key, x.coach]));
+  const rows = [...teams.values()].map((t) => { const d = trimTeam(t), k = `team:${t.id}`; if (afCoachOf[k]) d.coach = afCoachOf[k]; return { key: k, data: d, updated_at: now }; });
   for (let i = 0; i < rows.length; i += 40)
     await sb("api_cache?on_conflict=key", { method: "POST", body: rows.slice(i, i + 40), prefer: "resolution=merge-duplicates,return=minimal" }).catch(() => {});
 
@@ -234,6 +237,36 @@ async function quizSeed(req, res) {
   const r = await fetch(process.env.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/quiz_questions?select=id", {
     method: "HEAD", headers: { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`, Prefer: "count=exact" } });
   res.status(200).json({ ok: true, sent: QS.length, total: Number((r.headers.get("content-range") || "/0").split("/")[1]) });
+}
+
+
+// ── API-Football থেকে দলের এখনকার কোচ (নাম আর দেশ মিলিয়ে দল খুঁজে; না মিললে null) ──
+const AFB = "https://v3.football.api-sports.io";
+async function afGet(path) {
+  if (!process.env.APIF_KEY) return [];
+  const r = await fetch(AFB + path, { headers: { "x-apisports-key": process.env.APIF_KEY } });
+  if (!r.ok) return [];
+  const d = await r.json();
+  const errs = d.errors && (Array.isArray(d.errors) ? d.errors : Object.values(d.errors));
+  return errs && errs.length ? [] : d.response || [];
+}
+const plainName = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\b(fc|cf|afc|sc|ac|ssc|as|ss|club|de|futbol|football)\b/g, "").replace(/[^a-z0-9]/g, "");
+async function afCoach(fd) {
+  const term = String(fd.shortName || fd.name || "").replace(/[^A-Za-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  if (term.length < 3) return null;
+  const list = await afGet(`/teams?search=${encodeURIComponent(term)}`);
+  const want = plainName(fd.name), wantShort = plainName(fd.shortName);
+  const cands = list.filter((x) => !x.team?.national && !/\b(W|U\d{2}|II|B)$/.test(x.team?.name || "") && (!fd.area?.name || x.team?.country === fd.area.name));
+  const pick = cands.find((x) => plainName(x.team.name) === want || plainName(x.team.name) === wantShort)
+    || cands.find((x) => fd.founded && x.team.founded === fd.founded) || (cands.length === 1 ? cands[0] : null);
+  if (!pick) return null;
+  const id = pick.team.id;
+  const coaches = await afGet(`/coachs?team=${id}`);
+  let best = null, bestStart = "";
+  for (const c of coaches) for (const j of c.career || []) {
+    if (j.team?.id === id && !j.end && String(j.start || "") > bestStart) { best = c; bestStart = String(j.start || ""); }
+  }
+  return best ? { name: best.firstname && best.lastname ? `${best.firstname.split(" ")[0]} ${best.lastname}` : best.name, nationality: best.nationality || null, src: "af" } : null;
 }
 
 export default async function handler(req, res) {
@@ -294,7 +327,10 @@ export default async function handler(req, res) {
         if (cached) return res.status(200).json({ ok: true, data: cached.data, stale: true });
         return res.status(r.status === 429 ? 503 : 502).json({ ok: false, error: `source ${r.status}` });
       }
-      data = trim(await r.json());
+      const raw = await r.json();
+      data = trim(raw);
+      // কোচ: football-data অনেক সময় দেরিতে বদলায়, তাই API-Football-এর এখনকার কোচ পেলে সেটাই
+      if (q.type === "team") { const c = await afCoach(raw).catch(() => null); if (c) data.coach = c; }
     }
     await sb("api_cache?on_conflict=key", { method: "POST", body: { key: cacheKey, data, updated_at: new Date().toISOString() }, prefer: "resolution=merge-duplicates,return=minimal" });
     res.setHeader("Cache-Control", "public, s-maxage=3600");
