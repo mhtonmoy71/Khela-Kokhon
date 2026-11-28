@@ -4493,8 +4493,9 @@ async function answerPlayer(q, teams, lang) {
 
   // পুরো ক্যারিয়ার (ক্লাব + জাতীয় দল, সব মৌসুম): খেলোয়াড়ের পাতার "ক্যারিয়ার" ট্যাবের একই তথ্য
   if (has(q, ["ক্যারিয়ার", "ক্যারিয়ারে", "ক্যারিয়ারের", "ক্যারিয়ারজুড়ে", "সারা জীবনে", "career", "all-time", "all time"])) {
-    let career = null;
-    try { const d = await fetch(`/api/live?pcareer=${r.player_id}`).then((x) => x.json()); career = Array.isArray(d) ? d : null; } catch { /* নিচে বার্তা */ }
+    let career = null, partial = false;
+    const pull = () => fetch(`/api/live?pcareer=${r.player_id}`, { cache: "no-store" }).then(async (x) => { partial = x.headers.get("x-career-partial") === "1"; const d = await x.json(); career = Array.isArray(d) ? d : null; });
+    try { await pull(); if (partial) await pull(); } catch { /* নিচে বার্তা */ }
     const R = (career || []).filter((x) => x.apps != null);
     if (!R.length) return { text: bn ? `${poss(name, "bn")} ক্যারিয়ারের হিসাব এখন আনা যাচ্ছে না। খেলোয়াড়ের পাতার "ক্যারিয়ার" ট্যাবে একটু পরে দেখুন।` : `Couldn't load ${name}'s career right now.`, matches: [], players: [await pRow()] };
     const sum = (k) => R.reduce((a, x) => a + (x[k] || 0), 0);
@@ -4507,8 +4508,8 @@ async function answerPlayer(q, teams, lang) {
     const seasons = [...new Set(R.map((x) => x.season))].sort();
     const span = seasons.length > 1 ? (bn ? `${num(seasons[0], "bn")} থেকে ${num(seasons[seasons.length - 1], "bn")} মৌসুম` : `${seasons[0]}–${seasons[seasons.length - 1]}`) : "";
     const text = bn
-      ? `${poss(name, "bn")} ক্যারিয়ারে (ক্লাব ও জাতীয় দল মিলিয়ে${span ? `, ${span}` : ""}) মোট ${num(sum("apps"), "bn")} ম্যাচে ${num(sum("goals"), "bn")} গোল, ${num(sum("assists"), "bn")} অ্যাসিস্ট।${top.length ? `\nসবচেয়ে বেশি গোল: ${top.map(([n, g]) => `${tn(n)} ${num(g, "bn")}`).join(", ")}।` : ""}\nহিসাবটা আমাদের ডেটা-উৎসের মৌসুমভিত্তিক তথ্য থেকে; খুব পুরনো কিছু মৌসুম বা ম্যাচ না থাকলে আসল সংখ্যার চেয়ে একটু কম হতে পারে।`
-      : `${name}'s career (club and country${span ? `, ${span}` : ""}): ${sum("goals")} goals and ${sum("assists")} assists in ${sum("apps")} matches.${top.length ? `\nMost goals: ${top.map(([n, g]) => `${n} ${g}`).join(", ")}.` : ""}\nBased on our data source's season records; very old seasons may be incomplete.`;
+      ? `${poss(name, "bn")} ক্যারিয়ারে (ক্লাব ও জাতীয় দল মিলিয়ে${span ? `, ${span}` : ""}) মোট ${num(sum("apps"), "bn")} ম্যাচে ${num(sum("goals"), "bn")} গোল, ${num(sum("assists"), "bn")} অ্যাসিস্ট।${top.length ? `\nসবচেয়ে বেশি গোল: ${top.map(([n, g]) => `${tn(n)} ${num(g, "bn")}`).join(", ")}।` : ""}\n${partial ? "কয়েকটা মৌসুমের তথ্য এই মুহূর্তে আনা যায়নি, তাই সংখ্যাগুলো আসলের চেয়ে কম। একটু পরে আবার জিজ্ঞেস করলে পুরো হিসাব পাবেন।" : "হিসাবটা আমাদের ডেটা-উৎসের মৌসুমভিত্তিক তথ্য থেকে; খুব পুরনো কিছু মৌসুম বা ম্যাচ না থাকলে আসল সংখ্যার চেয়ে একটু কম হতে পারে।"}`
+      : `${name}'s career (club and country${span ? `, ${span}` : ""}): ${sum("goals")} goals and ${sum("assists")} assists in ${sum("apps")} matches.${top.length ? `\nMost goals: ${top.map(([n, g]) => `${n} ${g}`).join(", ")}.` : ""}\n${partial ? "Some seasons couldn't be loaded just now, so these numbers are too low. Ask again in a bit for the full count." : "Based on our data source's season records; very old seasons may be incomplete."}`;
     return { text, matches: [], players: [await pRow()] };
   }
 

@@ -893,10 +893,11 @@ async function playerCareerAf(afId) {
   const recent = [...new Set(rows.map((r) => r.season))].slice(0, 25);
   // একসাথে বেশি অনুরোধে API সীমা ছাড়ায়, তাই ৬টা করে; ব্যর্থ হলে একবার আবার
   const one = (se) => af(`/players?id=${afId}&season=${se}`).then((r) => [se, r[0]?.statistics || []]);
+  const later = (ms) => new Promise((ok) => setTimeout(ok, ms));
   const by = {};
   let failed = 0;
   for (let i = 0; i < recent.length; i += 6) {
-    for (const [se, st] of await Promise.all(recent.slice(i, i + 6).map((se) => one(se).catch(() => one(se)).catch(() => { failed++; return [se, null]; })))) by[se] = st;
+    for (const [se, st] of await Promise.all(recent.slice(i, i + 6).map((se) => one(se).catch(() => later(900).then(() => one(se))).catch(() => later(1800).then(() => one(se))).catch(() => { failed++; return [se, null]; })))) by[se] = st;
   }
   careerPartial = failed > 0;
   return rows.map((r) => {
@@ -1184,7 +1185,9 @@ export default async function handler(req, res) {
       }
       // কোনো মৌসুম আনা না গেলে বেশিক্ষণ জমা রাখা নয়, যাতে পরের বার পুরোটা আসে
       const long = q0.pcareer && !careerPartial;
-      res.setHeader("Cache-Control", `public, s-maxage=${long ? 604800 : q0.pcareer ? 600 : 21600}, max-age=${long ? 86400 : 600}`);
+      // অসম্পূর্ণ ক্যারিয়ার জমা রাখা হয় না, আর জানিয়ে দেওয়া হয় (জিজ্ঞেস করুন-এ সতর্কবার্তার জন্য)
+      if (q0.pcareer && careerPartial) { res.setHeader("Cache-Control", "no-store"); res.setHeader("X-Career-Partial", "1"); }
+      else res.setHeader("Cache-Control", `public, s-maxage=${long ? 604800 : 21600}, max-age=${long ? 86400 : 600}`);
       return res.status(200).json(d);
     } catch (e) { return res.status(500).json({ ok: false, error: String(e.message || e).slice(0, 200) }); }
   }
