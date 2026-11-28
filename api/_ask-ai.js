@@ -99,6 +99,8 @@ export async function askAI(req, res) {
     if (out.action === "query" && out.query) return res.status(200).json({ ok: true, action: "query", query: clip(out.query, 200) });
     return res.status(200).json({ ok: false, why: "empty" });
   } catch (e) {
+    // Vercel-এর Logs-এ কারণ দেখা যায় (কি বা প্রশ্নের লেখা নয়, শুধু এররের ধরন)
+    console.warn("ask-ai", e?.status || "", e?.name || "", String(e?.message || "").slice(0, 160));
     if (e instanceof Anthropic.RateLimitError) return res.status(200).json({ ok: false, why: "busy" });
     if (e instanceof Anthropic.AuthenticationError) return res.status(200).json({ ok: false, why: "key" });
     return res.status(200).json({ ok: false, why: String(e?.status || e?.name || "err") });
