@@ -201,9 +201,13 @@ async function allPlayers(req, res) {
 
   const now = new Date().toISOString();
   // আগে API-Football থেকে আনা কোচ থাকলে সেটা রাখা (football-data-র কোচ দেরিতে বদলায়)
-  const prev = await sb(`api_cache?key=like.team%3A*&select=key,coach:data->coach`).catch(() => []);
-  const afCoachOf = Object.fromEntries(prev.filter((x) => x.coach?.src === "af").map((x) => [x.key, x.coach]));
-  const rows = [...teams.values()].map((t) => { const d = trimTeam(t), k = `team:${t.id}`; if (afCoachOf[k]) d.coach = afCoachOf[k]; return { key: k, data: d, updated_at: now }; });
+  const prev = await sb(`api_cache?key=like.team%3A*&select=key,coach:data->coach,checked:data->coachChecked`).catch(() => []);
+  const keep = Object.fromEntries(prev.filter((x) => x.checked).map((x) => [x.key, x]));
+  const rows = [...teams.values()].map((t) => {
+    const d = trimTeam(t), k = `team:${t.id}`;
+    if (keep[k]) { if (keep[k].coach?.src === "af") d.coach = keep[k].coach; d.coachChecked = true; }
+    return { key: k, data: d, updated_at: now };
+  });
   for (let i = 0; i < rows.length; i += 40)
     await sb("api_cache?on_conflict=key", { method: "POST", body: rows.slice(i, i + 40), prefer: "resolution=merge-duplicates,return=minimal" }).catch(() => {});
 
@@ -293,7 +297,8 @@ export default async function handler(req, res) {
 
   try {
     const [cached] = await sb(`api_cache?key=eq.${encodeURIComponent(cacheKey)}&select=data,updated_at`);
-    if (cached && Date.now() - new Date(cached.updated_at).getTime() < maxAge) {
+    // দলের তথ্যে API-Football-এর কোচ মিলিয়ে দেখা না হয়ে থাকলে একবার নতুন করে আনা
+    if (cached && Date.now() - new Date(cached.updated_at).getTime() < maxAge && (q.type !== "team" || cached.data?.coachChecked)) {
       res.setHeader("Cache-Control", "public, s-maxage=3600");
       return res.status(200).json({ ok: true, data: cached.data });
     }
@@ -330,7 +335,7 @@ export default async function handler(req, res) {
       const raw = await r.json();
       data = trim(raw);
       // কোচ: football-data অনেক সময় দেরিতে বদলায়, তাই API-Football-এর এখনকার কোচ পেলে সেটাই
-      if (q.type === "team") { const c = await afCoach(raw).catch(() => null); if (c) data.coach = c; }
+      if (q.type === "team") { const c = await afCoach(raw).catch(() => null); if (c) data.coach = c; data.coachChecked = true; }
     }
     await sb("api_cache?on_conflict=key", { method: "POST", body: { key: cacheKey, data, updated_at: new Date().toISOString() }, prefer: "resolution=merge-duplicates,return=minimal" });
     res.setHeader("Cache-Control", "public, s-maxage=3600");
