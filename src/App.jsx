@@ -6972,7 +6972,7 @@ export default function App() {
         </div>
 
         {/* ফুটার তথ্যের পাতাগুলোয়; গেম, কুইজ আর জিজ্ঞেস করুন-এ নয় (অ্যাপের মতো পরিষ্কার) */}
-        {!onboarding && view?.kind !== "quiz" && view?.kind !== "daily" && view?.kind !== "local" && !(!view && (tab === "ask" || tab === "predict")) && <Footer comps={comps} />}
+        {!onboarding && view?.kind !== "quiz" && view?.kind !== "daily" && !(view?.kind === "local" && /\/(score|start)$|^\/local\/new/.test(view.path)) && !(!view && (tab === "ask" || tab === "predict")) && <Footer comps={comps} />}
       </div>
 
       {!onboarding && <Nav tab={tab} go={go} sp={sp} />}
@@ -6989,4 +6989,4 @@ export default function App() {
 
 
 // আলাদা করা পাতাগুলোর (Ask, Admin, Quiz…) দরকারি জিনিস
-export { SportSeg, BallIcon, CricketIcon, poss, isGuideQuestion, getMatchesByIds, withLive, getStandings, coachName, whenText, BN_DAYS_SHORT, BN_MONTHS, BadgeGrid, BadgeIcon, CARD_FONT, CARD_W, CalIcon, Crest, DAILY_Q, DAILY_SEC, DEMO, DEMO_QUIZ_Q, DatedRows, EN_MONTHS, FavCtx, FbIcon, FlameIcon, Friends, GameSwitch, HELP_CHIPS, I, League, Leagues, LevelBadges, LevelIcon, Loading, Logo, MailIcon, MatchRow, MoonIcon, PlayIcon, Predict, Profile, QuizIcon, RES, RankBadge, ReplayIcon, S, SearchIcon, ShareIcon, SparkIcon, TargetIcon, Team, TrophyIcon, UserAvatar, UserIcon, UsersIcon, W, answer, badgeOf, clockLogo, compLabel, countdown, dailyCall, dayKey, dayLabel, everyMin, has, ls, lvParse, lvTier, num, ok, ord, pName, rpc, sb, shortName, store, stored, teamName, timeLabel, useBackClose, useDaily, useDailyProgress, useNav, useT, useWide, zone };
+export { DateStrip, dayRangeUTC, addDays, SportSeg, BallIcon, CricketIcon, poss, isGuideQuestion, getMatchesByIds, withLive, getStandings, coachName, whenText, BN_DAYS_SHORT, BN_MONTHS, BadgeGrid, BadgeIcon, CARD_FONT, CARD_W, CalIcon, Crest, DAILY_Q, DAILY_SEC, DEMO, DEMO_QUIZ_Q, DatedRows, EN_MONTHS, FavCtx, FbIcon, FlameIcon, Friends, GameSwitch, HELP_CHIPS, I, League, Leagues, LevelBadges, LevelIcon, Loading, Logo, MailIcon, MatchRow, MoonIcon, PlayIcon, Predict, Profile, QuizIcon, RES, RankBadge, ReplayIcon, S, SearchIcon, ShareIcon, SparkIcon, TargetIcon, Team, TrophyIcon, UserAvatar, UserIcon, UsersIcon, W, answer, badgeOf, clockLogo, compLabel, countdown, dailyCall, dayKey, dayLabel, everyMin, has, ls, lvParse, lvTier, num, ok, ord, pName, rpc, sb, shortName, store, stored, teamName, timeLabel, useBackClose, useDaily, useDailyProgress, useNav, useT, useWide, zone };
