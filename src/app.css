@@ -2072,3 +2072,12 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .lc-pl-acts { display: inline-flex; align-items: center; gap: 8px; flex: none; }
 .lc-pl-go { text-align: left; font-size: 14.5px; min-width: 0; }
 .lc-x { width: 28px; height: 28px; border-radius: 50%; background: var(--card2); border: 1px solid var(--line); color: var(--muted); font-size: 17px; line-height: 1; }
+
+/* মৌসুমের ড্রপডাউন */
+.lc-hero2-t { min-width: 0; }
+.lc-season { display: inline-flex; margin-top: 6px; position: relative; }
+.lc-season select { appearance: none; -webkit-appearance: none; background: rgba(255,255,255,.16); color: #fff; border: 1px solid rgba(255,255,255,.28); border-radius: 20px;
+  padding: 6px 32px 6px 14px; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.lc-season select option { color: #111; }
+.lc-season::after { content: ""; position: absolute; right: 13px; top: 50%; width: 7px; height: 7px; border-right: 2px solid #fff; border-bottom: 2px solid #fff; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+.lc-season-tag { font-style: normal; font-size: 11px; font-weight: 700; color: var(--amber); background: color-mix(in srgb, var(--amber) 14%, transparent); border-radius: 8px; padding: 2px 7px; margin-left: 7px; vertical-align: middle; }
