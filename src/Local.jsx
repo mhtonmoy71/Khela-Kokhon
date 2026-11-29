@@ -1064,6 +1064,11 @@ function TourPage({ id, user, toast }) {
   const tById = Object.fromEntries((teams || []).map((x) => [x.team.id, x.team]));
   // পয়েন্ট টেবিলে শুধু লিগ/গ্রুপ পর্বের ম্যাচ (ফাইনাল, সেমিফাইনাল ইত্যাদি নয়)
   const KO = /final|semi|quarter|eliminator|qualifier|knock|ফাইনাল|সেমি|কোয়ার্টার|এলিমিনেটর|কোয়ালিফায়ার/i;
+  // সব দলের নামের শুরুর শব্দ এক হলে (Syndicate Kings, Syndicate Royals…) টেবিলে সেটা বাদ: Kings, Royals
+  const first = (n) => (n || "").trim().split(/\s+/);
+  const allNames = (teams || []).map((x) => first(x.team.name));
+  const common = allNames.length > 1 && allNames.every((w) => w.length > 1 && w[0].toLowerCase() === allNames[0][0].toLowerCase()) ? allNames[0][0] : null;
+  const shortT = (n) => (common ? first(n).slice(1).join(" ") : n);
   const table = items && teams ? pointsTable(teams.map((x) => x.team.id), items.filter(({ m }) => !KO.test(m.stage || ""))) : null;
   const share = () => {
     const txt = L(`${t.name}: লাইভ স্কোর আর টেবিল খেলা কখন? অ্যাপে। কোড ${t.code}\n${location.origin}/local/t/${t.id}`, `${t.name} live on Khela Kokhon. Code ${t.code}`);
@@ -1102,7 +1107,7 @@ function TourPage({ id, user, toast }) {
             <div className="card lc-tbl">
               <div className="lc-tr th pt"><span>{L("দল", "Team")}</span><span>{L("ম্যা", "P")}</span><span>{L("জ", "W")}</span><span>{L("হা", "L")}</span><span>{L("পয়েন্ট", "Pts")}</span><span>NRR</span></div>
               {table.map((r, k) => (
-                <div key={r.id} className="lc-tr pt"><span className="lc-pcell"><small className="muted lc-rk">{N(k + 1)}</small><Pic kind="team" id={r.id} name={tById[r.id]?.name} size={24} /><button className="link lc-pn" onClick={() => lgo(`/local/team/${r.id}`)}>{tById[r.id]?.name}</button></span><span>{N(r.p)}</span><span>{N(r.w)}</span><span>{N(r.l)}</span><span><b>{N(r.pts)}</b></span><span>{N((r.nrr >= 0 ? "+" : "") + r.nrr.toFixed(2))}</span></div>
+                <div key={r.id} className="lc-tr pt"><span className="lc-pcell"><small className="muted lc-rk">{N(k + 1)}</small><Pic kind="team" id={r.id} name={shortT(tById[r.id]?.name)} size={24} /><button className="link lc-pn" title={tById[r.id]?.name} onClick={() => lgo(`/local/team/${r.id}`)}>{shortT(tById[r.id]?.name)}</button></span><span>{N(r.p)}</span><span>{N(r.w)}</span><span>{N(r.l)}</span><span><b>{N(r.pts)}</b></span><span>{N((r.nrr >= 0 ? "+" : "") + r.nrr.toFixed(2))}</span></div>
               ))}
             </div>
           )}
