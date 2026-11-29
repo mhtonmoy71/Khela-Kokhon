@@ -2140,3 +2140,9 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 [data-theme="dark"] .lc-potm-t em { color: #e8d3a3; }
 [data-theme="dark"] .lc-potm::after { background: rgba(255,255,255,.06); }
 .lc-tag-potm { margin-left: 6px; background: linear-gradient(135deg, #ffe08a, #f7b733); color: #5a3400; }
+/* তালিকার সারিতে ধরনের ব্যাজ ছোট, যাতে বাঁয়ের কলাম চওড়া না হয় */
+.lc-row { grid-template-columns: minmax(0, 60px) minmax(0, 1fr); }
+.lc-row-st .lc-type { font-size: 9.5px; padding: 3px 6px 3px 5px; gap: 3px; letter-spacing: .02em; max-width: 100%; }
+.lc-row-st .lc-type svg { width: 10px; height: 10px; }
+.lc-type.fr { font-weight: 600; }
+.lc-mc-k .lc-type { font-size: 10px; padding: 3px 7px 3px 5px; }
