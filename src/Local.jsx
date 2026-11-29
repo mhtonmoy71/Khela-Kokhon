@@ -1066,6 +1066,7 @@ function NewTour({ user, goProfile, toast }) {
 }
 
 // ═════════ টুর্নামেন্টের পাতা ═════════
+let PICKED_SEASON = null;   // ড্রপডাউন থেকে শেষ যে মৌসুম বাছা হয়েছে
 function TourPage({ id, user, toast }) {
   const { L, N } = useL();
   const [t, setT] = useState(null);
@@ -1090,7 +1091,11 @@ function TourPage({ id, user, toast }) {
   useEffect(() => { load(); const iv = setInterval(() => !document.hidden && lc.tourMatches(id).then(setMs).catch(() => {}), 20000); return () => clearInterval(iv); }, [id]);
   useEffect(() => { if (user) lc.can("tournament", id, "admin").then(setCan); }, [id, user?.id]);
   useEffect(() => { if (t) lc.seasons(t).then(setSeasons).catch(() => setSeasons([t])); }, [t?.id, t?.series]);
+  // একাধিক মৌসুম থাকলে শুরুতে "সব মৌসুম"; ড্রপডাউন থেকে কোনো মৌসুম বাছলে সেটাই
   useEffect(() => { setScope(id); }, [id]);
+  useEffect(() => {
+    if (seasons.length > 1 && seasons.some((x) => x.id === id) && PICKED_SEASON !== id) setScope("all");
+  }, [id, seasons]);
   const allMode = scope === "all";
   useEffect(() => {
     if (!allMode || allMs || !seasons.length) return;
@@ -1139,7 +1144,7 @@ function TourPage({ id, user, toast }) {
         <div className="lc-hero2-t"><h1>{t.name}</h1>
           {(seasons.length > 1 || can || t.season) && (
             <label className="lc-season">
-              <select value={allMode ? "__all" : t.id} onChange={(e) => { const v = e.target.value; if (v === "__new") setNewSeason(true); else if (v === "__all") { setScope("all"); if (tab === "table" || tab === "teams") setTab("matches"); } else if (v === t.id) setScope(t.id); else lgo(`/local/t/${v}`, true); }}>
+              <select value={allMode ? "__all" : t.id} onChange={(e) => { const v = e.target.value; if (v === "__new") setNewSeason(true); else if (v === "__all") { setScope("all"); if (tab === "table" || tab === "teams") setTab("matches"); } else { PICKED_SEASON = v; if (v === t.id) setScope(t.id); else lgo(`/local/t/${v}`, true); } }}>
                 {seasons.length > 1 && <option value="__all">{L("সব মৌসুম", "All seasons")}</option>}
                 {(seasons.length ? seasons : [t]).map((x, k) => <option key={x.id} value={x.id}>{L(`মৌসুম ${sn(x.season, N) || N(k + 1)}`, `Season ${sn(x.season, N) || k + 1}`)}</option>)}
                 {can && <option value="__new">{L("+ নতুন মৌসুম খুলুন", "+ New season")}</option>}
