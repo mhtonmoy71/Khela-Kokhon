@@ -303,7 +303,7 @@ export default async function handler(req, res) {
     if (!(id > 0)) return res.status(400).json({ ok: false });
     const r = await aiMatchReport(id).catch(() => null);
     if (!r) { res.setHeader("Cache-Control", "public, s-maxage=300"); return res.status(200).json({ ok: false }); }
-    res.setHeader("Cache-Control", "public, s-maxage=86400, max-age=3600");
+    res.setHeader("Cache-Control", "public, s-maxage=86400, max-age=600");   // ফোনে ১০ মিনিট; রিপোর্ট বদলালে client-এর v= বাড়ালেই নতুন
     return res.status(200).json({ ok: true, title: r.title, paras: r.paras });
   }
   if (q.type === "crest") return crest(req, res);
