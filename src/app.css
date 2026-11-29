@@ -1762,3 +1762,25 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .out-btn { background: var(--red); }
 .lc-final { text-align: left; }
 .lc-res { margin-top: 10px; font-weight: 700; color: var(--green); font-size: 16px; }
+
+/* ── নিচের মেনু: ফুটবল ↔ ক্রিকেট (আইকন ঘুরে বদলায়) ── */
+.sf { position: relative; width: 22px; height: 22px; perspective: 140px; display: inline-block; flex: none; }
+.sf-in { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .7s cubic-bezier(.34, 1.56, .64, 1); }
+.sf.cr .sf-in { transform: rotateY(180deg); }
+.sf-f, .sf-b { position: absolute; inset: 0; display: grid; place-items: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.sf-b { transform: rotateY(180deg); }
+.nav button .sf svg, .dnav button .sf svg { width: 22px; height: 22px; }
+.sf-sw { position: absolute; right: -8px; bottom: -4px; width: 14px; height: 14px; border-radius: 50%; background: var(--green); display: grid; place-items: center;
+  box-shadow: 0 0 0 2px var(--card); animation: sfPop .35s ease-out; }
+.nav button .sf-sw svg { width: 9px; height: 9px; fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+@keyframes sfPop { from { transform: scale(0); } }
+.sf-tip { position: absolute; left: 10px; bottom: calc(100% + 10px); background: var(--text); color: var(--bg); font-size: 12.5px; font-weight: 600;
+  padding: 7px 11px; border-radius: 11px; box-shadow: var(--shadow); animation: sfTip .3s ease-out; white-space: nowrap; }
+.sf-tip::after { content: ""; position: absolute; left: 28px; top: 100%; border: 6px solid transparent; border-top-color: var(--text); }
+@keyframes sfTip { from { opacity: 0; transform: translateY(6px); } }
+/* খেলা বদলালে পাতাও আলতো করে বদলায় */
+.lc { animation: sportIn .32s ease-out; }
+.home-main { animation: sportIn2 .32s ease-out; }
+@keyframes sportIn { from { opacity: 0; transform: translateX(14px); } }
+@keyframes sportIn2 { from { opacity: 0; transform: translateX(-10px); } }
+@media (prefers-reduced-motion: reduce) { .sf-in, .lc, .home-main { transition: none; animation: none; } }
