@@ -1088,6 +1088,40 @@ async function ownLeagueTable(code, afGroups) {
     all: r.all, home: r.home, away: r.away,
   }))];
 }
+// ── গোলদাতার ছবি: football-data.org-এর খেলোয়াড় ↔ API-Football-এর id (ছবি API-Football-এর) ──
+//    নামের শেষ অংশ দিয়ে সেই লিগ-মৌসুমে খোঁজা, দল আর নাম মিলিয়ে সেরাটা। একবার মিললে api_cache-এ (afpmap:<লিগ>) চিরকাল;
+//    না মিললে 0 (এক সপ্তাহ পর আবার চেষ্টা)। প্রথমবার শীর্ষ ৪০ জনের খোঁজ, পরে শুধু নতুনদের
+const ptok = (s) => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z ]+/g, " ").split(/\s+/).filter(Boolean);
+async function scorerPhotoIds(code, lid, se) {
+  const rows = await sb(`scorers?select=player_id,player_name,team:teams(name_en,short_en)&competition_code=eq.${code}&order=goals.desc&limit=40`).catch(() => []);
+  const key = `afpmap:${code}`;
+  const [c] = await sb(`api_cache?key=eq.${encodeURIComponent(key)}&select=data`).catch(() => []);
+  const map = c?.data || {};
+  const week = 7 * 86400000;
+  const stale = (v) => v === undefined || (typeof v === "object" && v && Date.now() - (v.at || 0) > week);
+  const need = rows.filter((r) => r.player_id < 10000000 && stale(map[r.player_id])).slice(0, 40);
+  if (!need.length) return Object.fromEntries(Object.entries(map).filter(([, v]) => typeof v === "number" && v > 0));
+  await Promise.all(need.map(async (r) => {
+    const t = ptok(r.player_name);
+    const q = [...t].sort((a, b) => b.length - a.length).find((w) => w.length >= 4) || null;
+    let best = null, bs = 0;
+    if (q) {
+      const list = await af(`/players?search=${encodeURIComponent(q)}&league=${lid}&season=${se}`).catch(() => []);
+      for (const x of list) {
+        const p = x.player || {};
+        const pt = new Set([...ptok(p.name), ...ptok(p.firstname), ...ptok(p.lastname)]);
+        const nameScore = t.filter((w) => pt.has(w)).length / t.length;
+        const teamScore = Math.max(0, ...(x.statistics || []).map((s) => sim(teamNames(r.team), s.team?.name || "")));
+        const sc = nameScore + teamScore;
+        if (nameScore >= 0.5 && teamScore >= 0.5 && sc > bs) { bs = sc; best = p.id; }
+      }
+    }
+    map[r.player_id] = best || { none: 1, at: Date.now() };
+  }));
+  await sb("api_cache?on_conflict=key", { method: "POST", body: { key, data: map, updated_at: new Date().toISOString() }, prefer: "resolution=merge-duplicates,return=minimal" }).catch(() => {});
+  return Object.fromEntries(Object.entries(map).filter(([, v]) => typeof v === "number" && v > 0));
+}
+
 async function leagueInfo(code, kind) {
   const lid = await afLeagueId(code);
   if (!lid) return null;
@@ -1111,6 +1145,7 @@ async function leagueInfo(code, kind) {
     const [g, a, y, rd] = await Promise.all(["topscorers", "topassists", "topyellowcards", "topredcards"].map((k) => af(`/players/${k}?league=${lid}&season=${se}`).catch(() => [])));
     return { season: se, goals: g.map((r) => pRow(r, "goals")), assists: a.map((r) => pRow(r, "assists")), yellow: y.map((r) => pRow(r, "yellow")), red: rd.map((r) => pRow(r, "red")) };
   }
+  if (kind === "photos") return { map: await scorerPhotoIds(code, lid, se) };
   if (kind === "seasons") {
     if (code === "CL") return { season: se, list: [] };      // নকআউট প্রতিযোগিতা: টেবিলের প্রথম মানে চ্যাম্পিয়ন নয়
     const yrs = Array.from({ length: 6 }, (_, i) => se - 1 - i);
@@ -1170,7 +1205,7 @@ export default async function handler(req, res) {
       const d = await leagueInfo(code, kind);
       if (!d) return res.status(404).json({ ok: false });
       // stale-while-revalidate: জমা থাকা উত্তর সাথে সাথে, পেছনে নতুনটা আনা (ইউজার ধীর API-র অপেক্ষা করেন না)
-      res.setHeader("Cache-Control", `public, s-maxage=${kind === "seasons" ? 2592000 : kind === "players" ? 1800 : 30}, max-age=${kind === "table" ? 20 : 3600}, stale-while-revalidate=${kind === "table" ? 3600 : 86400}`);
+      res.setHeader("Cache-Control", `public, s-maxage=${kind === "seasons" ? 2592000 : kind === "players" ? 1800 : kind === "photos" ? 21600 : 30}, max-age=${kind === "table" ? 20 : 3600}, stale-while-revalidate=${kind === "table" ? 3600 : 86400}`);
       return res.status(200).json(d);
     } catch (e) { return res.status(500).json({ ok: false, error: String(e.message || e).slice(0, 200) }); }
   }
