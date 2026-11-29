@@ -60,6 +60,7 @@ function html(m, st, names, lang) {
       <div style="font-size:13px;color:#5f726b;margin-top:3px">${[esc(m.tour?.name), esc(m.stage), esc(m.venue), date].filter(Boolean).join(" · ")}</div>
       ${toss ? `<div style="font-size:13px;color:#5f726b;margin-top:2px">${toss}</div>` : ""}
       ${res ? `<div style="margin-top:12px;padding:10px 12px;background:#e1f5ec;border-radius:10px;font-weight:700;color:#00654a;font-size:15px">${esc(res)}</div>` : ""}
+      ${m.potm && names[m.potm] ? `<div style="margin-top:8px;padding:9px 12px;background:#fff3cf;border-radius:10px;font-size:14px;color:#5a3a00"><span style="font-size:11px;font-weight:800;letter-spacing:.05em;color:#9a5b00">${bn ? "ম্যাচসেরা" : "PLAYER OF THE MATCH"}</span>&nbsp; <b>${nm(m.potm)}</b></div>` : ""}
       ${inns}
       <div style="margin-top:16px;font-size:11px;color:#8a9a94;text-align:center">${m.card ? (bn ? "অন্য অ্যাপের স্কোরকার্ড থেকে আনা" : "Imported scorecard") : bn ? "খেলা কখন? অ্যাপে বল-বাই-বল স্কোর করা" : "Scored ball by ball on Khela Kokhon"} · khelakokhon.com/local/m/${esc(m.id)}</div>
     </div>`;
