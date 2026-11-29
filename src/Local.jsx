@@ -172,7 +172,6 @@ function LocalHome({ user, goProfile, toast }) {
 
   return (
     <>
-      <div className="sec"><ProLocal on="local" /></div>
       {err && missingDb(err) && <div className="sec"><div className="card empty">{L("লোকাল ক্রিকেট এখনো চালু হয়নি।", "Local cricket isn't set up yet.")}</div></div>}
       <div className="sec">
         <div className="lc-hero">
