@@ -21,7 +21,7 @@ export const lgo = (path, replace) => {
 
 // ── ডেটা ──
 const TEAM_SEL = "id,name,short,code,place";
-export const M_SEL = `*, a:lc_teams!lc_matches_team_a_fkey(${TEAM_SEL}), b:lc_teams!lc_matches_team_b_fkey(${TEAM_SEL}), tour:lc_tournaments(id,name,code)`;
+export const M_SEL = `*, a:lc_teams!lc_matches_team_a_fkey(${TEAM_SEL}), b:lc_teams!lc_matches_team_b_fkey(${TEAM_SEL}), tour:lc_tournaments(id,name,code,series)`;
 const okr = ({ data, error }) => { if (error) throw error; return data; };
 export const lc = {
   mine: () => sb.rpc("lc_mine").then(okr),
@@ -1218,7 +1218,12 @@ function PlayerPage({ id, user, toast }) {
   // খেলোয়াড় কোন ম্যাচে কোন দলের হয়ে
   const teamOf = (m) => ((m.xi?.a || []).includes(id) ? m.a : m.b);
   const teams = items ? [...new Map(items.map(({ m }) => teamOf(m)).filter(Boolean).map((t) => [t.id, t])).values()] : [];
-  const shown = items ? items.filter(({ m }) => teamF === "all" || teamOf(m)?.id === teamF) : null;
+  // টুর্নামেন্টের ক্যারিয়ার (সব মৌসুম, সব দল মিলিয়ে), যেমন SPL
+  const serOf = (m) => m.tour && (m.tour.series || m.tour.id);
+  const short = (n) => { const w = (n || "").split(/\s+/).filter(Boolean); return w.length >= 3 ? w.map((x) => x[0]).join("").toUpperCase() : n; };
+  const tours = items ? [...new Map(items.filter(({ m }) => m.tour).map(({ m }) => [serOf(m), { id: "t:" + serOf(m), name: short(m.tour.name), full: m.tour.name }])).values()] : [];
+  const chips = [...tours, ...teams];
+  const shown = items ? items.filter(({ m }) => teamF === "all" || (teamF.startsWith("t:") ? "t:" + serOf(m) === teamF : teamOf(m)?.id === teamF)) : null;
   const s = shown ? playerStats(id, shown) : null;
   // ফর্ম: শেষ ১০ ইনিংস (পুরোনো থেকে নতুন), আউটের ধরন
   const form = shown ? (() => {
@@ -1242,10 +1247,10 @@ function PlayerPage({ id, user, toast }) {
       </div>
       {!items ? <Loading /> : (
         <>
-          {teams.length > 1 && (
+          {chips.length > 1 && (
             <div className="lc-chips sec">
               <button className={"chip" + (teamF === "all" ? " on" : "")} onClick={() => setTeamF("all")}>{L("মোট", "All")}</button>
-              {teams.map((t) => <button key={t.id} className={"chip" + (teamF === t.id ? " on" : "")} onClick={() => setTeamF(t.id)}>{t.name}</button>)}
+              {chips.map((t) => <button key={t.id} title={t.full} className={"chip" + (teamF === t.id ? " on" : "")} onClick={() => setTeamF(t.id)}>{t.name}</button>)}
             </div>
           )}
           <div className="sec">
@@ -1254,7 +1259,7 @@ function PlayerPage({ id, user, toast }) {
               <div className="lc-st-g">
                 {[[L("রান", "Runs"), N(s.bat.r)], [L("ইনিংস", "Inns"), N(s.bat.inns)], [L("গড়", "Avg"), f1(s.bat.avg)], [L("স্ট্রাইক রেট", "SR"), f1(s.bat.sr)],
                   [L("সর্বোচ্চ", "HS"), `${N(s.bat.hs)}${s.bat.hsNo ? "*" : ""}`], [L("বল", "Balls"), N(s.bat.b)], [L("চার", "4s"), N(s.bat.f4)], [L("ছক্কা", "6s"), N(s.bat.f6)],
-                  [L("ডট বল", "Dots"), N(s.bat.dots)], ["৩০/৫০/১০০", `${N(s.bat.f30)}/${N(s.bat.f50)}/${N(s.bat.f100)}`], [L("অপরাজিত", "Not out"), N(s.bat.no)], [L("শূন্য", "Ducks"), N(s.bat.ducks)]]
+                  [L("ডট বল", "Dots"), N(s.bat.dots)], [L("৩০/৫০/১০০", "30/50/100"), `${N(s.bat.f30)}/${N(s.bat.f50)}/${N(s.bat.f100)}`], [L("অপরাজিত", "Not out"), N(s.bat.no)], [L("শূন্য", "Ducks"), N(s.bat.ducks)]]
                   .map(([k, v]) => <div key={k}><b>{v}</b><small className="muted">{k}</small></div>)}
               </div>
             </div>
