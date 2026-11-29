@@ -1480,14 +1480,16 @@ function TourList({ user, goProfile }) {
   // একই টুর্নামেন্টের কয়েক মৌসুম হলে শুধু সর্বশেষটা (পাশে "মৌসুম N")
   const latest = []; const seen = new Set();   // তালিকা নতুন থেকে পুরোনো, তাই প্রথমটাই সর্বশেষ মৌসুম
   for (const t of list || []) { const k = t.series || t.id; if (!seen.has(k)) { seen.add(k); latest.push(t); } }
+  // সব মৌসুম মিলিয়ে ম্যাচ (মোট বা লাইভ)
+  const tot = (t, k) => (list || []).filter((x) => (x.series || x.id) === (t.series || t.id)).reduce((n, x) => n + (cnt[x.id]?.[k] || 0), 0);
   const nSeasons = (t) => (list || []).filter((x) => (x.series || x.id) === (t.series || t.id)).length;
   const shown = latest.filter((t) => !k || t.name.toLowerCase().includes(k) || (t.place || "").toLowerCase().includes(k) || t.code.toLowerCase() === k);
-  const live = shown.filter((t) => cnt[t.id]?.live), rest = shown.filter((t) => !cnt[t.id]?.live);
+  const live = shown.filter((t) => tot(t, "live")), rest = shown.filter((t) => !tot(t, "live"));
   const row = (t) => (
     <button key={t.id} className="card lc-tl" onClick={() => lgo(`/local/t/${t.id}`)}>
       <Pic kind="tour" id={t.id} name={t.name} size={44} />
-      <span className="lc-tl-t"><b>{t.name}{t.season ? <em className="lc-season-tag">{L(`মৌসুম ${sn(t.season, N)}`, `S${sn(t.season, N)}`)}</em> : null}</b><small className="muted">{[nSeasons(t) > 1 ? L(`${N(nSeasons(t))} মৌসুম`, `${nSeasons(t)} seasons`) : null, t.place, t.starts_on && new Date(t.starts_on).toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { day: "numeric", month: "short", year: "numeric" }), cnt[t.id]?.all ? L(`${N(cnt[t.id].all)}টি ম্যাচ`, `${cnt[t.id].all} matches`) : null].filter(Boolean).join(" · ")}</small></span>
-      {cnt[t.id]?.live ? <span className="lc-live">{L("লাইভ", "LIVE")}</span> : <span className="muted">›</span>}
+      <span className="lc-tl-t"><b>{t.name}</b><small className="muted">{[nSeasons(t) > 1 ? L(`${N(nSeasons(t))} মৌসুম`, `${nSeasons(t)} seasons`) : null, t.place, nSeasons(t) === 1 && t.starts_on && new Date(t.starts_on).toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { day: "numeric", month: "short", year: "numeric" }), tot(t, "all") ? L(`${N(tot(t, "all"))}টি ম্যাচ`, `${tot(t, "all")} matches`) : null].filter(Boolean).join(" · ")}</small></span>
+      {tot(t, "live") ? <span className="lc-live">{L("লাইভ", "LIVE")}</span> : <span className="muted">›</span>}
     </button>
   );
   return (
