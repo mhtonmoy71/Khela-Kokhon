@@ -1121,7 +1121,7 @@ async function scorerPhotoIds(code, lid, se) {
     }
     map[r.player_id] = best || { none: 1, at: Date.now() };
   };
-  for (let i = 0; i < need.length; i += 4) await Promise.all(need.slice(i, i + 4).map(one));
+  for (let i = 0; i < need.length && errs.length < 2; i += 4) await Promise.all(need.slice(i, i + 4).map(one));   // সীমায় আটকালে থামা
   await sb("api_cache?on_conflict=key", { method: "POST", body: { key, data: map, updated_at: new Date().toISOString() }, prefer: "resolution=merge-duplicates,return=minimal" }).catch(() => {});
   const out = Object.fromEntries(Object.entries(map).filter(([, v]) => typeof v === "number" && v > 0));
   if (errs.length) out._errors = errs.slice(0, 3);   // কিছু খোঁজ ব্যর্থ হলে (পরের বার আবার হবে)
@@ -1211,7 +1211,8 @@ export default async function handler(req, res) {
       const d = await leagueInfo(code, kind);
       if (!d) return res.status(404).json({ ok: false });
       // stale-while-revalidate: জমা থাকা উত্তর সাথে সাথে, পেছনে নতুনটা আনা (ইউজার ধীর API-র অপেক্ষা করেন না)
-      res.setHeader("Cache-Control", `public, s-maxage=${kind === "seasons" ? 2592000 : kind === "players" ? 1800 : kind === "photos" ? 21600 : 30}, max-age=${kind === "table" ? 20 : 3600}, stale-while-revalidate=${kind === "table" ? 3600 : 86400}`);
+      // ছবির খোঁজ কিছু ব্যর্থ হলে (মিনিটপ্রতি সীমা) ২ মিনিট পর আবার, নইলে ৬ ঘণ্টা
+      res.setHeader("Cache-Control", `public, s-maxage=${kind === "seasons" ? 2592000 : kind === "players" ? 1800 : kind === "photos" ? (d.map?._errors ? 120 : 21600) : 30}, max-age=${kind === "table" ? 20 : 3600}, stale-while-revalidate=${kind === "table" ? 3600 : 86400}`);
       return res.status(200).json(d);
     } catch (e) { return res.status(500).json({ ok: false, error: String(e.message || e).slice(0, 200) }); }
   }
