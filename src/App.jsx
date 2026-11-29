@@ -5610,11 +5610,11 @@ function LeaderCard({ title, list, lang, unit, fmt }) {
     <div className="card ldr">
       <div className="ldr-h"><b>{title}</b>{list.length > 3 && <button className="link" onClick={() => setAll((x) => !x)}>{all ? (bn ? "কম দেখুন" : "Less") : (bn ? "সব দেখুন" : "See all")}</button>}</div>
       {(all ? list : list.slice(0, 3)).map((r, i) => (
-        <button key={r.id || r.af || i} className="ldr-r" onClick={() => r.id && r.id >= 10000000 && !r.af ? nav.openPlayer(r.id) : r.onOpen?.()}>
+        <button key={r.id || r.af || i} className="ldr-r" onClick={() => r.onOpen ? r.onOpen() : r.id && r.id >= 10000000 && !r.af ? nav.openPlayer(r.id) : null}>
           <span className="ldr-n muted">{num(i + 1, lang)}</span>
           {r.photo !== undefined ? <PhotoDot src={r.photo} name={r.label || r.name} /> : <Crest team={r.crestTeam} size={26} />}
           <span className="ldr-nm"><b>{r.label || r.name}</b>{r.sub && <small className="muted">{r.sub}</small>}</span>
-          <span className={"ldr-v" + (i === 0 ? " top" : "")}>{fmt ? fmt(r.v) : num(r.v, lang)}{unit ? <small> {unit}</small> : null}</span>
+          <span className={"ldr-v" + (i === 0 ? " top" : "")}>{r.live ? <i className="sc-live" title={bn ? "চলমান/সদ্য শেষ খেলার গোলসহ" : "Includes live goals"} /> : null}{fmt ? fmt(r.v) : num(r.v, lang)}{unit ? <small> {unit}</small> : null}</span>
         </button>
       ))}
     </div>
@@ -5647,6 +5647,19 @@ function League({ code, comps, preds, onOpen, teamsById }) {
   const [tab, setTab] = useState("table");
   const tbl = useLgInfo(code, "table");
   const pl = useLgInfo(code, "players", tab === "stats");
+  // গোলের তালিকা আমাদের নিজের গোলদাতার তালিকা থেকে (চলমান খেলার গোলসহ, রিয়েল টাইম); API-Football-এর তালিকা
+  // খেলার কয়েক ঘণ্টা পরে হালনাগাদ হয়। নিজের তালিকা না থাকলে তখন API-Football-এরটাই
+  const [ownGoals, setOwnGoals] = useState(null);
+  useEffect(() => {
+    if (tab !== "stats" || DEMO) return;
+    let a = true;
+    const load = () => getScorers(code).then((r) => a && setOwnGoals(r)).catch(() => a && setOwnGoals((x) => x ?? []));
+    load();
+    const t = setInterval(() => { if (document.visibilityState === "visible") load(); }, 60000);
+    return () => { a = false; clearInterval(t); };
+  }, [tab, code]);
+  const goalItems = ownGoals?.length ? ownGoals.map((r) => ({ id: r.player_id, label: pName(r, lang), sub: teamName(r.team, lang), photo: null, v: r.goals, live: !!r.liveGoals,
+    onOpen: typeof r.player_id === "number" ? () => nav.openPlayer(r.player_id) : null })) : null;
   const ss = useLgInfo(code, "seasons", tab === "seasons");
   const [games, setGames] = useState(null);
   useEffect(() => { if (tab === "matches" && games === null) Promise.all([getCompUpcoming(code, 15), getCompRecent(code, 15)]).then(([up, past]) => setGames({ up, past })).catch(() => setGames({ up: [], past: [] })); }, [tab]);
@@ -5684,7 +5697,7 @@ function League({ code, comps, preds, onOpen, teamsById }) {
         {tab === "stats" && <div className="seg lgt-seg" style={{ marginBottom: 12 }}>{[["players", bn ? "খেলোয়াড়" : "Players"], ["teams", bn ? "দল" : "Teams"]].map(([k, l]) => <button key={k} className={sub === k ? "on" : ""} onClick={() => setSub(k)}>{l}</button>)}</div>}
         {tab === "stats" && sub === "players" && (pl === null ? <Loading /> : !pl ? <div className="card empty">{bn ? "খেলোয়াড়ের পরিসংখ্যান এখন পাওয়া যাচ্ছে না" : "Player stats unavailable"}</div> : (
           <div className="ldr-grid">
-            <LeaderCard title={bn ? "গোল" : "Goals"} list={pItems(pl.goals)} lang={lang} />
+            <LeaderCard title={bn ? "গোল" : "Goals"} list={goalItems || pItems(pl.goals)} lang={lang} />
             <LeaderCard title={bn ? "অ্যাসিস্ট" : "Assists"} list={pItems(pl.assists)} lang={lang} />
             <LeaderCard title={bn ? "হলুদ কার্ড" : "Yellow cards"} list={pItems(pl.yellow)} lang={lang} />
             <LeaderCard title={bn ? "লাল কার্ড" : "Red cards"} list={pItems(pl.red)} lang={lang} />
