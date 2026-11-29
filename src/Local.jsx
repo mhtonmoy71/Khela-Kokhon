@@ -315,6 +315,17 @@ function MatchView({ id, user, goProfile, toast }) {
         </>
       )}
       {canAdmin && <div className="sec"><AdminBox scope="match" id={m.id} toast={toast} title={L("এই ম্যাচের অ্যাডমিন ও স্কোরার", "Match admins & scorers")} /></div>}
+      {canAdmin && (
+        <div className="sec">
+          <DeleteButton label={L("ম্যাচ মুছে ফেলুন", "Delete match")} warn={L(`${m.a?.name} বনাম ${m.b?.name} ম্যাচটি সব স্কোরসহ মুছে যাবে। খেলোয়াড়দের ক্যারিয়ার থেকেও এই ম্যাচের হিসাব বাদ যাবে। পরে আর ফেরানো যাবে না।`, "This match and all its scores will be deleted permanently.")}
+            onYes={async () => {
+              const { error } = await sb.from("lc_matches").delete().eq("id", m.id);
+              if (error) return toast(L("মোছা গেল না", "Couldn't delete"), 3000);
+              toast(L("ম্যাচ মুছে ফেলা হয়েছে", "Match deleted"));
+              lgo(m.tournament_id ? `/local/t/${m.tournament_id}` : "/local", true);
+            }} />
+        </div>
+      )}
       {!user && m.status !== "done" && <div className="sec"><p className="muted lc-note">{L("স্কোরার হলে লগইন করুন।", "Scorer? Log in.")} <button className="link" onClick={goProfile}>{L("লগইন", "Log in")}</button></p></div>}
     </>
   );
@@ -819,6 +830,18 @@ function TourPage({ id, user, toast }) {
       )}
       {fix && <AddFixture t={t} teams={(teams || []).map((x) => x.team)} onClose={() => setFix(null)} onDone={() => { setFix(null); load(); }} toast={toast} />}
       {can && <div className="sec"><AdminBox scope="tournament" id={t.id} toast={toast} title={L("টুর্নামেন্টের অ্যাডমিন ও স্কোরার", "Tournament admins & scorers")} /></div>}
+      {can && (
+        <div className="sec">
+          <DeleteButton label={L("টুর্নামেন্ট মুছে ফেলুন", "Delete tournament")} confirmText={t.name}
+            warn={L(`"${t.name}" আর এর সব ম্যাচ ও স্কোর মুছে যাবে (${N((ms || []).length)}টি ম্যাচ)। দলগুলো থেকে যাবে। পরে আর ফেরানো যাবে না।`, `"${t.name}" and all its matches will be deleted permanently. Teams stay.`)}
+            onYes={async () => {
+              const { error } = await sb.from("lc_tournaments").delete().eq("id", t.id);
+              if (error) return toast(L("মোছা গেল না", "Couldn't delete"), 3000);
+              toast(L("টুর্নামেন্ট মুছে ফেলা হয়েছে", "Tournament deleted"));
+              lgo("/local/tournaments", true);
+            }} />
+        </div>
+      )}
     </>
   );
 }
@@ -1149,5 +1172,36 @@ export function ClaimSheet({ list, toast, onClose }) {
         <button className="btn ghost block lc-mt" onClick={onClose}>{L("পরে দেখব", "Later")}</button>
       </div>
     </div>
+  );
+}
+
+// ═════════ মুছে ফেলা (নিশ্চিত হয়ে): টুর্নামেন্টে নাম লিখে নিশ্চিত করতে হয় ═════════
+function DeleteButton({ label, warn, onYes, confirmText }) {
+  const { L } = useL();
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const ok = !confirmText || typed.trim() === confirmText.trim();
+  return (
+    <>
+      <button className="btn ghost block lc-danger" onClick={() => setOpen(true)}>{label}</button>
+      {open && (
+        <div className="veil" onClick={() => !busy && setOpen(false)}>
+          <div className="sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+            <div className="grab" />
+            <h3 className="lc-claim-h">{label}?</h3>
+            <p className="muted lc-note">{warn}</p>
+            {confirmText && (
+              <label className="field"><span>{L("নিশ্চিত করতে নামটা হুবহু লিখুন:", "Type the name to confirm:")} <b>{confirmText}</b></span>
+                <input value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus /></label>
+            )}
+            <div className="lc-two">
+              <button className="btn ghost" disabled={busy} onClick={() => setOpen(false)}>{L("না, থাক", "Cancel")}</button>
+              <button className="btn lc-del-btn" disabled={!ok || busy} onClick={async () => { setBusy(true); await onYes(); setBusy(false); setOpen(false); }}>{busy ? "…" : L("হ্যাঁ, মুছে ফেলুন", "Delete")}</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
