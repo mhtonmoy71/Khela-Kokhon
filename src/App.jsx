@@ -4168,7 +4168,7 @@ function PushCard({ user, hasFav, toast, bn }) {
 // ═════════ অ্যাডমিন প্যানেল (/admin): শুধু প্রতিষ্ঠাতার অ্যাকাউন্টে, সাইটের অবস্থা এক নজরে ═════════
 const ADMIN_IDS = ["b9593729-5ea4-44f4-9083-7cf4d19721ee"];
 // লোকাল ক্রিকেট: সবার জন্য চালুর আগে শুধু অ্যাডমিন (বা ?local=1 দিয়ে একবার খুললে সেই ফোনে) দেখেন
-const LOCAL_FOR_ALL = false;
+const LOCAL_FOR_ALL = true;
 const localOn = (user) => LOCAL_FOR_ALL || ADMIN_IDS.includes(user?.id) || stored("kk_local", "") === "1";
 function Profile({ user, profile, setProfile, toast, myTeams, teamsById, lang, setLang, theme, setTheme, onEditTeams }) {
   const [editName, setEditName] = useState(null);   // নাম বদলানো (হুক সব রিটার্নের আগে)
