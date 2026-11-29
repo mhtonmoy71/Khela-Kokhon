@@ -7,6 +7,9 @@
 //  ANTHROPIC_API_KEY না থাকলে বা কোনো সমস্যা হলে সাইট আগের মতো নিজের নিয়মে উত্তর দেয়।
 // ═══════════════════════════════════════════════════════════════
 import Anthropic from "@anthropic-ai/sdk";
+import { waitUntil } from "@vercel/functions";
+// হিসাব রাখা উত্তর পাঠানোর পরে (ব্যবহারকারীকে অপেক্ষা না করিয়ে)
+const later = (p) => { try { waitUntil(p); } catch { p.catch(() => {}); } };
 
 const MODEL = "claude-haiku-5-5";
 
@@ -130,7 +133,7 @@ async function track(fn) {
 // অ্যাডমিন থেকে AI বন্ধ রাখা (api_cache-এর ask_ai_off); ৩০ সেকেন্ড মনে রাখা
 let offMemo = null, offAt = 0;
 async function adminOff() {
-  if (offMemo !== null && Date.now() - offAt < 30000) return offMemo;
+  if (offMemo !== null && Date.now() - offAt < 120000) return offMemo;
   try {
     const r = await fetch(`${SBU()}/rest/v1/api_cache?key=eq.ask_ai_off&select=data`, { headers: SBH() });
     const [row] = r.ok ? await r.json() : [];
@@ -171,18 +174,18 @@ export async function askAI(req, res) {
       max_tokens: 1200,
       thinking: { type: "disabled" },
       output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
-      system: SYSTEM,
+      system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
       messages: [{ role: "user", content }],
     });
     const text = r.content.find((b) => b.type === "text")?.text || "";
     let out = null;
     try { out = JSON.parse(text); } catch { /* নিচে */ }
     const act = r.stop_reason === "refusal" ? "refusal" : out?.action === "query" && out.query ? "query" : out?.action === "reply" && out.reply ? "reply" : "fail";
-    await track((d) => {
+    later(track((d) => {
       d.n++; d[act === "query" || act === "reply" ? act : "fail"]++;
       d.tin += r.usage?.input_tokens || 0; d.tout += r.usage?.output_tokens || 0;
       d.last.push({ t: Date.now(), q: msg, a: act, o: clip(act === "query" ? out.query : act === "reply" ? out.reply : "", 160) });
-    });
+    }));
     if (r.stop_reason === "refusal") return res.status(200).json({ ok: false, why: "refusal" });
     if (!out) return res.status(200).json({ ok: false, why: "parse" });
     const sug = (Array.isArray(out.suggestions) ? out.suggestions : []).map((x) => clip(x, 80)).filter(Boolean).slice(0, 3);
@@ -193,7 +196,7 @@ export async function askAI(req, res) {
     // Vercel-এর Logs-এ কারণ দেখা যায় (কি বা প্রশ্নের লেখা নয়, শুধু এররের ধরন)
     console.warn("ask-ai", e?.status || "", e?.name || "", String(e?.message || "").slice(0, 160));
     pauseIf(e);
-    await track((d) => { d.n++; d.fail++; d.last.push({ t: Date.now(), q: msg, a: "error", o: String(e?.status || e?.name || "") }); });
+    later(track((d) => { d.n++; d.fail++; d.last.push({ t: Date.now(), q: msg, a: "error", o: String(e?.status || e?.name || "") }); }));
     if (e instanceof Anthropic.RateLimitError) return res.status(200).json({ ok: false, why: "busy" });
     if (e instanceof Anthropic.AuthenticationError) return res.status(200).json({ ok: false, why: "key" });
     return res.status(200).json({ ok: false, why: String(e?.status || e?.name || "err") });
@@ -216,7 +219,7 @@ async function compose(res, msg, hist, data) {
       max_tokens: 700,
       thinking: { type: "disabled" },
       output_config: { effort: "low" },
-      system: COMPOSE,
+      system: [{ type: "text", text: COMPOSE, cache_control: { type: "ephemeral" } }],
       messages: [{ role: "user", content }],
     });
     for await (const ev of stream) {
@@ -226,13 +229,13 @@ async function compose(res, msg, hist, data) {
       }
     }
     const fin = await stream.finalMessage();
-    await track((d) => { d.compose++; d.tin += fin.usage?.input_tokens || 0; d.tout += fin.usage?.output_tokens || 0; });
+    later(track((d) => { d.compose++; d.tin += fin.usage?.input_tokens || 0; d.tout += fin.usage?.output_tokens || 0; }));
     if (fin.stop_reason === "refusal" && !sent) return res.status(204).end();
     return res.end();
   } catch (e) {
     console.warn("ask-compose", e?.status || "", e?.name || "", String(e?.message || "").slice(0, 160));
     pauseIf(e);
-    await track((d) => { d.composeFail++; });
+    later(track((d) => { d.composeFail++; }));
     if (!sent) return res.status(204).end();
     return res.end();
   }

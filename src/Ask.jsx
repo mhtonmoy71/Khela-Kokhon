@@ -98,6 +98,7 @@ function AskPage({ teams, preds, onOpen, chat, setChat }) {
   const favIds = useContext(FavCtx);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
+  const [stage, setStage] = useState("");   // অপেক্ষার সময় কী হচ্ছে: বোঝা → তথ্য খোঁজা
   const [listening, setListening] = useState(false);
   const [sound, setSound] = useState(() => { try { return localStorage.getItem("kk_ask_sound") !== "0"; } catch { return true; } });
   const flipSound = () => { const n = !sound; setSound(n); try { localStorage.setItem("kk_ask_sound", n ? "1" : "0"); } catch { /* ignore */ } if (n) { wakeAudio(); chime(); } };
@@ -199,7 +200,9 @@ function AskPage({ teams, preds, onOpen, chat, setChat }) {
     const history = chat.slice(-8).map((m) => (m.me ? { role: "user", text: m.me } : { role: "assistant", text: m.text || "" }));
     setChat((c) => [...c, { me: t }]);
     try {
+      setStage(chip ? "data" : "think");
       const u = chip ? null : await understand(t);
+      setStage("data");
       if (u?.action === "reply") {
         setChat((c) => [...c, { text: u.reply, matches: [], chips: u.suggestions?.length ? u.suggestions : HELP_CHIPS[lang === "bn" ? "bn" : "en"].slice(0, 4), ctx }]);
         if (sound) chime();
@@ -298,7 +301,7 @@ function AskPage({ teams, preds, onOpen, chat, setChat }) {
               )}
             </div>
           ))}
-          {busy && <div className="bubble bot muted">…</div>}
+          {busy && <div className="bubble bot muted ask-writing">{stage === "think" ? (lang === "bn" ? "প্রশ্নটা বুঝে নিচ্ছি" : "Reading your question") : (lang === "bn" ? "তথ্য খুঁজছি" : "Looking it up")}</div>}
           <div ref={endRef} />
         </div>
         <form className="ask-input" onSubmit={(e) => { e.preventDefault(); ask(q); }}>
