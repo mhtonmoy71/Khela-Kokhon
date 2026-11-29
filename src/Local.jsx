@@ -52,6 +52,7 @@ export const lc = {
   teamMatches: (tid) => sb.from("lc_matches").select(M_SEL).or(`team_a.eq.${tid},team_b.eq.${tid}`).eq("hidden", false).order("created_at", { ascending: false }).limit(30).then(okr),
   tours: () => sb.from("lc_tournaments").select("*").eq("hidden", false).order("created_at", { ascending: false }).limit(100).then(okr),
   tourCounts: (ids) => ids.length ? sb.from("lc_matches").select("tournament_id,status").in("tournament_id", ids).then(okr) : Promise.resolve([]),
+  seasons: (t) => (t?.series ? sb.from("lc_tournaments").select("id,name,season,created_at").eq("series", t.series).order("created_at").then(okr) : Promise.resolve(t ? [t] : [])),
   tour: (id) => sb.from("lc_tournaments").select("*").eq("id", id).maybeSingle().then(okr),
   tourByCode: (code) => sb.from("lc_tournaments").select("*").eq("code", String(code).toUpperCase().trim()).maybeSingle().then(okr),
   tourTeams: (id) => sb.from("lc_tournament_teams").select(`grp, team:lc_teams(${TEAM_SEL})`).eq("tournament_id", id).then(okr).then((r) => r.filter((x) => x.team)),
@@ -959,7 +960,7 @@ export function RulesForm({ value, onChange }) {
 // ═════════ নতুন টুর্নামেন্ট ═════════
 function NewTour({ user, goProfile, toast }) {
   const { L } = useL();
-  const [f, setF] = useState({ name: "", place: "", starts_on: "" });
+  const [f, setF] = useState({ name: "", place: "", starts_on: "", season: "" });
   const [rules, setRules] = useState({ overs: 10, players: 11, ball: "tape" });
   const [busy, setBusy] = useState(false);
   if (!user) return <><Back /><div className="sec"><NeedLogin goProfile={goProfile} /></div></>;
@@ -968,7 +969,11 @@ function NewTour({ user, goProfile, toast }) {
     if (!f.name.trim()) return;
     setBusy(true);
     try {
-      const t = okr(await sb.from("lc_tournaments").insert({ name: f.name.trim(), place: f.place.trim() || null, starts_on: f.starts_on || null, settings: rules }).select("id").single());
+      const row = { name: f.name.trim(), place: f.place.trim() || null, starts_on: f.starts_on || null, settings: rules };
+      // মৌসুমের ঘর (কলাম না থাকলে মৌসুম ছাড়াই)
+      let r = await sb.from("lc_tournaments").insert(f.season.trim() ? { ...row, season: f.season.trim() } : row).select("id").single();
+      if (r.error && f.season.trim()) r = await sb.from("lc_tournaments").insert(row).select("id").single();
+      const t = okr(r);
       lgo(`/local/t/${t.id}`, true);
     } catch { toast(L("টুর্নামেন্ট খোলা গেল না", "Couldn't create"), 3000); setBusy(false); }
   }
@@ -977,6 +982,7 @@ function NewTour({ user, goProfile, toast }) {
       <div className="lc-head"><Back /><div className="lc-head-t"><h1 className="lc-h1">{L("নতুন টুর্নামেন্ট", "New tournament")}</h1></div></div>
       <form className="sec" onSubmit={save}>
         <label className="field"><span>{L("টুর্নামেন্টের নাম", "Name")}</span><input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={80} placeholder={L("যেমন: রাজাপুর প্রিমিয়ার লিগ ২০২৬", "e.g. Rajapur Premier League")} /></label>
+        <label className="field"><span>{L("মৌসুম (ঐচ্ছিক)", "Season (optional)")}</span><input value={f.season} onChange={(e) => setF({ ...f, season: e.target.value })} maxLength={20} placeholder={L("যেমন: ১ বা ২০২৬", "e.g. 1 or 2026")} /></label>
         <label className="field"><span>{L("জায়গা (ঐচ্ছিক)", "Place (optional)")}</span><input value={f.place} onChange={(e) => setF({ ...f, place: e.target.value })} maxLength={60} /></label>
         <label className="field"><span>{L("শুরুর তারিখ (ঐচ্ছিক)", "Start date (optional)")}</span><input type="date" value={f.starts_on} onChange={(e) => setF({ ...f, starts_on: e.target.value })} /></label>
         <div className="card lc-pad"><b>{L("ম্যাচের নিয়ম", "Match rules")}</b><RulesForm value={rules} onChange={setRules} /></div>
@@ -998,6 +1004,10 @@ function TourPage({ id, user, toast }) {
   const [tab, setTab] = useState("matches");
   const [adding, setAdding] = useState(false);
   const [fix, setFix] = useState(null);
+  const [seasons, setSeasons] = useState([]);
+  const [newSeason, setNewSeason] = useState(false);
+  const [scope, setScope] = useState("this");     // সেরা: এই মৌসুম / সব মৌসুম
+  const [allItems, setAllItems] = useState(null);
   const load = () => {
     lc.tour(id).then((x) => setT(x || false)).catch(() => setT(false));
     lc.tourTeams(id).then(setTeams).catch(() => setTeams([]));
@@ -1005,6 +1015,17 @@ function TourPage({ id, user, toast }) {
   };
   useEffect(() => { load(); const iv = setInterval(() => !document.hidden && lc.tourMatches(id).then(setMs).catch(() => {}), 20000); return () => clearInterval(iv); }, [id]);
   useEffect(() => { if (user) lc.can("tournament", id, "admin").then(setCan); }, [id, user?.id]);
+  useEffect(() => { if (t) lc.seasons(t).then(setSeasons).catch(() => setSeasons([t])); }, [t?.id, t?.series]);
+  // সব মৌসুম মিলিয়ে সেরা
+  useEffect(() => {
+    if (scope !== "all" || seasons.length < 2 || allItems) return;
+    (async () => {
+      const ms2 = okr(await sb.from("lc_matches").select(M_SEL).in("tournament_id", seasons.map((x) => x.id)).in("status", ["done"]));
+      const bb = await lc.ballsOf(ms2.map((m) => m.id));
+      setAllItems(ms2.map((m) => ({ m, st: compute(m, bb.filter((b) => b.match_id === m.id)) })));
+      lc.players(ms2.flatMap((m) => [...(m.xi?.a || []), ...(m.xi?.b || [])])).then((ps) => setNames((x) => ({ ...x, ...nameMap(ps) })));
+    })().catch(() => setAllItems([]));
+  }, [scope, seasons.length]);
   // টেবিল আর সেরাদের জন্য শেষ হওয়া ম্যাচের বল
   const done = (ms || []).filter((m) => m.status === "done" || m.status === "abandoned");
   useEffect(() => {
@@ -1026,8 +1047,18 @@ function TourPage({ id, user, toast }) {
       <div className="lc-topbar"><Back /><span className="lc-topbar-t">{L("টুর্নামেন্ট", "Tournament")}</span></div>
       <div className="lc-hero2 tour">
         {can ? <PicEdit kind="tour" id={t.id} name={t.name} size={84} toast={toast} /> : <Pic kind="tour" id={t.id} name={t.name} size={84} />}
-        <div><h1>{t.name}</h1><small>{[t.place, `${L("কোড", "Code")} ${t.code}`, ms ? L(`${N(ms.length)}টি ম্যাচ`, `${ms.length} matches`) : null].filter(Boolean).join(" · ")}</small></div>
+        <div className="lc-hero2-t"><h1>{t.name}</h1>
+          {(seasons.length > 1 || can || t.season) && (
+            <label className="lc-season">
+              <select value={t.id} onChange={(e) => (e.target.value === "__new" ? setNewSeason(true) : lgo(`/local/t/${e.target.value}`, true))}>
+                {(seasons.length ? seasons : [t]).map((x, k) => <option key={x.id} value={x.id}>{L(`মৌসুম ${x.season || N(k + 1)}`, `Season ${x.season || k + 1}`)}</option>)}
+                {can && <option value="__new">{L("+ নতুন মৌসুম খুলুন", "+ New season")}</option>}
+              </select>
+            </label>
+          )}
+          <small>{[t.place, `${L("কোড", "Code")} ${t.code}`, ms ? L(`${N(ms.length)}টি ম্যাচ`, `${ms.length} matches`) : null].filter(Boolean).join(" · ")}</small></div>
       </div>
+      {newSeason && <NewSeasonSheet t={t} n={seasons.length || 1} onClose={() => setNewSeason(false)} toast={toast} />}
       <div className="lc-actions"><button className="btn ghost" onClick={share}>{L("শেয়ার", "Share")}</button>{can && <button className="btn" onClick={() => setFix({})}>{L("ম্যাচ যোগ করুন", "Add match")}</button>}</div>
       <div className="mp-tabs afp-tabs" role="tablist">
         {[["matches", L("ম্যাচ", "Matches")], ["table", L("টেবিল", "Table")], ["stats", L("সেরা", "Leaders")], ["teams", L("দল", "Teams")]].map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}
@@ -1050,7 +1081,12 @@ function TourPage({ id, user, toast }) {
           )}
         </div>
       )}
-      {tab === "stats" && <div className="sec"><Leaderboard items={items} names={names} /></div>}
+      {tab === "stats" && (
+        <div className="sec">
+          {seasons.length > 1 && <div className="lc-seg3 two lc-mb">{[["this", L("এই মৌসুম", "This season")], ["all", L("সব মৌসুম মিলিয়ে", "All seasons")]].map(([k, l]) => <button key={k} className={scope === k ? "on" : ""} onClick={() => setScope(k)}>{l}</button>)}</div>}
+          <Leaderboard key={scope} items={scope === "all" ? allItems : items} names={names} />
+        </div>
+      )}
       {tab === "teams" && (
         <div className="sec">
           {teams === null ? <Loading /> : (
@@ -1328,12 +1364,16 @@ function TourList({ user, goProfile }) {
     }).catch(() => setList([]));
   }, []);
   const k = q.trim().toLowerCase();
-  const shown = (list || []).filter((t) => !k || t.name.toLowerCase().includes(k) || (t.place || "").toLowerCase().includes(k) || t.code.toLowerCase() === k);
+  // একই টুর্নামেন্টের কয়েক মৌসুম হলে শুধু সর্বশেষটা (পাশে "মৌসুম N")
+  const latest = []; const seen = new Set();   // তালিকা নতুন থেকে পুরোনো, তাই প্রথমটাই সর্বশেষ মৌসুম
+  for (const t of list || []) { const k = t.series || t.id; if (!seen.has(k)) { seen.add(k); latest.push(t); } }
+  const nSeasons = (t) => (list || []).filter((x) => (x.series || x.id) === (t.series || t.id)).length;
+  const shown = latest.filter((t) => !k || t.name.toLowerCase().includes(k) || (t.place || "").toLowerCase().includes(k) || t.code.toLowerCase() === k);
   const live = shown.filter((t) => cnt[t.id]?.live), rest = shown.filter((t) => !cnt[t.id]?.live);
   const row = (t) => (
     <button key={t.id} className="card lc-tl" onClick={() => lgo(`/local/t/${t.id}`)}>
       <Pic kind="tour" id={t.id} name={t.name} size={44} />
-      <span className="lc-tl-t"><b>{t.name}</b><small className="muted">{[t.place, t.starts_on && new Date(t.starts_on).toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { day: "numeric", month: "short", year: "numeric" }), cnt[t.id]?.all ? L(`${N(cnt[t.id].all)}টি ম্যাচ`, `${cnt[t.id].all} matches`) : null].filter(Boolean).join(" · ")}</small></span>
+      <span className="lc-tl-t"><b>{t.name}{t.season ? <em className="lc-season-tag">{L(`মৌসুম ${t.season}`, `S${t.season}`)}</em> : null}</b><small className="muted">{[nSeasons(t) > 1 ? L(`${N(nSeasons(t))} মৌসুম`, `${nSeasons(t)} seasons`) : null, t.place, t.starts_on && new Date(t.starts_on).toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { day: "numeric", month: "short", year: "numeric" }), cnt[t.id]?.all ? L(`${N(cnt[t.id].all)}টি ম্যাচ`, `${cnt[t.id].all} matches`) : null].filter(Boolean).join(" · ")}</small></span>
       {cnt[t.id]?.live ? <span className="lc-live">{L("লাইভ", "LIVE")}</span> : <span className="muted">›</span>}
     </button>
   );
@@ -1585,5 +1625,32 @@ function StatsPage() {
       <div className="sec"><h1 className="lc-h1">{L("লোকাল ক্রিকেটের সেরা", "Local cricket's best")}</h1><p className="muted lc-note">{L("অ্যাপে স্কোর করা সব ম্যাচ মিলিয়ে", "Across all matches scored on the app")}</p></div>
       <div className="sec"><Leaderboard items={items} names={names} /></div>
     </>
+  );
+}
+
+// ═════════ নতুন মৌসুম ═════════
+function NewSeasonSheet({ t, n, onClose, toast }) {
+  const { L, N } = useL();
+  const [name, setName] = useState(String(n + 1));
+  const [copy, setCopy] = useState(true);
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    setBusy(true);
+    const r = await lc.rpc("lc_new_season", { p_from: t.id, p_season: name.trim(), p_copy_teams: copy }).catch(() => null);
+    setBusy(false);
+    if (r?.ok) { toast(L("নতুন মৌসুম খোলা হয়েছে", "New season created")); onClose(); lgo(`/local/t/${r.id}`); }
+    else toast(L("মৌসুম খোলা গেল না", "Couldn't create the season"), 3000);
+  }
+  return (
+    <div className="veil" onClick={onClose}>
+      <div className="sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+        <div className="grab" />
+        <h3 className="lc-claim-h">{L(`${t.name}: নতুন মৌসুম`, `${t.name}: new season`)}</h3>
+        <p className="muted lc-note">{L("নাম, নিয়ম আর লোগো আগের মৌসুম থেকে আসবে। ম্যাচ আর পয়েন্ট টেবিল শুরু হবে শূন্য থেকে; খেলোয়াড়দের ক্যারিয়ারে সব মৌসুমের হিসাব থাকবে।", "Name, rules and logo carry over; matches and table start fresh.")}</p>
+        <label className="field"><span>{L("মৌসুমের নাম", "Season name")}</span><input value={name} onChange={(e) => setName(e.target.value)} maxLength={20} placeholder={L("যেমন: ৩ বা ২০২৬", "e.g. 3 or 2026")} /></label>
+        <label className="lc-sw"><input type="checkbox" checked={copy} onChange={(e) => setCopy(e.target.checked)} />{L("আগের মৌসুমের দলগুলোও রাখুন", "Keep the same teams")}</label>
+        <button className="btn block lc-mt" disabled={busy || !name.trim()} onClick={save}>{busy ? "…" : L(`মৌসুম ${name || N(n + 1)} খুলুন`, `Create season ${name || n + 1}`)}</button>
+      </div>
+    </div>
   );
 }
