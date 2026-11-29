@@ -234,6 +234,12 @@ function NeedLogin({ goProfile, text }) {
 }
 
 // ── ম্যাচের কার্ড (তালিকায়) ──
+// ম্যাচের ধরন: টুর্নামেন্টের ছোট নাম (Syndicate Premier League → SPL), নইলে ফ্রেন্ডলি
+export const tourShort = (n) => { const w = (n || "").split(/\s+/).filter(Boolean); return w.length >= 3 ? w.map((x) => x[0]).join("").toUpperCase() : n; };
+function MatchTag({ m }) {
+  const { L } = useL();
+  return <span className={"lc-type" + (m.tour ? "" : " fr")} title={m.tour?.name}>{m.tour ? tourShort(m.tour.name) : L("ফ্রেন্ডলি", "Friendly")}</span>;
+}
 export function MatchCard({ m }) {
   const { L, N, lang } = useL();
   const s = m.summary || {};
@@ -251,7 +257,7 @@ export function MatchCard({ m }) {
   return (
     <button className="card lc-mc" onClick={() => lgo(`/local/m/${m.id}`)}>
       <div className="lc-mc-top">
-        <span className="muted">{m.tour?.name || L("একক ম্যাচ", "Single match")}{m.stage ? ` · ${m.stage}` : ""}</span>
+        <span className="lc-mc-k"><MatchTag m={m} /><span className="muted">{[m.tour?.name, m.stage].filter(Boolean).join(" · ")}</span></span>
         {st === "live" ? <span className="lc-live">{L("লাইভ", "LIVE")}</span> : st === "scheduled" ? <span className="muted">{m.scheduled_at ? when(m.scheduled_at, lang) : L("শুরু হয়নি", "Not started")}</span> : null}
       </div>
       {row("a")}{row("b")}
@@ -363,7 +369,7 @@ function TourGroups({ list }) {
         <div key={g.k} className="card lc-grp">
           <button className="lc-grp-h" onClick={() => g.tour && lgo(`/local/t/${g.tour.id}`)}>
             {g.tour ? <Pic kind="tour" id={g.tour.id} name={g.tour.name} size={20} /> : <i className="lc-grp-dot" />}
-            <b>{g.tour?.name || L("একক ম্যাচ", "Single matches")}</b>
+            <b>{g.tour?.name || L("ফ্রেন্ডলি ম্যাচ", "Friendlies")}</b>
             {g.tour && <span className="muted">›</span>}
           </button>
           {g.ms.map((m) => <LcRow key={m.id} m={m} />)}
@@ -394,7 +400,7 @@ function LcRow({ m, dated }) {
           : m.status === "done" ? (dated && m.scheduled_at ? <span className="lc-done">{new Date(m.scheduled_at).toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka", day: "numeric", month: "short" })}</span> : <span className="lc-done">{L("শেষ", "FT")}</span>)
           : m.status === "abandoned" ? <span className="lc-done">{L("পরিত্যক্ত", "ABD")}</span>
           : <span className="muted">{m.scheduled_at ? new Date(m.scheduled_at).toLocaleTimeString(lang === "bn" ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka", hour: "numeric", minute: "2-digit" }) : ""}</span>}
-        {m.stage && <small className="muted">{m.stage}</small>}
+        {dated ? <MatchTag m={m} /> : m.stage && <small className="muted">{m.stage}</small>}
       </span>
       <span className="lc-row-b">{team("a")}{team("b")}{res && <span className="lc-row-r">{res}</span>}</span>
     </button>
@@ -454,10 +460,11 @@ function MatchView({ id, user, goProfile, toast }) {
   return (
     <>
       <FxOverlay fx={fx} />
-      <div className="lc-topbar"><Back /><span className="lc-topbar-t">{m.tour ? <button className="link" onClick={() => lgo(`/local/t/${m.tour.id}`)}>{m.tour.name}</button> : L("একক ম্যাচ", "Single match")}</span><SoundBtn /></div>
+      <div className="lc-topbar"><Back /><span className="lc-topbar-t">{m.tour ? <button className="link" onClick={() => lgo(`/local/t/${m.tour.id}`)}>{m.tour.name}</button> : L("ফ্রেন্ডলি ম্যাচ", "Friendly match")}</span><SoundBtn /></div>
       <div className="lc-board">
         <div className="lc-board-k">
           {m.status === "live" ? <span className="lc-pill live">{L("লাইভ", "LIVE")}</span> : m.status === "done" ? <span className="lc-pill">{L("ফল", "RESULT")}</span> : m.status === "abandoned" ? <span className="lc-pill">{L("পরিত্যক্ত", "ABANDONED")}</span> : <span className="lc-pill">{L("আসছে", "UPCOMING")}</span>}
+          <MatchTag m={m} />
           {st?.test && m.status === "live" && <span className="lc-pill">{L(`দিন ${N(st.test.day)}`, `DAY ${st.test.day}`)}</span>}
           <span>{[m.stage, m.venue, st?.test ? L(`${N(st.S.days || 1)} দিনের টেস্ট`, `${st.S.days || 1}-day match`) : st?.S?.overs ? L(`${N(st.S.overs)} ওভার`, `${st.S.overs} overs`) : null].filter(Boolean).join(" · ")}</span>
         </div>
@@ -1220,10 +1227,10 @@ function PlayerPage({ id, user, toast }) {
   const teams = items ? [...new Map(items.map(({ m }) => teamOf(m)).filter(Boolean).map((t) => [t.id, t])).values()] : [];
   // টুর্নামেন্টের ক্যারিয়ার (সব মৌসুম, সব দল মিলিয়ে), যেমন SPL
   const serOf = (m) => m.tour && (m.tour.series || m.tour.id);
-  const short = (n) => { const w = (n || "").split(/\s+/).filter(Boolean); return w.length >= 3 ? w.map((x) => x[0]).join("").toUpperCase() : n; };
-  const tours = items ? [...new Map(items.filter(({ m }) => m.tour).map(({ m }) => [serOf(m), { id: "t:" + serOf(m), name: short(m.tour.name), full: m.tour.name }])).values()] : [];
+  const tours = items ? [...new Map(items.filter(({ m }) => m.tour).map(({ m }) => [serOf(m), { id: "t:" + serOf(m), name: tourShort(m.tour.name), full: m.tour.name }])).values()] : [];
   const chips = [...tours, ...teams];
-  const shown = items ? items.filter(({ m }) => teamF === "all" || (teamF.startsWith("t:") ? "t:" + serOf(m) === teamF : teamOf(m)?.id === teamF)) : null;
+  const inF = (m) => teamF === "all" || (teamF.startsWith("t:") ? "t:" + serOf(m) === teamF : teamOf(m)?.id === teamF);
+  const shown = items ? items.filter(({ m }) => inF(m)) : null;
   const s = shown ? playerStats(id, shown) : null;
   // ফর্ম: শেষ ১০ ইনিংস (পুরোনো থেকে নতুন), আউটের ধরন
   const form = shown ? (() => {
@@ -1299,7 +1306,7 @@ function PlayerPage({ id, user, toast }) {
           </div>
           <div className="sec">
             <div className="sec-h"><h2>{L("ম্যাচ", "Matches")}</h2></div>
-            {ms.length ? <div className="lc-list">{ms.filter((m) => teamF === "all" || teamOf(m)?.id === teamF).map((m) => <MatchCard key={m.id} m={m} />)}</div> : <div className="card empty">{L("এখনো কোনো ম্যাচ খেলেননি", "No matches yet")}</div>}
+            {ms.length ? <div className="lc-list">{ms.filter(inF).map((m) => <MatchCard key={m.id} m={m} />)}</div> : <div className="card empty">{L("এখনো কোনো ম্যাচ খেলেননি", "No matches yet")}</div>}
           </div>
         </>
       )}
