@@ -2925,7 +2925,6 @@ function Leagues({ comps, toast }) {
   );
   return (
     <div className="sec">
-      {LOCAL_FOR_ALL && <SportSeg on="football" />}
       <div className="sec-h"><h2 style={{ fontSize: 19 }}>{t("leagues")}</h2></div>
       <div className="search-box lg-find">
         <SearchIcon width={18} height={18} />
@@ -6493,16 +6492,26 @@ function useSport(sp) {
   const label = sp.on ? (sp.sport === "cricket" ? (bn ? "ক্রিকেট" : "Cricket") : (bn ? "ফুটবল" : "Football")) : null;
   return { click, label };
 }
-function SportFlip({ sport, hint }) {
+function SportFlip({ sport, hint, F = BallIcon, B = CricketIcon }) {
   return (
     <span className={"sf" + (sport === "cricket" ? " cr" : "")}>
-      <span className="sf-in"><span className="sf-f"><BallIcon /></span><span className="sf-b"><CricketIcon /></span></span>
+      <span className="sf-in"><span className="sf-f"><F /></span><span className="sf-b"><B /></span></span>
       {hint && <i className="sf-sw" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2.5 4.5h7l-2-2M9.5 7.5h-7l2 2" /></svg></i>}
     </span>
   );
 }
 
 // লিগ (ফুটবল) আর টুর্নামেন্ট (ক্রিকেট) পাতার ওপরে খেলা বদলের টগল
+// নিচের মেনুর দ্বিতীয় বোতাম: লিগ ↔ টুর্নামেন্ট (লিগ/টুর্নামেন্টের পাতায় থাকা অবস্থায় আবার চাপলে খেলা বদলায়)
+const lgHere = (sp, tab, view) => (!view && tab === "leagues") || /^\/local\/(tournaments|t\/)/.test(sp.path || "");
+function lgClick(sp, here, go) {
+  if (here) {
+    const next = sp.sport === "cricket" ? "football" : "cricket";
+    store("kk_sport", next); store("kk_sport_tip", "1");
+    if (next === "cricket") crGo("/local/tournaments"); else go("leagues");
+  } else if (sp.sport === "cricket") crGo("/local/tournaments");
+  else go("leagues");
+}
 function SportSeg({ on }) {
   const { lang } = useT();
   const bn = lang === "bn";
@@ -6527,9 +6536,9 @@ function DeskNav({ tab, go, sp }) {
   return (
     <nav className="dnav">
       {TABS.map(({ id, Icon }) => (
-        sp.local && CR_TABS[id] ? (
-          <button key={id} className={CR_TABS[id].on(sp.path) ? "on" : ""} onClick={() => crGo(CR_TABS[id].path)}>
-            {(() => { const C = CR_TABS[id].Icon; return <C />; })()}{t(id) && (lang === "bn" ? CR_TABS[id].bn : CR_TABS[id].en)}
+        id === "leagues" && sp.on ? (
+          <button key={id} className={sp.lgHere ? "on" : ""} onClick={() => lgClick(sp, sp.lgHere, go)}>
+            <SportFlip sport={sp.sport} F={TrophyIcon} B={TrophyIcon} />{sp.sport === "cricket" ? (lang === "bn" ? "টুর্নামেন্ট" : "Tournaments") : t(id)}
           </button>
         ) : (
         <button key={id} className={(id === "matches" ? sp.here : tab === id) ? "on" : ""} onClick={() => (id === "predict" ? nav.openGames() : id === "matches" ? S.click(go) : go(id))}>
@@ -6564,9 +6573,9 @@ function Nav({ tab, go, sp }) {
           <button key={id} className={sp.here ? "on" : ""} onClick={() => { setTip(false); S.click(go); }} aria-label={S.label}>
             <SportFlip sport={sp.sport} hint={sp.here} />{S.label}
           </button>
-        ) : sp.local && CR_TABS[id] ? (
-          <button key={id} className={"nav-cr" + (CR_TABS[id].on(sp.path) ? " on" : "")} onClick={() => crGo(CR_TABS[id].path)}>
-            {(() => { const C = CR_TABS[id].Icon; return <C />; })()}{lang === "bn" ? CR_TABS[id].bn : CR_TABS[id].en}
+        ) : id === "leagues" && sp.on ? (
+          <button key={id} className={sp.lgHere ? "on" : ""} onClick={() => lgClick(sp, sp.lgHere, go)}>
+            <SportFlip sport={sp.sport} hint={sp.lgHere} F={TrophyIcon} B={TrophyIcon} />{sp.sport === "cricket" ? (lang === "bn" ? "টুর্নামেন্ট" : "Tournaments") : t(id)}
           </button>
         ) : (
           <button key={id} className={tab === id && !(id === "matches" && sp.local) ? "on" : ""} onClick={() => (id === "predict" ? nav.openGames() : go(id))}>
@@ -6882,6 +6891,7 @@ export default function App() {
   const sp = { on: localOn(user), sport: cricket ? "cricket" : "football", local: cricket, path: lpath,
     // প্রথম বোতাম "চালু": ক্রিকেটের ম্যাচের পাতাগুলোয় (টুর্নামেন্ট আর স্কোর করুন-এর পাতা বাদে)
     here: (view?.kind === "local" && !/^\/local\/(tournaments|t\/|score|new)/.test(lpath) && !/\/(score|start)$/.test(lpath)) || (!view && tab === "matches") };
+  sp.lgHere = sp.on && lgHere(sp, tab, view);
   useEffect(() => {
     if (view?.kind === "local") store("kk_sport", "cricket");
     else if (!view && (tab === "matches" || tab === "leagues" || tab === "predict")) store("kk_sport", "football");
