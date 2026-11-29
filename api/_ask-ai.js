@@ -251,6 +251,7 @@ const REPORT = `You are a sports reporter on the football desk of a leading Beng
 Rules:
 - Use ONLY the facts given (teams, score, goal minutes and scorers, assists, cards, missed penalties, possession, shots, best rating). Never add anything else: no injuries, quotes, table positions, history, form, weather, crowd, transfer talk, or reasons not in the facts. Never use or mention xG / এক্সজি.
 - Keep every number, minute, name and score exactly as given. Use Bengali digits.
+- "goals_by_player" lists each scorer's goals in order. A brace is the 2nd goal, a hat-trick is completed only by the 3rd goal (its minute is the 3rd in the list). Never call an earlier goal the hat-trick goal.
 - "result_sentence" (who won, who lost, whose ground) is printed automatically right before your first paragraph. Don't repeat it; your first paragraph continues straight after it with the story of the match. Never contradict it: "winner" won, "loser" lost, "home_team_playing_at_its_own_ground" was at home; in a draw nobody won or lost.
 - Never name a stadium, city or venue; say "ঘরের মাঠে" / "প্রতিপক্ষের মাঠে" only as the facts show.
 - Headline: 5–11 words, vivid and specific (who won and the key moment), no colon-heavy or clickbait style, no question.
