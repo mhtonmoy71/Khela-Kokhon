@@ -1,7 +1,7 @@
 // খেলা কখন? v2 — পুরো অ্যাপ এক ফাইলে
 import { Fragment, Suspense, createContext, lazy, useContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
-import { matchReport } from "./report.js";
+import { matchReport, cleanNames } from "./report.js";
 import { clubBn } from "./clubsBn.js";
 import { FAQ } from "./faq.js";
 import "./app.css";
@@ -595,7 +595,7 @@ async function getLiveFor(ids) {
 async function getLiveFull(id) {
   if (DEMO) return (typeof window !== "undefined" && window.__kkLive) || null; // ডেমোতে পরীক্ষার জন্য
   const { data, error } = await sb.from("match_live").select("*").eq("match_id", id).maybeSingle();
-  return error ? null : data;
+  return error ? null : cleanNames(data);
 }
 async function withLive(list) {
   const L = await getLiveFor(list.map((m) => m.id)).catch(() => ({}));

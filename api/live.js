@@ -17,6 +17,7 @@ export const FINAL = ["FT", "AET", "PEN", "CANC", "ABD", "AWD", "WO", "PST"];
 // ── শুধু API-Football থেকে আসা লিগ (football-data-এ নেই): সূচি, টেবিল, গোলদাতা সবই এখান থেকে ──
 // আইডি আলাদা রাখতে: ম্যাচ = ১০ কোটি + API-Football-এর আইডি, দল ও খেলোয়াড় = ১ কোটি + আইডি
 import { clubBn } from "../src/clubsBn.js";
+import { cleanNames } from "../src/report.js";
 export const AF_LEAGUES = {
   SPL: { id: 307, en: "Saudi Pro League", bn: "সৌদি প্রো লিগ", sort: 7, squads: true },
   MLS: { id: 253, en: "MLS", bn: "এমএলএস", sort: 8, squads: true },
@@ -304,7 +305,7 @@ export function slim(f) {
       g: s0.goals?.total || 0, as: s0.goals?.assists || 0, yc: s0.cards?.yellow || 0, rc: s0.cards?.red || 0,
     };
   }
-  return {
+  return cleanNames({
     af_id: f.fixture.id,
     status: f.fixture.status?.short || null,
     elapsed: f.fixture.status?.elapsed ?? null,
@@ -314,7 +315,7 @@ export function slim(f) {
     pen: f.score?.penalty?.home != null ? [f.score.penalty.home, f.score.penalty.away] : null,
     events, lineups, stats,
     players: Object.keys(players).length ? players : null,
-  };
+  });
 }
 
 

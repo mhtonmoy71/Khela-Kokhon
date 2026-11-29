@@ -46,8 +46,28 @@ function bestPlayer(live) {
   return all[0] || null;
 }
 
+// API-Football ঘটনায় (গোল, কার্ড, বদলি) কখনো খেলোয়াড়ের পুরো নিবন্ধিত নাম দেয় ("Raphael Dias Belloli", "Daniel Olmo Carvajal"),
+// লাইনআপে পরিচিত নাম ("Raphinha", "Dani Olmo")। ঘটনার নাম তিন বা বেশি শব্দের হলে (নিবন্ধিত পুরো নামের ধরন) id মিলিয়ে
+// লাইনআপের নামটা নেওয়া; লাইনআপে "A. Gordon"-এর মতো ছোট করা নাম হলে নয়। দুই শব্দের নাম যেমন আছে তেমন
+// (লাইনআপে কখনো ডাকনাম থাকে, যেমন Yeremay Hernández → "Peke", যেটা পাঠকের অচেনা)।
+const shortened = (n) => /(^|\s)\p{L}{1,2}\.(\s|$)/u.test(n || "");
+export function cleanNames(live) {
+  const ev = live?.events, lu = live?.lineups;
+  if (!Array.isArray(ev) || !ev.length || !lu) return live;
+  const nm = {};
+  for (const s of ["h", "a"]) for (const p of [...(lu[s]?.xi || []), ...(lu[s]?.sub || [])]) if (p?.id && p.n) nm[p.id] = p.n;
+  const pick = (name, id) => {
+    const l = id ? nm[id] : null;
+    if (!l || shortened(l)) return name ?? l ?? null;
+    if (!name || shortened(name)) return l;
+    return name.trim().split(/\s+/).length >= 3 && l.length < name.length ? l : name;
+  };
+  return { ...live, events: ev.map((e) => ({ ...e, p: pick(e.p, e.pid), a: pick(e.a, e.aid) })) };
+}
+
 export function matchReport(m, live, { tn, pn = (x) => x, comp = "", lang = "bn" } = {}) {
   if (!m || m.status !== "FINISHED" || m.home_score == null) return null;
+  live = cleanNames(live);
   if (lang !== "bn") return reportEn(m, live, { tn, pn, comp });
   const ev = Array.isArray(live?.events) ? live.events : [];
   const H = tn(m.home), A = tn(m.away), hs = m.home_score, as = m.away_score;
