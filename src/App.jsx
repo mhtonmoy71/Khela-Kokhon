@@ -2504,7 +2504,6 @@ const SparkIcon = (p) => (
 const TrophyIcon = I(<><path d="M8 4h8v5a4 4 0 0 1-8 0z" /><path d="M16 5h3v2a3 3 0 0 1-3 3M8 5H5v2a3 3 0 0 0 3 3" /><path d="M12 13v4M8 21h8M9 17h6v4H9z" /></>);
 // ক্রিকেট: ব্যাট আর বল (নিচের মেনুতে ফুটবল ↔ ক্রিকেট বদলের জন্য)
 const CricketIcon = I(<><path d="M14.6 4.6 19.4 9.4 9.7 19.1a2.2 2.2 0 0 1-3.1 0l-1.7-1.7a2.2 2.2 0 0 1 0-3.1z" /><path d="m17 7 3.6-3.6" /><path d="m11.5 9.5 3 3" /><circle cx="6" cy="6" r="2.6" /></>);
-const ScoreIcon = I(<><rect x="5" y="4" width="14" height="17" rx="2.5" /><path d="M9 4V2.8h6V4" /><path d="M9 12.5h6M12 9.5v6" /></>);
 const BallIcon = I(<><circle cx="12" cy="12" r="9" /><path d="m12 7 4 3-1.5 4.5h-5L8 10z" /><path d="M12 3v4M21 10.5l-5-.5M18 19l-3.5-4.5M6 19l3.5-4.5M3 10.5l5-.5" /></>);
 const TargetIcon = I(<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></>);
 const UserIcon = I(<><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></>);
@@ -6502,10 +6501,9 @@ function SportFlip({ sport, hint }) {
   );
 }
 
-// ক্রিকেটে থাকলে নিচের মেনুর লিগ → টুর্নামেন্ট, গেম → স্কোর করুন
+// ক্রিকেটে থাকলে নিচের মেনুর লিগ → টুর্নামেন্ট (গেম আগের মতো; স্কোর তোলা ক্রিকেটের হোম থেকে)
 const CR_TABS = {
   leagues: { path: "/local/tournaments", bn: "টুর্নামেন্ট", en: "Tournaments", Icon: TrophyIcon, on: (p) => /^\/local\/(tournaments|t\/)/.test(p) },
-  predict: { path: "/local/score", bn: "স্কোর করুন", en: "Score", Icon: ScoreIcon, on: (p) => /^\/local\/(score|new)/.test(p) || /\/(score|start)$/.test(p) },
 };
 const crGo = (path) => { history.pushState({ inApp: 1 }, "", path); dispatchEvent(new PopStateEvent("popstate")); window.scrollTo(0, 0); };
 
