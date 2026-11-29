@@ -49,7 +49,7 @@ export const lc = {
   team: (id) => sb.from("lc_teams").select("*").eq("id", id).maybeSingle().then(okr),
   teamByCode: (code) => sb.from("lc_teams").select("*").eq("code", String(code).toUpperCase().trim()).maybeSingle().then(okr),
   members: (tid) => sb.from("lc_team_players").select("player:lc_players(id,name,user_id)").eq("team_id", tid).then(okr).then((r) => r.map((x) => x.player).filter(Boolean)),
-  teamMatches: (tid) => sb.from("lc_matches").select(M_SEL).or(`team_a.eq.${tid},team_b.eq.${tid}`).eq("hidden", false).order("scheduled_at", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).limit(60).then(okr),
+  teamMatches: (tid) => sb.from("lc_matches").select(M_SEL).or(`team_a.eq.${tid},team_b.eq.${tid}`).eq("hidden", false).order("scheduled_at", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).limit(500).then(okr),
   tours: () => sb.from("lc_tournaments").select("*").eq("hidden", false).order("created_at", { ascending: false }).limit(100).then(okr),
   tourCounts: (ids) => ids.length ? sb.from("lc_matches").select("tournament_id,status").in("tournament_id", ids).then(okr) : Promise.resolve([]),
   seasons: (t) => (t?.series ? sb.from("lc_tournaments").select("id,name,season,created_at").eq("series", t.series).order("created_at").then(okr) : Promise.resolve(t ? [t] : [])),
@@ -852,6 +852,7 @@ function TeamPage({ id, user, goProfile, toast }) {
   const [ms, setMs] = useState(null);
   const [can, setCan] = useState(false);
   const [merge, setMerge] = useState(null);
+  const [tab, setTab] = useState("stats");
   const load = () => {
     lc.team(id).then((x) => setT(x || false)).catch(() => setT(false));
     lc.members(id).then(setMem).catch(() => setMem([]));
@@ -902,8 +903,11 @@ function TeamPage({ id, user, goProfile, toast }) {
         </div>
       )}
       {!isMember && !can && user && <div className="sec"><button className="btn ghost block" onClick={join}>{L("এই দলে খেলোয়াড় হিসেবে যোগ দিন", "Join this team as a player")}</button></div>}
-      <div className="sec">
-        <div className="sec-h"><h2>{L("খেলোয়াড়", "Players")}</h2></div>
+      <div className="mp-tabs afp-tabs" role="tablist">
+        {[["stats", L("পরিসংখ্যান", "Stats")], ["matches", L("ম্যাচ", "Matches")], ["players", L("খেলোয়াড়", "Players")]].map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}
+      </div>
+      {tab === "stats" && <TeamStats team={t} ms={ms} />}
+      {tab === "players" && <div className="sec">
         {mem === null ? <Loading /> : (
           <div className="card">
             {mem.length === 0 && <div className="empty">{L("এখনো কোনো খেলোয়াড় নেই", "No players yet")}</div>}
@@ -925,7 +929,7 @@ function TeamPage({ id, user, goProfile, toast }) {
             )}
           </div>
         )}
-      </div>
+      </div>}
       {merge && (
         <div className="veil" onClick={() => setMerge(null)}>
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
@@ -936,10 +940,9 @@ function TeamPage({ id, user, goProfile, toast }) {
           </div>
         </div>
       )}
-      <div className="sec">
-        <div className="sec-h"><h2>{L("ম্যাচ", "Matches")}</h2></div>
+      {tab === "matches" && <div className="sec">
         {ms === null ? <Loading /> : ms.length ? <div className="lc-list">{ms.map((m) => <MatchCard key={m.id} m={m} />)}</div> : <div className="card empty">{L("এখনো কোনো ম্যাচ নেই", "No matches yet")}</div>}
-      </div>
+      </div>}
       {can && <div className="sec"><AdminBox scope="team" id={t.id} toast={toast} title={L("দলের অ্যাডমিন", "Team admins")} /></div>}
       {can && (
         <div className="sec">
@@ -1717,11 +1720,105 @@ function TourSummary({ items, names }) {
   );
 }
 
+// ═════════ দলের পরিসংখ্যান: দলের রেকর্ড আর এই দলের হয়ে খেলোয়াড়দের র‍্যাংকিং ═════════
+function TeamStats({ team, ms }) {
+  const { L, N } = useL();
+  const [f, setF] = useState("all");          // all | fr (ফ্রেন্ডলি) | t:<series>
+  const [balls, setBalls] = useState(null);
+  const [names, setNames] = useState({});
+  const done = useMemo(() => (ms || []).filter((m) => m.status === "done"), [ms]);
+  useEffect(() => {
+    if (!ms) return;
+    lc.ballsOf(done.map((m) => m.id)).then(setBalls).catch(() => setBalls([]));
+    lc.players(done.flatMap((m) => [...(m.xi?.a || []), ...(m.xi?.b || [])])).then((ps) => setNames(nameMap(ps))).catch(() => {});
+  }, [ms]);
+  const ser = (m) => m.tour && (m.tour.series || m.tour.id);
+  const tours = [...new Map(done.filter((m) => m.tour).map((m) => [ser(m), m.tour])).entries()];
+  const inF = (m) => f === "all" || (f === "fr" ? !m.tour : "t:" + ser(m) === f);
+  const items = useMemo(() => (balls ? done.filter(inF).map((m) => ({ m, st: compute(m, balls.filter((b) => b.match_id === m.id)) })) : null), [balls, f]);
+  // এই দলের হয়ে যাঁরা খেলেছেন
+  const only = useMemo(() => new Set((items || []).flatMap(({ m }) => m.xi?.[m.team_a === team.id ? "a" : "b"] || [])), [items]);
+  const rec = useMemo(() => {
+    if (!items) return null;
+    const o = { p: 0, w: 0, l: 0, t: 0, nr: 0, form: [], high: null, low: null, winR: null, winW: null };
+    for (const { m, st } of [...items].sort((a, b) => new Date(a.m.scheduled_at || a.m.created_at) - new Date(b.m.scheduled_at || b.m.created_at))) {
+      const me = m.team_a === team.id ? "a" : "b", opp = me === "a" ? m.b : m.a;
+      const res = st.result;
+      o.p++;
+      if (res?.tie) { o.t++; o.form.push("T"); }
+      else if (!res?.winner) { o.nr++; o.form.push("N"); }
+      else if (res.winner === me) {
+        o.w++; o.form.push("W");
+        const w = { margin: res.margin, vs: opp?.name, m: m.id };
+        if (res.by === "runs" && (!o.winR || res.margin > o.winR.margin)) o.winR = w;
+        if (res.by === "wkts" && (!o.winW || res.margin > o.winW.margin)) o.winW = w;
+      } else { o.l++; o.form.push("L"); }
+      st.inns.slice(0, 2).forEach((inn, i) => {
+        if (inn.bat !== me) return;
+        const x = { r: inn.runs, w: inn.wkts, ov: inn.oversTxt, vs: opp?.name, m: m.id };
+        if (!o.high || x.r > o.high.r) o.high = x;
+        const chaseWon = i === 1 && res?.winner === me;
+        if (!chaseWon && (!o.low || x.r < o.low.r)) o.low = x;
+      });
+    }
+    return o;
+  }, [items]);
+  if (!ms || !balls) return <div className="sec"><Loading /></div>;
+  if (!done.length) return <div className="sec"><div className="card empty">{L("শেষ হওয়া ম্যাচ থেকে পরিসংখ্যান তৈরি হবে", "Stats appear after finished matches")}</div></div>;
+  const pct = rec && rec.p - rec.nr ? Math.round((rec.w * 100) / (rec.p - rec.nr)) : 0;
+  const rows = rec ? [
+    rec.high && [L("সর্বোচ্চ সংগ্রহ", "Highest total"), `${N(rec.high.r)}/${N(rec.high.w)}`, L(`বিপক্ষে ${rec.high.vs} · ${N(rec.high.ov)} ওভার`, `v ${rec.high.vs} · ${rec.high.ov} ov`), rec.high.m],
+    rec.low && [L("সর্বনিম্ন সংগ্রহ", "Lowest total"), `${N(rec.low.r)}/${N(rec.low.w)}`, L(`বিপক্ষে ${rec.low.vs} · ${N(rec.low.ov)} ওভার`, `v ${rec.low.vs} · ${rec.low.ov} ov`), rec.low.m],
+    rec.winR && [L("সবচেয়ে বড় জয় (রানে)", "Biggest win (runs)"), L(`${N(rec.winR.margin)} রান`, `${rec.winR.margin} runs`), L(`বিপক্ষে ${rec.winR.vs}`, `v ${rec.winR.vs}`), rec.winR.m],
+    rec.winW && [L("সবচেয়ে বড় জয় (উইকেটে)", "Biggest win (wickets)"), L(`${N(rec.winW.margin)} উইকেট`, `${rec.winW.margin} wkts`), L(`বিপক্ষে ${rec.winW.vs}`, `v ${rec.winW.vs}`), rec.winW.m],
+  ].filter(Boolean) : [];
+  const chips = [["all", L("সব ম্যাচ", "All")], ...(tours.length && done.some((m) => !m.tour) ? [["fr", L("ফ্রেন্ডলি", "Friendlies")]] : []), ...tours.map(([k, t]) => ["t:" + k, tourShort(t.name)])];
+  return (
+    <div className="sec">
+      {chips.length > 1 && <div className="lc-chips lc-mb">{chips.map(([k, l]) => <button key={k} className={"chip" + (f === k ? " on" : "")} onClick={() => setF(k)}>{l}</button>)}</div>}
+      {rec && rec.p > 0 && (
+        <div className="lc-ts">
+          <div className="card lc-tm-rec">
+            <div className="lc-tm-wl">
+              <div><b>{N(rec.p)}</b><small>{L("ম্যাচ", "Played")}</small></div>
+              <div className="w"><b>{N(rec.w)}</b><small>{L("জয়", "Won")}</small></div>
+              <div className="l"><b>{N(rec.l)}</b><small>{L("হার", "Lost")}</small></div>
+              {rec.t + rec.nr > 0 && <div><b>{N(rec.t + rec.nr)}</b><small>{L("টাই/ফল নেই", "Tie/NR")}</small></div>}
+            </div>
+            <div className="lc-tm-pct"><span>{L("জয়ের হার", "Win rate")}</span><b>{N(pct)}%</b></div>
+            <div className="lc-ts-track"><i style={{ width: `${pct}%` }} /></div>
+            <div className="lc-tm-form"><span className="muted">{L("শেষ ম্যাচগুলো", "Recent form")}</span>{rec.form.slice(-10).map((x, k) => <i key={k} className={"f-" + x}>{x === "W" ? L("জ", "W") : x === "L" ? L("হা", "L") : x === "T" ? L("টা", "T") : "–"}</i>)}</div>
+          </div>
+          {rows.length > 0 && (
+            <div className="card lc-ts-rec">
+              <div className="lc-lb-h"><b>{L("দলের রেকর্ড", "Team records")}</b></div>
+              {rows.map(([l, v, sub, mid]) => (
+                <button key={l} className="lc-ts-r" onClick={() => lgo(`/local/m/${mid}`)}>
+                  <i className="lc-ts-ic" aria-hidden="true">{/জয়|win/i.test(l) ? <svg viewBox="0 0 24 24"><path d="M7 4h10v4a5 5 0 0 1-10 0V4Z" /><path d="M7 6H4.5a2.5 2.5 0 0 0 2.6 3M17 6h2.5a2.5 2.5 0 0 1-2.6 3M12 13v4M8.5 20h7" /></svg> : <svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6" /></svg>}</i>
+                  <span className="lc-lb-n"><small className="muted">{l}</small><b>{sub}</b></span>
+                  <span className="lc-lb-v">{v}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      <h2 className="lc-ts-h">{L(`${team.name}-এর হয়ে সেরা`, `Best for ${team.name}`)}</h2>
+      <Leaderboard key={f} items={items} names={names} only={only} />
+    </div>
+  );
+}
+
 // ═════════ র‍্যাংকিং: সেরা তিনজন মঞ্চে (পোডিয়াম), পাশে পুরো তালিকা ═════════
 const MEDAL = ["gold", "silver", "bronze"];
-export function Leaderboard({ items, names }) {
+export function Leaderboard({ items, names, only }) {
   const { L, N } = useL();
-  const R = useMemo(() => (items ? rankings(items) : null), [items]);
+  const R = useMemo(() => {
+    if (!items) return null;
+    const r = rankings(items);
+    if (!only) return r;
+    return { players: r.players, cats: r.cats.map((c) => ({ ...c, list: c.list.filter((x) => only.has(x.id)) })).filter((c) => c.list.length) };
+  }, [items, only]);
   const [grp, setGrp] = useState("all");
   const [key, setKey] = useState(null);
   const ids = R ? [...R.players.keys()] : [];
@@ -1760,7 +1857,7 @@ export function Leaderboard({ items, names }) {
       default: return "";
     }
   };
-  const team = (id) => R.players.get(id)?.team;
+  const team = (id) => (only ? null : R.players.get(id)?.team);
   const nm = (id) => names[id] || "…";
   const top3 = cat.list.slice(0, 3);
   return (

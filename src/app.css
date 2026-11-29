@@ -2146,3 +2146,19 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .lc-row-st .lc-type svg { width: 10px; height: 10px; }
 .lc-type.fr { font-weight: 600; }
 .lc-mc-k .lc-type { font-size: 10px; padding: 3px 7px 3px 5px; }
+/* দলের পরিসংখ্যান */
+.lc-tm-rec { padding: 14px; display: grid; gap: 10px; }
+.lc-tm-wl { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.lc-tm-wl > div { text-align: center; padding: 10px 4px; border-radius: 12px; background: var(--card2); }
+.lc-tm-wl > div.w { background: var(--greenDim); color: var(--green); }
+.lc-tm-wl > div.l { background: rgba(220, 60, 60, .1); color: #c0392b; }
+.lc-tm-wl b { display: block; font-size: 22px; font-weight: 800; line-height: 1.1; }
+.lc-tm-wl small { font-size: 12px; opacity: .8; }
+.lc-tm-pct { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--muted); }
+.lc-tm-pct b { font-size: 18px; color: var(--text); }
+.lc-tm-rec .lc-ts-track { background: rgba(220, 60, 60, .18); }
+.lc-tm-form { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 12.5px; }
+.lc-tm-form .muted { margin-right: 4px; }
+.lc-tm-form i { font-style: normal; width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; font-size: 11.5px; font-weight: 800; color: #fff; background: #9aa5a1; }
+.lc-tm-form i.f-W { background: #00875a; }
+.lc-tm-form i.f-L { background: #d14b4b; }
