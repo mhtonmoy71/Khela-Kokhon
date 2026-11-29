@@ -2040,3 +2040,35 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .lc-num { width: 84px; height: 32px; border-radius: 16px; border: 1.5px solid var(--green); background: var(--card); color: var(--text); padding: 0 12px; font-size: 14px; font-weight: 700; outline: none; }
 .lc-seg3.two { grid-template-columns: 1fr 1fr; }
 .lc-prev { opacity: .85 !important; font-size: 15px !important; font-weight: 700; }
+
+/* ক্রিকেটের হোম: ফুটবলের মতো */
+.lc-bar { display: flex; align-items: center; gap: 6px; padding: 10px 16px 0; overflow-x: auto; scrollbar-width: none; }
+.lc-bar::-webkit-scrollbar { display: none; }
+.lc-bar-sp { flex: 1; }
+.lc-livechip { display: inline-flex; align-items: center; gap: 6px; }
+.lc-livechip i { width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
+.lc-act { flex: none; height: 32px; padding: 0 12px; border-radius: 16px; background: var(--green); color: var(--onGreen); font-weight: 700; font-size: 13px; }
+.lc-act.ghost { background: var(--card); color: var(--text); border: 1px solid var(--line); }
+.lc-groups { display: grid; gap: 10px; }
+.lc-grp { overflow: hidden; }
+.lc-grp-h { display: flex; align-items: center; gap: 9px; width: 100%; padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--line); }
+.lc-grp-h b { flex: 1; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-grp-dot { width: 20px; height: 20px; border-radius: 6px; background: var(--greenDim); flex: none; }
+.lc-row { display: grid; grid-template-columns: 58px 1fr; gap: 10px; align-items: center; width: 100%; padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--line); }
+.lc-row:last-child { border-bottom: 0; }
+.lc-row-st { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; font-size: 12px; }
+.lc-row-st small { font-size: 10.5px; line-height: 1.2; }
+.lc-row-b { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.lc-row-t { display: flex; align-items: center; gap: 8px; font-size: 14.5px; }
+.lc-row-t.lost { color: var(--muted); }
+.lc-row-n { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-row-s { font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lc-row-s small { font-weight: 500; color: var(--muted); font-size: 11.5px; }
+.lc-row-r { font-size: 12px; color: var(--green); font-weight: 600; }
+.lc-empty-acts { margin-top: 12px; }
+.lc-links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.lc-link { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 8px; font-size: 12.5px; font-weight: 600; text-align: center; }
+.lc-link svg { width: 24px; height: 24px; color: var(--green); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.lc-pl-acts { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.lc-pl-go { text-align: left; font-size: 14.5px; min-width: 0; }
+.lc-x { width: 28px; height: 28px; border-radius: 50%; background: var(--card2); border: 1px solid var(--line); color: var(--muted); font-size: 17px; line-height: 1; }
