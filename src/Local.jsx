@@ -958,8 +958,9 @@ export function LocalProfileCard({ user, toast }) {
   const [mine, setMine] = useState(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const [cand, setCand] = useState([]);
   const load = () => lc.mine().then(setMine).catch(() => setMine(false));
-  useEffect(() => { if (user && !DEMO) load(); }, [user?.id]);
+  useEffect(() => { if (user && !DEMO) { load(); lc.rpc("lc_claim_candidates").then((r) => setCand(r || [])).catch(() => {}); } }, [user?.id]);
   if (!user || DEMO || mine === false) return null;
   if (mine === null) return null;
   const me = mine.player;
@@ -980,6 +981,13 @@ export function LocalProfileCard({ user, toast }) {
   return (
     <div className="sec">
       <div className="sec-h"><h2>{L("লোকাল ক্রিকেট", "Local cricket")}</h2><button className="link" onClick={() => lgo("/local")}>{L("খুলুন", "Open")} →</button></div>
+      {cand.length > 0 && (
+        <div className="card lc-pad lc-mb">
+          <b>{L("আপনিই কি এই খেলোয়াড়?", "Is this you?")}</b>
+          <p className="muted lc-note">{L("আপনার নামে খেলোয়াড় যুক্ত করা হয়েছে। আপনি হলে আগের সব হিসাব আপনার প্রোফাইলে চলে আসবে।", "A player with your name was added.")}</p>
+          <ClaimList list={cand} toast={toast} compact onDone={() => { setCand([]); load(); }} />
+        </div>
+      )}
       <div className="card lc-pad">
         {!me ? (
           <>
@@ -1094,6 +1102,52 @@ function MyMatches({ title, ids, to }) {
       {ms === null ? <Loading /> : <div className="lc-list">{ms.map((m) => to ? (
         <div key={m.id} className="lc-mc-wrap"><MatchCard m={m} /><button className="btn block lc-mc-go" onClick={() => lgo(`/local/m/${m.id}/score`)}>{"স্কোর তুলুন"}</button></div>
       ) : <MatchCard key={m.id} m={m} />)}</div>}
+    </div>
+  );
+}
+
+// ═════════ "আপনিই কি এই খেলোয়াড়?" (নাম লিখে যোগ করা খেলোয়াড়ের সাথে আমার নাম মিললে) ═════════
+export function ClaimList({ list, toast, onDone, compact }) {
+  const { L, N } = useL();
+  const [left, setLeft] = useState(list);
+  const [busy, setBusy] = useState(null);
+  const done = (id) => { const rest = left.filter((x) => x.id !== id); setLeft(rest); if (!rest.length) onDone?.(); };
+  async function yes(x) {
+    setBusy(x.id);
+    const r = await lc.rpc("lc_claim", { p_player: x.id }).catch(() => null);
+    setBusy(null);
+    if (r?.ok) { toast(L("আপনার প্রোফাইলে যুক্ত হলো, আগের সব রান-উইকেটসহ", "Linked to your profile with all stats"), 3500); done(x.id); }
+    else toast(L("হলো না, আবার চেষ্টা করুন", "Couldn't link, try again"), 3000);
+  }
+  async function no(x) { lc.rpc("lc_claim_skip", { p_player: x.id }).catch(() => {}); done(x.id); }
+  return (
+    <div className={"lc-claims" + (compact ? " compact" : "")}>
+      {left.map((x) => (
+        <div key={x.id} className="lc-claim">
+          <div className="lc-claim-t">
+            <b>{x.name}</b>
+            <small className="muted">{[x.teams?.length ? L(`${x.teams.join(", ")} দলে`, `in ${x.teams.join(", ")}`) : null, x.matches ? L(`${N(x.matches)}টি ম্যাচ খেলেছেন`, `${x.matches} matches`) : null].filter(Boolean).join(" · ")}</small>
+          </div>
+          <div className="lc-two">
+            <button className="btn ghost" disabled={busy === x.id} onClick={() => no(x)}>{L("না, আমি নই", "Not me")}</button>
+            <button className="btn" disabled={busy === x.id} onClick={() => yes(x)}>{busy === x.id ? "…" : L("হ্যাঁ, আমিই", "Yes, it's me")}</button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+export function ClaimSheet({ list, toast, onClose }) {
+  const { L } = useL();
+  return (
+    <div className="veil" onClick={onClose}>
+      <div className="sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+        <div className="grab" />
+        <h3 className="lc-claim-h">{list.length > 1 ? L("আপনিই কি এই খেলোয়াড়দের একজন?", "Is one of these you?") : L("আপনিই কি এই খেলোয়াড়?", "Is this you?")}</h3>
+        <p className="muted lc-note">{L("লোকাল ক্রিকেটে আপনার নামে খেলোয়াড় যুক্ত করা হয়েছে। আপনি হলে \"হ্যাঁ\" চাপুন, তাঁর সব রান, উইকেট আর ক্যাচ আপনার প্রোফাইলে চলে আসবে।", "A local cricket player with your name was added. If it's you, their stats will move to your profile.")}</p>
+        <ClaimList list={list} toast={toast} onDone={onClose} />
+        <button className="btn ghost block lc-mt" onClick={onClose}>{L("পরে দেখব", "Later")}</button>
+      </div>
     </div>
   );
 }
