@@ -5,7 +5,7 @@
 // ═══════════════════════════════════════════════════════════════
 import { useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import { sb, DEMO, useT, Loading, TrophyIcon, UserAvatar, SportSeg } from "./App.jsx";
-import { compute, resultText, pointsTable, playerStats, rankings, W_BN, bnNum, settingsOf } from "./cricket.js";
+import { compute, resultText, pointsTable, playerStats, rankings, W_BN, bnNum, settingsOf, followOnMargin } from "./cricket.js";
 import { play, fxOf, soundOn, setSound } from "./lcFx.js";
 
 const NewMatch = lazy(() => import("./LocalScore.jsx").then((m) => ({ default: m.NewMatch })));
@@ -235,7 +235,7 @@ export function MatchCard({ m }) {
     return (
       <div className="lc-mc-row">
         <b className="lc-mc-tn"><Pic kind="team" id={t?.id} name={t?.name} size={22} />{t?.name || "—"}</b>
-        <span>{sc ? <>{N(sc.r)}/{N(sc.w)} <small className="muted">({N(sc.o)})</small></> : ""}</span>
+        <span>{sc ? (sc.t ? N(sc.t) : <>{N(sc.r)}/{N(sc.w)} <small className="muted">({N(sc.o)})</small></>) : ""}</span>
       </div>
     );
   };
@@ -397,24 +397,27 @@ function MatchView({ id, user, goProfile, toast }) {
       <div className="lc-board">
         <div className="lc-board-k">
           {m.status === "live" ? <span className="lc-pill live">{L("লাইভ", "LIVE")}</span> : m.status === "done" ? <span className="lc-pill">{L("ফল", "RESULT")}</span> : m.status === "abandoned" ? <span className="lc-pill">{L("পরিত্যক্ত", "ABANDONED")}</span> : <span className="lc-pill">{L("আসছে", "UPCOMING")}</span>}
-          <span>{[m.stage, m.venue, st?.S?.overs ? L(`${N(st.S.overs)} ওভার`, `${st.S.overs} overs`) : null].filter(Boolean).join(" · ")}</span>
+          {st?.test && m.status === "live" && <span className="lc-pill">{L(`দিন ${N(st.test.day)}`, `DAY ${st.test.day}`)}</span>}
+          <span>{[m.stage, m.venue, st?.test ? L(`${N(st.S.days || 1)} দিনের টেস্ট`, `${st.S.days || 1}-day match`) : st?.S?.overs ? L(`${N(st.S.overs)} ওভার`, `${st.S.overs} overs`) : null].filter(Boolean).join(" · ")}</span>
         </div>
         {["a", "b"].map((s) => {
-          const inns = (st?.inns || []).filter((x) => x.bat === s && x.i <= 2);
+          const inns = (st?.inns || []).filter((x) => x.bat === s && (st.test || x.i <= 2));
           const inn = inns[inns.length - 1];
           const batting = st?.cur && !st.cur.over && st.inns[st.cur.i - 1]?.bat === s;
+          const prev = st?.test ? inns.slice(0, -1).map((x) => `${N(x.runs)}${x.wkts < st.maxW && x.endReason !== "dec" ? "/" + N(x.wkts) : ""}${x.endReason === "dec" ? "d" : ""}`).join(" & ") : "";
           const lost = st?.result?.winner && st.result.winner !== s;
           const tm = s === "a" ? m.a : m.b;
           return (
             <div key={s} className={"lc-board-r" + (batting ? " on" : "") + (lost ? " lost" : "")}>
               <button className="lc-board-tn" onClick={() => lgo(`/local/team/${tm?.id}`)}><Pic kind="team" id={tm?.id} name={tm?.name} size={40} /><span>{tm?.name}</span>{batting && <i className="lc-bat-dot" />}</button>
-              <span className="lc-board-sc">{inn ? <>{inn.legal ? <small>({N(inn.oversTxt)})</small> : null}<b>{N(inn.runs)}{inn.wkts < st.maxW ? <em>/{N(inn.wkts)}</em> : null}</b></> : <small>{m.status === "live" ? L("ব্যাট করবে", "Yet to bat") : ""}</small>}</span>
+              <span className="lc-board-sc">{inn ? <>{prev ? <small className="lc-prev">{prev} &amp;</small> : null}{inn.legal && !st.test ? <small>({N(inn.oversTxt)})</small> : null}<b>{N(inn.runs)}{inn.wkts < st.maxW ? <em>/{N(inn.wkts)}</em> : null}</b></> : <small>{m.status === "live" ? L("ব্যাট করবে", "Yet to bat") : ""}</small>}</span>
             </div>
           );
         })}
         <div className="lc-board-st">
           {m.status === "scheduled" ? (m.scheduled_at ? when(m.scheduled_at, lang) : L("এখনো শুরু হয়নি", "Not started"))
             : res ? res
+            : st?.test && st.cur?.lead != null && !st.cur.over && st.cur.need == null && st.inns.length > 1 ? (st.cur.lead >= 0 ? L(`${sideNm(st.inns[st.cur.i - 1]?.bat)} এগিয়ে ${N(st.cur.lead)} রানে`, `${sideNm(st.inns[st.cur.i - 1]?.bat)} lead by ${st.cur.lead}`) : L(`${sideNm(st.inns[st.cur.i - 1]?.bat)} পিছিয়ে ${N(-st.cur.lead)} রানে`, `${sideNm(st.inns[st.cur.i - 1]?.bat)} trail by ${-st.cur.lead}`))
             : st?.cur?.need != null ? <>{st.cur.superOver ? L("সুপার ওভার · ", "Super over · ") : ""}{L(`জিততে দরকার ${N(st.cur.need)} রান, ${N(st.cur.ballsLeft)} বলে`, `Need ${st.cur.need} from ${st.cur.ballsLeft} balls`)}{st.cur.dls ? <small className="lc-dls">{L(`ডাকওয়ার্থ-লুইস লক্ষ্য ${N(st.cur.target)}`, `DLS target ${st.cur.target}`)}</small> : null}</>
             : m.toss ? L(`টস জিতে ${sideNm(m.toss.won)} ${m.toss.chose === "bat" ? "ব্যাটিং" : "বোলিং"} নিয়েছে`, `${sideNm(m.toss.won)} won the toss and chose to ${m.toss.chose}`) : ""}
         </div>
@@ -810,34 +813,74 @@ function TeamPage({ id, user, goProfile, toast }) {
 }
 
 // ═════════ নিয়মের ফর্ম (নতুন ম্যাচ/টুর্নামেন্ট) ═════════
+// সংখ্যার চিপ + "অন্য" (তালিকায় না থাকলে নিজে লিখে দেওয়া, যেমন ১৪ ওভার)
+function NumChips({ value, opts, onPick, min = 1, max = 100, fmt }) {
+  const { L, N } = useL();
+  const isOther = value != null && !opts.includes(value);
+  const [open, setOpen] = useState(isOther);
+  const [txt, setTxt] = useState(isOther ? String(value) : "");
+  const commit = (t) => { const n = parseInt(String(t).replace(/[০-৯]/g, (d) => "০১২৩৪৫৬৭৮৯".indexOf(d)), 10); if (n >= min && n <= max) onPick(n); };
+  return (
+    <div className="lc-chips wrap">
+      {opts.map((o) => <button type="button" key={o} className={"chip" + (value === o && !open ? " on" : "")} onClick={() => { setOpen(false); onPick(o); }}>{fmt ? fmt(o) : N(o)}</button>)}
+      {open ? (
+        <input className="lc-num" type="number" inputMode="numeric" min={min} max={max} autoFocus value={txt} placeholder={L("লিখুন", "Type")}
+          onChange={(e) => { setTxt(e.target.value); commit(e.target.value); }} />
+      ) : (
+        <button type="button" className={"chip" + (isOther ? " on" : "")} onClick={() => setOpen(true)}>{isOther ? (fmt ? fmt(value) : N(value)) : L("অন্য…", "Other…")}</button>
+      )}
+    </div>
+  );
+}
+
 export function RulesForm({ value, onChange }) {
   const { L, N } = useL();
   const v = { ...settingsOf({ settings: value }) };
   const set = (k, x) => onChange({ ...v, [k]: x });
+  const test = v.format === "test";
   const Chips = ({ k, opts, fmt }) => (
     <div className="lc-chips wrap">{opts.map((o) => <button type="button" key={String(o)} className={"chip" + (v[k] === o ? " on" : "")} onClick={() => set(k, o)}>{fmt ? fmt(o) : N(o)}</button>)}</div>
   );
   return (
     <div className="lc-rules">
-      <label className="lc-lbl">{L("ইনিংসপ্রতি ওভার", "Overs per innings")}</label>
-      <Chips k="overs" opts={[4, 5, 6, 8, 10, 12, 15, 20, 25, 50]} />
+      <label className="lc-lbl">{L("ম্যাচের ধরন", "Match type")}</label>
+      <div className="lc-seg3 two">
+        <button type="button" className={!test ? "on" : ""} onClick={() => onChange({ ...v, format: "limited", overs: v.overs || 10, freeHit: true })}>{L("সীমিত ওভার", "Limited overs")}</button>
+        <button type="button" className={test ? "on" : ""} onClick={() => onChange({ ...v, format: "test", days: v.days || 2, overs: 0, freeHit: false, maxBo: 0 })}>{L("টেস্ট (কয়েক দিনের)", "Test (multi-day)")}</button>
+      </div>
+      {test ? (
+        <>
+          <label className="lc-lbl">{L("কয় দিনের ম্যাচ", "Number of days")}</label>
+          <NumChips value={v.days} opts={[1, 2, 3, 4, 5]} max={7} onPick={(n) => set("days", n)} fmt={(n) => L(`${N(n)} দিন`, `${n} day${n > 1 ? "s" : ""}`)} />
+          <p className="muted lc-note">{L(`প্রতি দল দুই ইনিংস ব্যাট করবে, ওভারের সীমা নেই। ইনিংস ঘোষণা, দিনের খেলা শেষ আর ড্র স্কোরারের "আরও" থেকে। প্রথম ইনিংসে ${N(followOnMargin(v.days || 5))} রান এগিয়ে থাকলে ফলো-অন করানো যাবে।`, `Two innings each, no over limit. Follow-on at a ${followOnMargin(v.days || 5)}-run lead.`)}</p>
+        </>
+      ) : (
+        <>
+          <label className="lc-lbl">{L("ইনিংসপ্রতি ওভার", "Overs per innings")}</label>
+          <NumChips value={v.overs} opts={[5, 6, 8, 10, 12, 15, 20, 25, 50]} max={100} onPick={(n) => set("overs", n)} />
+        </>
+      )}
       <label className="lc-lbl">{L("দলে খেলোয়াড়", "Players per side")}</label>
-      <Chips k="players" opts={[5, 6, 7, 8, 9, 10, 11]} />
+      <NumChips value={v.players} opts={[5, 6, 7, 8, 9, 10, 11]} min={2} max={20} onPick={(n) => set("players", n)} />
       <label className="lc-lbl">{L("বল", "Ball")}</label>
       <Chips k="ball" opts={["tape", "tennis", "leather"]} fmt={(o) => ({ tape: L("টেপ টেনিস", "Tape tennis"), tennis: L("টেনিস", "Tennis"), leather: L("চামড়ার বল", "Leather") })[o]} />
       <label className="lc-lbl">{L("ওভারে বল", "Balls per over")}</label>
-      <Chips k="bpo" opts={[4, 5, 6, 8]} />
+      <NumChips value={v.bpo} opts={[4, 5, 6, 8]} min={1} max={12} onPick={(n) => set("bpo", n)} />
       <label className="lc-lbl">{L("ওয়াইডে রান", "Runs for a wide")}</label>
       <Chips k="wd" opts={[0, 1, 2]} />
       <label className="lc-lbl">{L("নো-বলে রান", "Runs for a no-ball")}</label>
       <Chips k="nb" opts={[0, 1, 2]} />
-      <label className="lc-lbl">{L("বোলারপ্রতি সর্বোচ্চ ওভার", "Max overs per bowler")}</label>
-      <div className="lc-chips wrap">
-        <button type="button" className={"chip" + (v.maxBo == null ? " on" : "")} onClick={() => set("maxBo", null)}>{L(`নিয়ম মতো (${N(v.overs ? Math.ceil(v.overs / 5) : 0)})`, `Standard (${v.overs ? Math.ceil(v.overs / 5) : 0})`)}</button>
-        <button type="button" className={"chip" + (v.maxBo === 0 ? " on" : "")} onClick={() => set("maxBo", 0)}>{L("সীমা নেই", "No limit")}</button>
-        {[1, 2, 3, 4, 5, 10].map((n) => <button type="button" key={n} className={"chip" + (v.maxBo === n ? " on" : "")} onClick={() => set("maxBo", n)}>{N(n)}</button>)}
-      </div>
-      <label className="lc-sw"><input type="checkbox" checked={!!v.freeHit} onChange={(e) => set("freeHit", e.target.checked)} />{L("নো-বলের পরের বলে ফ্রি হিট", "Free hit after a no-ball")}</label>
+      {!test && (
+        <>
+          <label className="lc-lbl">{L("বোলারপ্রতি সর্বোচ্চ ওভার", "Max overs per bowler")}</label>
+          <div className="lc-chips wrap">
+            <button type="button" className={"chip" + (v.maxBo == null ? " on" : "")} onClick={() => set("maxBo", null)}>{L(`নিয়ম মতো (${N(v.overs ? Math.ceil(v.overs / 5) : 0)})`, `Standard (${v.overs ? Math.ceil(v.overs / 5) : 0})`)}</button>
+            <button type="button" className={"chip" + (v.maxBo === 0 ? " on" : "")} onClick={() => set("maxBo", 0)}>{L("সীমা নেই", "No limit")}</button>
+          </div>
+          <NumChips value={v.maxBo > 0 ? v.maxBo : null} opts={[1, 2, 3, 4, 5, 10]} max={50} onPick={(n) => set("maxBo", n)} />
+          <label className="lc-sw"><input type="checkbox" checked={!!v.freeHit} onChange={(e) => set("freeHit", e.target.checked)} />{L("নো-বলের পরের বলে ফ্রি হিট", "Free hit after a no-ball")}</label>
+        </>
+      )}
       <label className="lc-sw"><input type="checkbox" checked={!!v.lastMan} onChange={(e) => set("lastMan", e.target.checked)} />{L("শেষ ব্যাটার একা খেলতে পারবেন", "Last batter can bat alone")}</label>
     </div>
   );
