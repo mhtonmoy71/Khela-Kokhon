@@ -104,7 +104,7 @@ function limited(ip) {
 
 // ক্রেডিট ফুরালে বা কি বাতিল হলে ১০ মিনিট AI-কে আর ডাকা হয় না: সাইট সঙ্গে সঙ্গে আগের নিয়মে উত্তর দেয়
 let pausedUntil = 0;
-const pauseIf = (e) => {
+export const pauseIf = (e) => {
   const m = String(e?.message || "");
   if (e?.status === 401 || e?.status === 403 || (e?.status === 400 && /credit|balance|billing/i.test(m))) pausedUntil = Date.now() + 600000;
 };
@@ -114,7 +114,7 @@ const pauseIf = (e) => {
 const SBU = () => (process.env.SUPABASE_URL || "").replace(/\/$/, "");
 const SBH = () => ({ apikey: process.env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": "application/json" });
 const bdDay = () => new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10);
-async function track(fn) {
+export async function track(fn) {
   if (!process.env.SUPABASE_URL) return;
   try {
     const key = `ask_stats:${bdDay()}`;
@@ -143,6 +143,9 @@ async function adminOff() {
   offAt = Date.now();
   return offMemo;
 }
+
+// নতুন চ্যাট (_chat.js) চালানো যাবে কি না: কি আছে, ক্রেডিট-বিরতি নেই, অ্যাডমিন বন্ধ রাখেননি
+export async function chatGate() { return Boolean(process.env.ANTHROPIC_API_KEY) && Date.now() >= pausedUntil && !(await adminOff()); }
 
 const clip = (s, n) => String(s || "").replace(/\s+/g, " ").trim().slice(0, n);
 
