@@ -671,6 +671,7 @@ async function withLiveGoals(code, base) {
       let r = rows.find((x) => x.team_id === tid && same(x.player_name, e.p));
       if (!r) { r = { competition_code: code, player_id: `live:${tid}:${e.p}`, player_name: e.p, team_id: tid, team: null, goals: 0, assists: 0, played: null, penalties: 0 }; rows.push(r); }
       r.goals++; r.liveGoals = (r.liveGoals || 0) + 1; added = true;
+      if (e.pid && !r.afId) r.afId = e.pid;   // API-Football-এর id: খেলোয়াড়ের ছবির জন্য
       if (/penalty/i.test(e.d || "")) r.penalties = (r.penalties || 0) + 1;
       if (e.a) { const a = rows.find((x) => x.team_id === tid && same(x.player_name, e.a)); if (a) a.assists = (a.assists || 0) + 1; }
     }
@@ -5658,7 +5659,19 @@ function League({ code, comps, preds, onOpen, teamsById }) {
     const t = setInterval(() => { if (document.visibilityState === "visible") load(); }, 60000);
     return () => { a = false; clearInterval(t); };
   }, [tab, code]);
-  const goalItems = ownGoals?.length ? ownGoals.map((r) => ({ id: r.player_id, label: pName(r, lang), sub: teamName(r.team, lang), photo: null, v: r.goals, live: !!r.liveGoals,
+  // ছবি: API-Football-এর id থাকলে সরাসরি; না থাকলে API-Football-এর তালিকায় একই নামের খেলোয়াড়ের ছবি
+  const afPhoto = (r) => {
+    const af = r.afId || (typeof r.player_id === "number" && r.player_id >= 10000000 ? r.player_id - 10000000 : null);
+    if (af) return `https://media.api-sports.io/football/players/${af}.png`;
+    const tk = (x) => asciiLow(x).replace(/[^a-z ]/g, " ").trim().split(/\s+/).filter(Boolean);
+    const n = tk(r.player_name).join(" "), nt = tk(r.player_name);
+    const list = [...new Map((pl?.goals || []).concat(pl?.assists || []).map((x) => [x.id, x])).values()];
+    const hit = list.find((x) => tk(x.name).join(" ") === n || tk(x.full).join(" ") === n)
+      || (nt.length >= 2 && list.find((x) => { const f = tk(x.full); return nt.every((w) => f.includes(w)); }))
+      || (() => { const last = nt.at(-1); if (!last || last.length < 5) return null; const m = list.filter((x) => tk(x.full).at(-1) === last || tk(x.name).at(-1) === last); return m.length === 1 ? m[0] : null; })();
+    return hit?.photo || null;
+  };
+  const goalItems = ownGoals?.length ? ownGoals.map((r) => ({ id: r.player_id, label: pName(r, lang), sub: teamName(r.team, lang), photo: afPhoto(r), v: r.goals, live: !!r.liveGoals,
     onOpen: typeof r.player_id === "number" ? () => nav.openPlayer(r.player_id) : null })) : null;
   const ss = useLgInfo(code, "seasons", tab === "seasons");
   const [games, setGames] = useState(null);
