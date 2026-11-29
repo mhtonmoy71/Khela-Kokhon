@@ -417,8 +417,8 @@ const TABLE_LEAGUES = ["PL", "PD", "BL1", "SA", "FL1", "CL", "UEL", "UECL", "BPL
 //    (খেলা শেষের সাথে সাথে ওদের হিসাবে গোল না-ও উঠতে পারে, তাই কয়েকবার)। আগে শুধু দিনে একবার, সকাল ১০টায় হতো
 const FD_CODES = ["CL", "PL", "PD", "BL1", "SA", "FL1"];
 async function scorersAfterMatches() {
-  const since = new Date(Date.now() - 3 * 3600000).toISOString(), until = new Date(Date.now() - 100 * 60000).toISOString();
-  // শুরু ৩ ঘণ্টার মধ্যে আর অন্তত ১০০ মিনিট আগে, আর শেষ হয়ে গেছে
+  const since = new Date(Date.now() - 3.5 * 3600000).toISOString(), until = new Date(Date.now() - 130 * 60000).toISOString();
+  // শুরু সাড়ে ৩ ঘণ্টার মধ্যে আর অন্তত ১৩০ মিনিট আগে (খেলা শেষের ~২০ মিনিট পর, ততক্ষণ সাইট লাইভ গোল যোগ করে দেখায়), আর শেষ হয়ে গেছে
   const ms = await sb(`matches?select=competition_code&status=eq.FINISHED&utc_date=gte.${since}&utc_date=lte.${until}&competition_code=in.(${FD_CODES.join(",")})`).catch(() => []);
   const codes = [...new Set(ms.map((m) => m.competition_code))];
   if (!codes.length) return null;

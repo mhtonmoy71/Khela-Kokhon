@@ -1602,3 +1602,7 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 @media (min-width: 720px) { .adm-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .adm-main .card + .adm-note { margin-top: 10px; }
 .adm-h .muted { font-weight: 500; font-size: 12.5px; }
+
+/* গোলদাতার তালিকায় চলমান/সদ্য শেষ খেলার গোল যোগ হলে ছোট সবুজ বিন্দু */
+.sc-live { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--green); margin-right: 5px; vertical-align: middle; animation: scl 1.6s ease-in-out infinite; }
+@keyframes scl { 50% { opacity: .35 } }
