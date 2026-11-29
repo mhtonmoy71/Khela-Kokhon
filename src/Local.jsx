@@ -4,7 +4,7 @@
 //  ঠিকানা: /local · /local/m/<id> · /local/m/<id>/score · /local/new · /local/t/<id> · /local/team/<id> · /local/p/<id>
 // ═══════════════════════════════════════════════════════════════
 import { useEffect, useMemo, useState, lazy, Suspense } from "react";
-import { sb, DEMO, useT, Loading } from "./App.jsx";
+import { sb, DEMO, useT, Loading, TrophyIcon } from "./App.jsx";
 import { compute, resultText, pointsTable, playerStats, leaders, W_BN, bnNum, settingsOf } from "./cricket.js";
 
 const NewMatch = lazy(() => import("./LocalScore.jsx").then((m) => ({ default: m.NewMatch })));
@@ -43,6 +43,8 @@ export const lc = {
   teamByCode: (code) => sb.from("lc_teams").select("*").eq("code", String(code).toUpperCase().trim()).maybeSingle().then(okr),
   members: (tid) => sb.from("lc_team_players").select("player:lc_players(id,name,user_id)").eq("team_id", tid).then(okr).then((r) => r.map((x) => x.player).filter(Boolean)),
   teamMatches: (tid) => sb.from("lc_matches").select(M_SEL).or(`team_a.eq.${tid},team_b.eq.${tid}`).eq("hidden", false).order("created_at", { ascending: false }).limit(30).then(okr),
+  tours: () => sb.from("lc_tournaments").select("*").eq("hidden", false).order("created_at", { ascending: false }).limit(100).then(okr),
+  tourCounts: (ids) => ids.length ? sb.from("lc_matches").select("tournament_id,status").in("tournament_id", ids).then(okr) : Promise.resolve([]),
   tour: (id) => sb.from("lc_tournaments").select("*").eq("id", id).maybeSingle().then(okr),
   tourByCode: (code) => sb.from("lc_tournaments").select("*").eq("code", String(code).toUpperCase().trim()).maybeSingle().then(okr),
   tourTeams: (id) => sb.from("lc_tournament_teams").select(`grp, team:lc_teams(${TEAM_SEL})`).eq("tournament_id", id).then(okr).then((r) => r.filter((x) => x.team)),
@@ -79,6 +81,8 @@ export function LocalPage({ user, goProfile, toast }) {
   else if (k === "team" && id) page = <TeamPage key={id} id={id} {...P} />;
   else if (k === "p" && id) page = <PlayerPage key={id} id={id} {...P} />;
   else if (k === "new-tournament") page = <NewTour {...P} />;
+  else if (k === "tournaments") page = <TourList {...P} />;
+  else if (k === "score") page = <ScoreHub {...P} />;
   else page = <LocalHome {...P} />;
   return <div className="lc"><Suspense fallback={<Loading />}>{page}</Suspense></div>;
 }
@@ -936,6 +940,103 @@ export function LocalProfileCard({ user, toast }) {
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+// ═════════ সব টুর্নামেন্ট (ক্রিকেটের নিচের মেনু: টুর্নামেন্ট) ═════════
+function TourList({ user, goProfile }) {
+  const { L, N, lang } = useL();
+  const [list, setList] = useState(null);
+  const [cnt, setCnt] = useState({});
+  const [q, setQ] = useState("");
+  useEffect(() => {
+    lc.tours().then(async (r) => {
+      setList(r);
+      const ms = await lc.tourCounts(r.map((t) => t.id)).catch(() => []);
+      const c = {};
+      for (const m of ms) { const x = (c[m.tournament_id] ||= { all: 0, live: 0 }); x.all++; if (m.status === "live") x.live++; }
+      setCnt(c);
+    }).catch(() => setList([]));
+  }, []);
+  const k = q.trim().toLowerCase();
+  const shown = (list || []).filter((t) => !k || t.name.toLowerCase().includes(k) || (t.place || "").toLowerCase().includes(k) || t.code.toLowerCase() === k);
+  const live = shown.filter((t) => cnt[t.id]?.live), rest = shown.filter((t) => !cnt[t.id]?.live);
+  const row = (t) => (
+    <button key={t.id} className="card lc-tl" onClick={() => lgo(`/local/t/${t.id}`)}>
+      <span className="lc-badge lg">{t.name.slice(0, 1)}</span>
+      <span className="lc-tl-t"><b>{t.name}</b><small className="muted">{[t.place, t.starts_on && new Date(t.starts_on).toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { day: "numeric", month: "short", year: "numeric" }), cnt[t.id]?.all ? L(`${N(cnt[t.id].all)}টি ম্যাচ`, `${cnt[t.id].all} matches`) : null].filter(Boolean).join(" · ")}</small></span>
+      {cnt[t.id]?.live ? <span className="lc-live">{L("লাইভ", "LIVE")}</span> : <span className="muted">›</span>}
+    </button>
+  );
+  return (
+    <>
+      <div className="lc-head"><div className="lc-head-t"><h1 className="lc-h1">{L("টুর্নামেন্ট", "Tournaments")}</h1></div>
+        <button className="btn lc-head-btn" onClick={() => (user ? lgo("/local/new-tournament") : goProfile())}>+ {L("নতুন", "New")}</button></div>
+      <div className="sec"><label className="field lc-search"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("নাম, জায়গা বা কোড দিয়ে খুঁজুন", "Search by name, place or code")} /></label></div>
+      {list === null ? <Loading /> : !shown.length ? (
+        <div className="sec"><div className="card empty">{k ? L("এমন কোনো টুর্নামেন্ট পাওয়া যায়নি", "No tournament found") : L("এখনো কোনো টুর্নামেন্ট খোলা হয়নি। আপনার এলাকার টুর্নামেন্টটা প্রথম খুলুন!", "No tournaments yet.")}</div></div>
+      ) : (
+        <>
+          {live.length > 0 && <div className="sec"><div className="sec-h"><h2>{L("এখন খেলা চলছে", "Live now")}</h2></div><div className="lc-list">{live.map(row)}</div></div>}
+          {rest.length > 0 && <div className="sec">{live.length > 0 && <div className="sec-h"><h2>{L("সব টুর্নামেন্ট", "All tournaments")}</h2></div>}<div className="lc-list">{rest.map(row)}</div></div>}
+        </>
+      )}
+    </>
+  );
+}
+
+// ═════════ স্কোর করুন (ক্রিকেটের নিচের মেনু): নতুন ম্যাচ আর আমার ম্যাচ ═════════
+function ScoreHub({ user, goProfile }) {
+  const { L } = useL();
+  const [mine, setMine] = useState(null);
+  useEffect(() => { if (user) lc.mine().then(setMine).catch(() => setMine({})); }, [user?.id]);
+  if (!user) return (
+    <>
+      <div className="lc-head"><div className="lc-head-t"><h1 className="lc-h1">{L("স্কোর করুন", "Score")}</h1></div></div>
+      <div className="sec"><NeedLogin goProfile={goProfile} text={L("মাঠ থেকে বল-বাই-বল স্কোর তুলতে লগইন করুন। খেলা কখনের সাধারণ অ্যাকাউন্টই যথেষ্ট।", "Log in to score matches ball by ball.")} /></div>
+    </>
+  );
+  const ms = mine?.matches || [];
+  const now = ms.filter((m) => m.status === "live"), next = ms.filter((m) => m.status === "scheduled"), done = ms.filter((m) => m.status === "done").slice(0, 5);
+  // tour/teams নাম: lc_mine-এ শুধু id, তাই কার্ডের জন্য পুরো ম্যাচ আনা
+  return (
+    <>
+      <div className="lc-head"><div className="lc-head-t"><h1 className="lc-h1">{L("স্কোর করুন", "Score")}</h1></div></div>
+      <div className="sec">
+        <button className="card lc-big" onClick={() => lgo("/local/new")}>
+          <span className="lc-big-ic">+</span>
+          <span><b>{L("নতুন ম্যাচ শুরু করুন", "Start a new match")}</b><small className="muted">{L("দুই দল বেছে কয়েক ধাপে খেলা শুরু", "Pick two teams and start in a few steps")}</small></span>
+        </button>
+        <button className="card lc-big lc-mt" onClick={() => lgo("/local/new-tournament")}>
+          <span className="lc-big-ic t"><TrophyIcon /></span>
+          <span><b>{L("টুর্নামেন্ট খুলুন", "Create a tournament")}</b><small className="muted">{L("দল, সূচি, পয়েন্ট টেবিল আর সেরাদের তালিকা", "Teams, fixtures, table and leaders")}</small></span>
+        </button>
+      </div>
+      {mine === null ? <Loading /> : (
+        <>
+          {now.length > 0 && <MyMatches title={L("চলছে: স্কোর তুলুন", "Live: keep scoring")} ids={now.map((m) => m.id)} to="score" />}
+          {next.length > 0 && <MyMatches title={L("সূচিতে আছে", "Scheduled")} ids={next.map((m) => m.id)} />}
+          {done.length > 0 && <MyMatches title={L("সম্প্রতি শেষ", "Recently finished")} ids={done.map((m) => m.id)} />}
+          {mine.tournaments?.length > 0 && (
+            <div className="sec"><div className="sec-h"><h2>{L("আমার টুর্নামেন্ট", "My tournaments")}</h2></div>
+              <div className="lc-chips wrap">{mine.tournaments.map((t) => <button key={t.id} className="chip" onClick={() => lgo(`/local/t/${t.id}`)}>{t.name}</button>)}</div></div>
+          )}
+          {!ms.length && !mine.tournaments?.length && <div className="sec"><p className="muted lc-note">{L("আপনি যেসব ম্যাচ খুলবেন বা যেখানে আপনাকে স্কোরার করা হবে, সেগুলো এখানে থাকবে।", "Matches you create or score will appear here.")}</p></div>}
+        </>
+      )}
+    </>
+  );
+}
+function MyMatches({ title, ids, to }) {
+  const [ms, setMs] = useState(null);
+  useEffect(() => { sb.from("lc_matches").select(M_SEL).in("id", ids).order("updated_at", { ascending: false }).then(okr).then(setMs).catch(() => setMs([])); }, [ids.join(",")]);
+  return (
+    <div className="sec">
+      <div className="sec-h"><h2>{title}</h2></div>
+      {ms === null ? <Loading /> : <div className="lc-list">{ms.map((m) => to ? (
+        <div key={m.id} className="lc-mc-wrap"><MatchCard m={m} /><button className="btn block lc-mc-go" onClick={() => lgo(`/local/m/${m.id}/score`)}>{"স্কোর তুলুন"}</button></div>
+      ) : <MatchCard key={m.id} m={m} />)}</div>}
     </div>
   );
 }
