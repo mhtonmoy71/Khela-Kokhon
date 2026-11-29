@@ -1032,7 +1032,8 @@ function TourPage({ id, user, toast }) {
   const [seasons, setSeasons] = useState([]);
   const [newSeason, setNewSeason] = useState(false);
   const [scope, setScope] = useState(id);     // পরিসংখ্যান: "all" (সব মৌসুম) বা কোনো মৌসুমের id
-  const [other, setOther] = useState({});      // অন্য মৌসুম/সব মৌসুমের হিসাব, scope ধরে জমা
+  const [other, setOther] = useState({});
+  const [allMs, setAllMs] = useState(null);    // সব মৌসুমের সব ম্যাচ      // অন্য মৌসুম/সব মৌসুমের হিসাব, scope ধরে জমা
   const load = () => {
     lc.tour(id).then((x) => setT(x || false)).catch(() => setT(false));
     lc.tourTeams(id).then(setTeams).catch(() => setTeams([]));
@@ -1042,6 +1043,12 @@ function TourPage({ id, user, toast }) {
   useEffect(() => { if (user) lc.can("tournament", id, "admin").then(setCan); }, [id, user?.id]);
   useEffect(() => { if (t) lc.seasons(t).then(setSeasons).catch(() => setSeasons([t])); }, [t?.id, t?.series]);
   useEffect(() => { setScope(id); }, [id]);
+  const allMode = scope === "all";
+  useEffect(() => {
+    if (!allMode || allMs || !seasons.length) return;
+    sb.from("lc_matches").select(M_SEL).in("tournament_id", seasons.map((x) => x.id)).eq("hidden", false).order("scheduled_at", { ascending: true, nullsFirst: false })
+      .then(okr).then(setAllMs).catch(() => setAllMs([]));
+  }, [allMode, seasons.length]);
   // অন্য মৌসুম বা সব মৌসুম মিলিয়ে: সেই ম্যাচগুলো আর বল আনা
   useEffect(() => {
     if (tab !== "stats" || scope === id || other[scope] || !seasons.length) return;
@@ -1084,22 +1091,24 @@ function TourPage({ id, user, toast }) {
         <div className="lc-hero2-t"><h1>{t.name}</h1>
           {(seasons.length > 1 || can || t.season) && (
             <label className="lc-season">
-              <select value={t.id} onChange={(e) => (e.target.value === "__new" ? setNewSeason(true) : lgo(`/local/t/${e.target.value}`, true))}>
+              <select value={allMode ? "__all" : t.id} onChange={(e) => { const v = e.target.value; if (v === "__new") setNewSeason(true); else if (v === "__all") { setScope("all"); if (tab === "table" || tab === "teams") setTab("matches"); } else if (v === t.id) setScope(t.id); else lgo(`/local/t/${v}`, true); }}>
+                {seasons.length > 1 && <option value="__all">{L("সব মৌসুম", "All seasons")}</option>}
                 {(seasons.length ? seasons : [t]).map((x, k) => <option key={x.id} value={x.id}>{L(`মৌসুম ${sn(x.season, N) || N(k + 1)}`, `Season ${sn(x.season, N) || k + 1}`)}</option>)}
                 {can && <option value="__new">{L("+ নতুন মৌসুম খুলুন", "+ New season")}</option>}
               </select>
             </label>
           )}
-          <small>{[t.place, `${L("কোড", "Code")} ${t.code}`, ms ? L(`${N(ms.length)}টি ম্যাচ`, `${ms.length} matches`) : null].filter(Boolean).join(" · ")}</small></div>
+          <small>{[t.place, `${L("কোড", "Code")} ${t.code}`, (allMode ? allMs : ms) ? L(`${N((allMode ? allMs : ms).length)}টি ম্যাচ`, `${(allMode ? allMs : ms).length} matches`) : null].filter(Boolean).join(" · ")}</small></div>
       </div>
       {newSeason && <NewSeasonSheet t={t} n={seasons.length || 1} onClose={() => setNewSeason(false)} toast={toast} />}
       <div className="lc-actions"><button className="btn ghost" onClick={share}>{L("শেয়ার", "Share")}</button>{can && <button className="btn" onClick={() => setFix({})}>{L("ম্যাচ যোগ করুন", "Add match")}</button>}</div>
       <div className="mp-tabs afp-tabs" role="tablist">
-        {[["matches", L("ম্যাচ", "Matches")], ["table", L("টেবিল", "Table")], ["stats", L("পরিসংখ্যান", "Stats")], ["teams", L("দল", "Teams")]].map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}
+        {[["matches", L("ম্যাচ", "Matches")], !allMode && ["table", L("টেবিল", "Table")], ["stats", L("পরিসংখ্যান", "Stats")], !allMode && ["teams", L("দল", "Teams")]].filter(Boolean).map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}
       </div>
       {tab === "matches" && (
         <div className="sec">
-          {ms === null ? <Loading /> : ms.length ? <div className="lc-list">{ms.map((m) => <MatchCard key={m.id} m={m} />)}</div>
+          {allMode ? (allMs === null ? <Loading /> : seasons.slice().reverse().map((x) => { const list = allMs.filter((m) => m.tournament_id === x.id); return list.length ? <div key={x.id} className="lc-sgrp"><h3 className="lc-sgrp-h">{L(`মৌসুম ${sn(x.season, N) || ""}`, `Season ${sn(x.season, N) || ""}`)}<small className="muted">{L(`${N(list.length)}টি ম্যাচ`, `${list.length} matches`)}</small></h3><div className="lc-list">{list.map((m) => <MatchCard key={m.id} m={m} />)}</div></div> : null; }))
+            : ms === null ? <Loading /> : ms.length ? <div className="lc-list">{ms.map((m) => <MatchCard key={m.id} m={m} />)}</div>
             : <div className="card empty">{can ? L("ওপরের \"ম্যাচ যোগ করুন\" দিয়ে সূচি বানান। আগে \"দল\" ট্যাবে দল যোগ করুন।", "Add teams first, then matches.") : L("এখনো কোনো ম্যাচ নেই", "No matches yet")}</div>}
         </div>
       )}
