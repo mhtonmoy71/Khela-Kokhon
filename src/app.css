@@ -2058,7 +2058,7 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .lc-row:last-child { border-bottom: 0; }
 .lc-row-st { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; font-size: 12px; }
 .lc-row-st small { font-size: 10.5px; line-height: 1.2; }
-.lc-row-b { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.lc-row-b { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; min-width: 0; }
 .lc-row-t { display: flex; align-items: center; gap: 8px; font-size: 14.5px; }
 .lc-row-t.lost { color: var(--muted); }
 .lc-row-n { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
