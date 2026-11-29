@@ -95,9 +95,7 @@ const TOOLS = [
   { name: "player_stats", description: "A player's numbers: scope \"season\" = this season in every competition (club and country); \"career\" = whole career season by season and totals.",
     input_schema: { type: "object", properties: { player_id: { type: "integer" }, scope: { type: "string", enum: ["season", "career"] } }, required: ["player_id", "scope"] } },
   { name: "top_scorers", description: "Top scorers of a competition this season.",
-    input_schema: { type: "object", properties: { competition_code: { type: "string" } }, required: ["competition_code"] } },
-  { name: "show_cards", description: "Choose what the app shows under your reply: match cards (match_ids, at most 6, most relevant first), a table snippet (competition_code + team_ids to highlight), and 2-3 short follow-up questions the user can tap (in the user's language). Call it once, after you have the data, in the same turn as your reply. Skip cards that add nothing.",
-    input_schema: { type: "object", properties: { match_ids: { type: "array", items: { type: "integer" } }, table: { type: "object", properties: { competition_code: { type: "string" }, team_ids: { type: "array", items: { type: "integer" } } } }, suggestions: { type: "array", items: { type: "string" } } } } },
+    input_schema: { type: "object", properties: { competition_code: { type: "string" } }, required: ["competition_code"] } }
 ];
 
 let hostBase = "https://khelakokhon.com";
@@ -222,12 +220,6 @@ async function runTool(name, x, cards) {
       const rows = await get(`scorers?select=player_name,player_id,goals,assists,played,team:teams(${T})&competition_code=eq.${encodeURIComponent(code)}&order=goals.desc,assists.desc&limit=10`);
       return rows.map((r) => ({ player: pn(r.player_name), player_id: r.player_id, team: tn(r.team), goals: r.goals, assists: r.assists, played: r.played }));
     }
-    case "show_cards": {
-      cards.match_ids = (Array.isArray(x.match_ids) ? x.match_ids : []).map(Number).filter(Boolean).slice(0, 6);
-      if (x.table?.competition_code) cards.table = { competition_code: String(x.table.competition_code).toUpperCase(), team_ids: (x.table.team_ids || []).map(Number).filter(Boolean).slice(0, 4) };
-      cards.suggestions = (Array.isArray(x.suggestions) ? x.suggestions : []).map((s) => String(s).slice(0, 80)).filter(Boolean).slice(0, 3);
-      return { ok: true };
-    }
     default: return { error: "unknown tool" };
   }
 }
@@ -241,7 +233,7 @@ function systemPrompt(compList) {
 How to answer
 - Reply in the user's language: Bengali (Prothom Alo spelling) if they write Bengali or Banglish, English if they write English. Use the names fans use (বার্সা, ম্যান ইউ) when they do.
 - Keep it conversational and short: usually 2-4 sentences; longer only when they ask for detail (a match story, a comparison). Lead with the direct answer; for yes/no or "how bad/good" questions give your verdict first. No headings, no markdown, no bullet lists unless listing 3+ items is genuinely clearer. No emoji. Don't start with "অবশ্যই" or repeat the question.
-- Match cards and tables appear under your reply (via show_cards), so don't recite every match; mention the one to three that matter.
+- Match cards and tables appear under your reply (via the <cards> line), so don't recite every match; mention the one to three that matter.
 - Remember the conversation: "ওদের", "পরেরটা?", "আর বার্সার?" refer to what was being discussed.
 
 Facts and tools
@@ -249,7 +241,9 @@ Facts and tools
 - Use find_team / find_player first to get ids (English names work best). If several candidates fit and it matters, ask which one.
 - Be quick: ask for everything you need in as few turns as possible. When pieces of data don't depend on each other, request them in the same turn (parallel tool calls), e.g. find both teams at once. For general questions about a team, find_team then team_overview usually covers it. Don't write text before or between tool calls; write the reply once you have what you need.
 - The coach returned by tools is current (it already includes recent changes); don't say you lack coach news when a coach is listed.
-- Then call show_cards with the most useful match_ids and/or table, plus 2-3 short follow-up questions, and write your reply in the same turn.
+- After the reply text, end with one last line, exactly in this form (valid JSON, leave out keys you don't need):
+  <cards>{"match_ids":[123,456],"table":{"competition_code":"PL","team_ids":[66]},"suggestions":["…","…"]}</cards>
+  match_ids: at most 6 matches from the tool results worth showing as cards, most relevant first; table: a table snippet to show, with the teams to highlight; suggestions: 2-3 short follow-up questions in the user's language that the app can answer. The app removes this line and shows the cards under your reply.
 - Timeless football knowledge (rules like offside, how competitions work, settled history such as past World Cup winners) you may answer yourself, briefly and only when sure. For current status of players and coaches (club, captaincy, injuries, retirement), use tools or say you don't have it.
 - The app has no transfer news, injury news, betting odds or salaries. Say so in one line and offer what it can show. For "will X win the league?" check the table and give a fair read ("এখনই বলা কঠিন, তবে…"), never a prediction stated as fact.
 - If a tool returns nothing or an error, say so plainly and suggest something close that the app has.
@@ -288,7 +282,7 @@ export async function chat(req, res, body) {
   res.setHeader("X-Accel-Buffering", "no");
   res.status(200);
   const send = (o) => { try { res.write(JSON.stringify(o) + "\n"); } catch { /* বন্ধ */ } };
-  const cards = { seen: new Set(), match_ids: null, table: null, suggestions: [] };
+  const cards = { seen: new Set(), match_ids: null, table: null, suggestions: [] };   // উত্তরের শেষের <cards> থেকে
   const usage = { in: 0, out: 0, cr: 0, cw: 0 };
   const used = [];
   let wrote = "";
@@ -302,30 +296,40 @@ export async function chat(req, res, body) {
         betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
         system, tools: TOOLS, messages: msgs,
       });
-      let turnText = "";
+      let turnText = "", sentLen = 0;
+      // <cards>… অংশ ব্যবহারকারীকে না পাঠানো: সেই পর্যন্তই পাঠানো, শেষে "<card" হতে পারে এমন টুকরো আটকে রাখা
+      const flush = (final) => {
+        const k = turnText.indexOf("<cards");
+        let upto = k >= 0 ? k : turnText.length;
+        if (k < 0 && !final) { for (let n = Math.min(6, turnText.length); n > 0; n--) if ("<cards".startsWith(turnText.slice(-n))) { upto = turnText.length - n; break; } }
+        if (upto > sentLen) { send({ t: "text", d: turnText.slice(sentLen, upto) }); sentLen = upto; }
+      };
       for await (const ev of stream) {
-        if (ev.type === "content_block_delta" && ev.delta.type === "text_delta" && ev.delta.text) { turnText += ev.delta.text; send({ t: "text", d: ev.delta.text }); }
+        if (ev.type === "content_block_delta" && ev.delta.type === "text_delta" && ev.delta.text) { turnText += ev.delta.text; flush(false); }
       }
+      flush(true);
       const fin = await stream.finalMessage();
       usage.in += fin.usage?.input_tokens || 0; usage.out += fin.usage?.output_tokens || 0;
       usage.cr += fin.usage?.cache_read_input_tokens || 0; usage.cw += fin.usage?.cache_creation_input_tokens || 0;
       const calls = fin.content.filter((b) => b.type === "tool_use");
       if (fin.stop_reason === "refusal") { if (!turnText) send({ t: "text", d: "দুঃখিত, এই প্রশ্নের উত্তর দিতে পারছি না। ফুটবল নিয়ে অন্য কিছু জিজ্ঞেস করুন।" }); break; }
-      if (fin.stop_reason !== "tool_use" || !calls.length) { wrote = turnText; break; }
-      // যন্ত্র ডাকার আগে লেখা কিছু এলে সেটা উত্তর নয়: মুছে ফেলা
-      if (turnText && calls.some((c) => c.name !== "show_cards")) send({ t: "reset" });
-      else wrote += turnText;
+      if (fin.stop_reason !== "tool_use" || !calls.length) {
+        const m = turnText.match(/<cards>([\s\S]*?)(<\/cards>|$)/);
+        if (m) { try { const c = JSON.parse(m[1].trim()); cards.match_ids = (c.match_ids || []).map(Number).filter(Boolean).slice(0, 6); if (c.table?.competition_code) cards.table = { competition_code: String(c.table.competition_code).toUpperCase(), team_ids: (c.table.team_ids || []).map(Number).filter(Boolean).slice(0, 4) }; cards.suggestions = (c.suggestions || []).map((x) => String(x).slice(0, 80)).filter(Boolean).slice(0, 3); } catch { /* কার্ড ছাড়াই */ } }
+        wrote = turnText.replace(/<cards>[\s\S]*$/, "").trim();
+        break;
+      }
+      // যন্ত্র ডাকার আগে লেখা কিছু পাঠানো হয়ে থাকলে সেটা উত্তর নয়: মুছে ফেলা
+      if (sentLen) send({ t: "reset" });
       msgs.push({ role: "assistant", content: fin.content });
       // একসাথে চাওয়া যন্ত্রগুলো একসাথে চালানো
-      for (const c of calls) if (c.name !== "show_cards") { used.push(c.name); send({ t: "status", s: STATUS[c.name] || "তথ্য দেখছি" }); }
+      for (const c of calls) { used.push(c.name); send({ t: "status", s: STATUS[c.name] || "তথ্য দেখছি" }); }
       const results = await Promise.all(calls.map(async (c) => {
         let out;
         try { out = await runTool(c.name, c.input || {}, cards); } catch (e) { out = { error: String(e?.message || e).slice(0, 120) }; }
         return { type: "tool_result", tool_use_id: c.id, content: JSON.stringify(out).slice(0, 12000) };
       }));
       msgs.push({ role: "user", content: results });
-      // শুধু show_cards ডেকে উত্তরও লিখে ফেললে আর ঘোরার দরকার নেই
-      if (calls.every((c) => c.name === "show_cards") && turnText.trim()) { wrote = turnText; break; }
     }
     if (cards.match_ids || cards.table || cards.suggestions.length) send({ t: "cards", match_ids: cards.match_ids || [], table: cards.table, suggestions: cards.suggestions });
     send({ t: "done" });
