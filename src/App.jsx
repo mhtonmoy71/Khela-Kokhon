@@ -637,7 +637,49 @@ async function getStandings(code) {
 
 async function getScorers(code) {
   if (DEMO) return demoScorers(code);
-  return ok(await sb.from("scorers").select("*, team:teams(*)").eq("competition_code", code).order("goals", { ascending: false }).order("assists", { ascending: false }).limit(20));
+  const base = ok(await sb.from("scorers").select("*, team:teams(*)").eq("competition_code", code).order("goals", { ascending: false }).order("assists", { ascending: false }).limit(60));
+  const out = await withLiveGoals(code, base).catch(() => base);
+  return out.slice(0, 20);
+}
+
+// ── গোলদাতার তালিকা রিয়েল টাইমে ──
+// মূল তালিকা আসে football-data.org / API-Football থেকে, খেলা শেষের কিছুক্ষণ পর। তার আগে পর্যন্ত চলমান আর সদ্য শেষ
+// হওয়া খেলার গোল (আমাদের লাইভ ঘটনা থেকে) যোগ করে দেখানো। কোনো খেলা ধরা হয় যতক্ষণ মূল তালিকা সেই খেলা শুরুর
+// ১৩০ মিনিটের আগে হালনাগাদ (খেলা শেষের ~২০ মিনিট পর থেকে মূল তালিকাই ভরসা, api/live.js তখন নতুন তালিকা আনে)।
+const LIVE_SC_WIN = 130 * 60000;
+async function withLiveGoals(code, base) {
+  const upd = base.reduce((x, r) => Math.max(x, Date.parse(r.updated_at) || 0), 0);
+  if (!upd) return base;
+  const { data: ms } = await sb.from("matches").select("id,utc_date,status,home_id,away_id")
+    .eq("competition_code", code).in("status", ["IN_PLAY", "PAUSED", "FINISHED"])
+    .gte("utc_date", new Date(upd - LIVE_SC_WIN).toISOString()).lte("utc_date", new Date().toISOString());
+  const pick = (ms || []).filter((m) => m.status !== "FINISHED" || upd < Date.parse(m.utc_date) + LIVE_SC_WIN);
+  if (!pick.length) return base;
+  const { data: ls } = await sb.from("match_live").select("match_id,events,lineups").in("match_id", pick.map((m) => m.id));
+  const rows = base.map((r) => ({ ...r }));
+  const key = (n) => asciiLow(n).replace(/[^a-z ]/g, " ").trim().split(/\s+/);
+  const same = (a, b) => { const x = key(a), y = key(b); return x.join(" ") === y.join(" ") || (x.at(-1) === y.at(-1) && x.at(-1)?.length > 2 && (x.length === 1 || y.length === 1 || x[0][0] === y[0][0])); };
+  let added = false;
+  for (const L of ls || []) {
+    const m = pick.find((x) => x.id === L.match_id);
+    const ev = cleanNames(L)?.events || [];
+    const off = ev.filter((e) => e.t === "Var" && /cancel|disallow/i.test(e.d || ""));
+    for (const e of ev) {
+      if (e.t !== "Goal" || /missed|own/i.test(e.d || "") || !e.p || !e.s) continue;
+      if (off.some((c) => c.p === e.p && Math.abs((c.m || 0) - (e.m || 0)) <= 3)) continue;
+      const tid = e.s === "h" ? m.home_id : m.away_id;
+      let r = rows.find((x) => x.team_id === tid && same(x.player_name, e.p));
+      if (!r) { r = { competition_code: code, player_id: `live:${tid}:${e.p}`, player_name: e.p, team_id: tid, team: null, goals: 0, assists: 0, played: null, penalties: 0 }; rows.push(r); }
+      r.goals++; r.liveGoals = (r.liveGoals || 0) + 1; added = true;
+      if (/penalty/i.test(e.d || "")) r.penalties = (r.penalties || 0) + 1;
+      if (e.a) { const a = rows.find((x) => x.team_id === tid && same(x.player_name, e.a)); if (a) a.assists = (a.assists || 0) + 1; }
+    }
+  }
+  if (!added) return base;
+  // নতুন নামের দলের তথ্য
+  const need = [...new Set(rows.filter((r) => !r.team && r.team_id).map((r) => r.team_id))];
+  if (need.length) { const { data: ts } = await sb.from("teams").select("*").in("id", need); for (const r of rows) if (!r.team) r.team = (ts || []).find((t) => t.id === r.team_id) || null; }
+  return rows.sort((a, b) => b.goals - a.goals || (b.assists || 0) - (a.assists || 0));
 }
 
 async function getTeamStandings(teamId) {
@@ -2615,7 +2657,9 @@ function SideLeague({ comps, code, setCode }) {
     let live = true; setTable(keep.get("st:" + code) ?? null); setScorers(null);
     getStandings(code).then((r) => live && setTable(r)).catch(() => live && setTable([]));
     getScorers(code).then((r) => live && setScorers(r)).catch(() => live && setScorers([]));
-    return () => { live = false; };
+    // খেলা চলার সময় গোল হলেই তালিকা বদলায়: মিনিটে একবার নতুন করে
+    const t = setInterval(() => { if (document.visibilityState === "visible") getScorers(code).then((r) => live && setScorers(r)).catch(() => {}); }, 60000);
+    return () => { live = false; clearInterval(t); };
   }, [code]);
   const c = comps.find((x) => x.code === code);
   const cl = code === "CL";
@@ -2656,10 +2700,10 @@ function SideLeague({ comps, code, setCode }) {
         {scorers === null ? <div className="spin" /> : !scorers.length ? <div className="side-empty muted">{bn ? "তালিকা এখনো আসেনি" : "Not available yet"}</div> : (
           <div className="mt">
             {scorers.slice(0, 5).map((p, i) => (
-              <button key={p.player_id} className="sc-row" onClick={() => nav.openPlayer(p.player_id)}>
+              <button key={p.player_id} className="sc-row" onClick={() => typeof p.player_id === "number" && nav.openPlayer(p.player_id)}>
                 <span className="muted">{num(i + 1, lang)}</span>
                 <span className="mt-tm"><Crest team={p.team} size={18} /><span className="sc-nm"><b>{pName(p, lang)}</b><small className="muted">{teamName(p.team, lang)}</small></span></span>
-                <span className="mt-pts">{num(p.goals, lang)}</span>
+                <span className="mt-pts">{p.liveGoals ? <i className="sc-live" title={bn ? "চলমান/সদ্য শেষ খেলার গোলসহ" : "Includes live goals"} /> : null}{num(p.goals, lang)}</span>
               </button>
             ))}
           </div>
@@ -5694,8 +5738,11 @@ function LeagueClassic({ code, comps, preds, onOpen, onlyTable }) {
   useEffect(() => { setTable(keep.get("st:" + code) ?? null); getStandings(code).then(setTable).catch(() => setTable((x) => x ?? [])); }, [code]);
   useEffect(() => {
     if ((wide || tab === "scorers") && scorers === null) getScorers(code).then(setScorers).catch(() => setScorers([]));
+    // গোলদাতা দেখা অবস্থায় মিনিটে একবার নতুন করে (চলমান খেলার গোল সাথে সাথে যোগ হয়)
+    const t = (wide || tab === "scorers") ? setInterval(() => { if (document.visibilityState === "visible") getScorers(code).then(setScorers).catch(() => {}); }, 60000) : null;
     if ((wide || tab === "matches") && games === null)
       Promise.all([getCompUpcoming(code, 10), getCompRecent(code, 10)]).then(([up, past]) => setGames({ up, past })).catch(() => setGames({ up: [], past: [] }));
+    return () => { if (t) clearInterval(t); };
   }, [tab, code, wide]);
 
   const notYet = bn ? "এখনো আসেনি। প্রতিদিন সকালে হালনাগাদ হয়।" : "Not available yet. Updated every morning.";
@@ -5742,11 +5789,11 @@ function LeagueClassic({ code, comps, preds, onOpen, onlyTable }) {
         <div className="scr" key={s.player_id}>
           <span className="pos">{num(i + 1, lang)}</span>
           <span className="pl">
-            <button className="pl-name" onClick={() => nav.openPlayer(s.player_id)}><b>{pName(s, lang)}</b></button>
+            <button className="pl-name" onClick={() => typeof s.player_id === "number" && nav.openPlayer(s.player_id)}><b>{pName(s, lang)}</b></button>
             <button className="pl-team" onClick={() => s.team_id && nav.openTeam(s.team_id)}><Crest team={s.team} size={14} />{teamName(s.team, lang)}</button>
           </span>
           <span className="muted">{num(s.assists ?? 0, lang)}</span>
-          <span className="pts">{num(s.goals, lang)}</span>
+          <span className="pts">{s.liveGoals ? <i className="sc-live" title={bn ? "চলমান/সদ্য শেষ খেলার গোলসহ" : "Includes live goals"} /> : null}{num(s.goals, lang)}</span>
         </div>
       ))}
     </div>
