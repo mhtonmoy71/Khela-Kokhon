@@ -1826,3 +1826,4 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .lc-claim-t { display: flex; flex-direction: column; gap: 2px; }
 .lc-claim-t b { font-size: 16px; }
 .lc-claims.compact .lc-claim { background: var(--card); }
+.lc-del-btn { background: var(--red); color: #fff; }
