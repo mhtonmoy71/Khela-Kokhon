@@ -2925,6 +2925,7 @@ function Leagues({ comps, toast }) {
   );
   return (
     <div className="sec">
+      {LOCAL_FOR_ALL && <SportSeg on="football" />}
       <div className="sec-h"><h2 style={{ fontSize: 19 }}>{t("leagues")}</h2></div>
       <div className="search-box lg-find">
         <SearchIcon width={18} height={18} />
@@ -6501,6 +6502,18 @@ function SportFlip({ sport, hint }) {
   );
 }
 
+// লিগ (ফুটবল) আর টুর্নামেন্ট (ক্রিকেট) পাতার ওপরে খেলা বদলের টগল
+function SportSeg({ on }) {
+  const { lang } = useT();
+  const bn = lang === "bn";
+  return (
+    <div className="sport-seg">
+      <button className={on === "football" ? "on" : ""} onClick={() => on !== "football" && crGo("/leagues")}><BallIcon />{bn ? "ফুটবল" : "Football"}</button>
+      <button className={on === "cricket" ? "on" : ""} onClick={() => on !== "cricket" && crGo("/local/tournaments")}><CricketIcon />{bn ? "ক্রিকেট" : "Cricket"}</button>
+      <i className={"sport-seg-k " + on} />
+    </div>
+  );
+}
 // ক্রিকেটে থাকলে নিচের মেনুর লিগ → টুর্নামেন্ট (গেম আগের মতো; স্কোর তোলা ক্রিকেটের হোম থেকে)
 const CR_TABS = {
   leagues: { path: "/local/tournaments", bn: "টুর্নামেন্ট", en: "Tournaments", Icon: TrophyIcon, on: (p) => /^\/local\/(tournaments|t\/)/.test(p) },
@@ -6966,4 +6979,4 @@ export default function App() {
 
 
 // আলাদা করা পাতাগুলোর (Ask, Admin, Quiz…) দরকারি জিনিস
-export { poss, isGuideQuestion, getMatchesByIds, withLive, getStandings, coachName, whenText, BN_DAYS_SHORT, BN_MONTHS, BadgeGrid, BadgeIcon, CARD_FONT, CARD_W, CalIcon, Crest, DAILY_Q, DAILY_SEC, DEMO, DEMO_QUIZ_Q, DatedRows, EN_MONTHS, FavCtx, FbIcon, FlameIcon, Friends, GameSwitch, HELP_CHIPS, I, League, Leagues, LevelBadges, LevelIcon, Loading, Logo, MailIcon, MatchRow, MoonIcon, PlayIcon, Predict, Profile, QuizIcon, RES, RankBadge, ReplayIcon, S, SearchIcon, ShareIcon, SparkIcon, TargetIcon, Team, TrophyIcon, UserAvatar, UserIcon, UsersIcon, W, answer, badgeOf, clockLogo, compLabel, countdown, dailyCall, dayKey, dayLabel, everyMin, has, ls, lvParse, lvTier, num, ok, ord, pName, rpc, sb, shortName, store, stored, teamName, timeLabel, useBackClose, useDaily, useDailyProgress, useNav, useT, useWide, zone };
+export { SportSeg, BallIcon, CricketIcon, poss, isGuideQuestion, getMatchesByIds, withLive, getStandings, coachName, whenText, BN_DAYS_SHORT, BN_MONTHS, BadgeGrid, BadgeIcon, CARD_FONT, CARD_W, CalIcon, Crest, DAILY_Q, DAILY_SEC, DEMO, DEMO_QUIZ_Q, DatedRows, EN_MONTHS, FavCtx, FbIcon, FlameIcon, Friends, GameSwitch, HELP_CHIPS, I, League, Leagues, LevelBadges, LevelIcon, Loading, Logo, MailIcon, MatchRow, MoonIcon, PlayIcon, Predict, Profile, QuizIcon, RES, RankBadge, ReplayIcon, S, SearchIcon, ShareIcon, SparkIcon, TargetIcon, Team, TrophyIcon, UserAvatar, UserIcon, UsersIcon, W, answer, badgeOf, clockLogo, compLabel, countdown, dailyCall, dayKey, dayLabel, everyMin, has, ls, lvParse, lvTier, num, ok, ord, pName, rpc, sb, shortName, store, stored, teamName, timeLabel, useBackClose, useDaily, useDailyProgress, useNav, useT, useWide, zone };
