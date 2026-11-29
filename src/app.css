@@ -1803,3 +1803,18 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .lc-mc-wrap { display: grid; gap: 6px; }
 .lc-mc-go { height: 38px; }
 .lc-hero-links { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+/* নাম লিখে মানুষ খোঁজা */
+.lc-pp { position: relative; }
+.lc-pp input { width: 100%; height: 46px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--text); padding: 0 14px; font-size: 15px; outline: none; }
+.lc-pp input:focus { border-color: var(--green); }
+.lc-pp-list { margin-top: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); overflow: hidden; box-shadow: var(--shadow); }
+.lc-pp-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--line); font-size: 14px; }
+.lc-pp-row:last-child { border-bottom: 0; }
+.lc-pp-row:active { background: var(--card2); }
+.lc-pp-n { display: flex; flex-direction: column; min-width: 0; }
+.lc-pp-n b { font-size: 14.5px; }
+.lc-pp-n small { font-size: 12px; }
+.lc-pp-hint { padding: 8px 12px; font-size: 12.5px; color: var(--amber); background: var(--card2); }
+.lc-pp-plus { width: 32px; height: 32px; flex: none; border-radius: 50%; background: var(--greenDim); color: var(--green); display: grid; place-items: center; font-size: 20px; font-weight: 700; }
+.lc-adm-alt { font-size: 13px; justify-self: start; }
