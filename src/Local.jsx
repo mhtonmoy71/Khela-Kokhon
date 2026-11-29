@@ -1029,8 +1029,8 @@ function TourPage({ id, user, toast }) {
   const [fix, setFix] = useState(null);
   const [seasons, setSeasons] = useState([]);
   const [newSeason, setNewSeason] = useState(false);
-  const [scope, setScope] = useState("this");     // সেরা: এই মৌসুম / সব মৌসুম
-  const [allItems, setAllItems] = useState(null);
+  const [scope, setScope] = useState(id);     // পরিসংখ্যান: "all" (সব মৌসুম) বা কোনো মৌসুমের id
+  const [other, setOther] = useState({});      // অন্য মৌসুম/সব মৌসুমের হিসাব, scope ধরে জমা
   const load = () => {
     lc.tour(id).then((x) => setT(x || false)).catch(() => setT(false));
     lc.tourTeams(id).then(setTeams).catch(() => setTeams([]));
@@ -1039,22 +1039,24 @@ function TourPage({ id, user, toast }) {
   useEffect(() => { load(); const iv = setInterval(() => !document.hidden && lc.tourMatches(id).then(setMs).catch(() => {}), 20000); return () => clearInterval(iv); }, [id]);
   useEffect(() => { if (user) lc.can("tournament", id, "admin").then(setCan); }, [id, user?.id]);
   useEffect(() => { if (t) lc.seasons(t).then(setSeasons).catch(() => setSeasons([t])); }, [t?.id, t?.series]);
-  // সব মৌসুম মিলিয়ে সেরা
+  useEffect(() => { setScope(id); }, [id]);
+  // অন্য মৌসুম বা সব মৌসুম মিলিয়ে: সেই ম্যাচগুলো আর বল আনা
   useEffect(() => {
-    if (scope !== "all" || seasons.length < 2 || allItems) return;
+    if (tab !== "stats" || scope === id || other[scope] || !seasons.length) return;
+    const ids = scope === "all" ? seasons.map((x) => x.id) : [scope];
     (async () => {
-      const ms2 = okr(await sb.from("lc_matches").select(M_SEL).in("tournament_id", seasons.map((x) => x.id)).in("status", ["done"]));
+      const ms2 = okr(await sb.from("lc_matches").select(M_SEL).in("tournament_id", ids).in("status", ["done"]));
       const bb = await lc.ballsOf(ms2.map((m) => m.id));
-      setAllItems(ms2.map((m) => ({ m, st: compute(m, bb.filter((b) => b.match_id === m.id)) })));
+      setOther((o) => ({ ...o, [scope]: ms2.map((m) => ({ m, st: compute(m, bb.filter((b) => b.match_id === m.id)) })) }));
       lc.players(ms2.flatMap((m) => [...(m.xi?.a || []), ...(m.xi?.b || [])])).then((ps) => setNames((x) => ({ ...x, ...nameMap(ps) })));
-    })().catch(() => setAllItems([]));
-  }, [scope, seasons.length]);
+    })().catch(() => setOther((o) => ({ ...o, [scope]: [] })));
+  }, [tab, scope, seasons.length]);
   // টেবিল আর সেরাদের জন্য শেষ হওয়া ম্যাচের বল
   const done = (ms || []).filter((m) => m.status === "done" || m.status === "abandoned");
   useEffect(() => {
     if ((tab !== "table" && tab !== "stats") || !ms) return;
     lc.ballsOf(done.map((m) => m.id)).then(setBalls).catch(() => setBalls([]));
-    lc.players(done.flatMap((m) => [...(m.xi?.a || []), ...(m.xi?.b || [])])).then((ps) => setNames(nameMap(ps))).catch(() => {});
+    lc.players(done.flatMap((m) => [...(m.xi?.a || []), ...(m.xi?.b || [])])).then((ps) => setNames((x) => ({ ...x, ...nameMap(ps) }))).catch(() => {});
   }, [tab, ms?.length, done.length]);
   const items = useMemo(() => balls ? done.map((m) => ({ m, st: compute(m, balls.filter((b) => b.match_id === m.id)) })) : null, [balls]);
   if (t === null) return <Loading />;
@@ -1086,7 +1088,7 @@ function TourPage({ id, user, toast }) {
       {newSeason && <NewSeasonSheet t={t} n={seasons.length || 1} onClose={() => setNewSeason(false)} toast={toast} />}
       <div className="lc-actions"><button className="btn ghost" onClick={share}>{L("শেয়ার", "Share")}</button>{can && <button className="btn" onClick={() => setFix({})}>{L("ম্যাচ যোগ করুন", "Add match")}</button>}</div>
       <div className="mp-tabs afp-tabs" role="tablist">
-        {[["matches", L("ম্যাচ", "Matches")], ["table", L("টেবিল", "Table")], ["stats", L("সেরা", "Leaders")], ["teams", L("দল", "Teams")]].map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}
+        {[["matches", L("ম্যাচ", "Matches")], ["table", L("টেবিল", "Table")], ["stats", L("পরিসংখ্যান", "Stats")], ["teams", L("দল", "Teams")]].map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}
       </div>
       {tab === "matches" && (
         <div className="sec">
@@ -1108,8 +1110,18 @@ function TourPage({ id, user, toast }) {
       )}
       {tab === "stats" && (
         <div className="sec">
-          {seasons.length > 1 && <div className="lc-seg3 two lc-mb">{[["this", L("এই মৌসুম", "This season")], ["all", L("সব মৌসুম মিলিয়ে", "All seasons")]].map(([k, l]) => <button key={k} className={scope === k ? "on" : ""} onClick={() => setScope(k)}>{l}</button>)}</div>}
-          <Leaderboard key={scope} items={scope === "all" ? allItems : items} names={names} />
+          {seasons.length > 0 && (
+            <div className="lc-scope">
+              <button className={"chip" + (scope === "all" ? " on" : "")} onClick={() => setScope("all")}>{L("সব মৌসুম মিলিয়ে", "All seasons")}</button>
+              <label className={"lc-scope-sel" + (scope !== "all" ? " on" : "")}>
+                <select value={scope === "all" ? "" : scope} onChange={(e) => setScope(e.target.value)}>
+                  {scope === "all" && <option value="" disabled>{L("মৌসুম বাছুন", "Pick season")}</option>}
+                  {seasons.map((x, k) => <option key={x.id} value={x.id}>{L(`মৌসুম ${x.season || N(k + 1)}`, `Season ${x.season || k + 1}`)}</option>)}
+                </select>
+              </label>
+            </div>
+          )}
+          {(() => { const its = scope === id ? items : other[scope] || null; return <><TourSummary items={its} names={names} /><Leaderboard key={scope} items={its} names={names} /></>; })()}
         </div>
       )}
       {tab === "teams" && (
@@ -1557,6 +1569,81 @@ function DeleteButton({ label, warn, onYes, confirmText }) {
   );
 }
 
+
+// ═════════ টুর্নামেন্টের খুঁটিনাটি: মোট হিসাব আর রেকর্ড ═════════
+function TourSummary({ items, names }) {
+  const { L, N, lang } = useL();
+  const S = useMemo(() => {
+    if (!items?.length) return null;
+    const o = { m: 0, runs: 0, wk: 0, f4: 0, f6: 0, legal: 0, ex: 0, f50: 0, ducks: 0, batFirst: 0, chase: 0, ties: 0, inns: [], hs: null, bb: null, winR: null, winW: null };
+    for (const { m, st } of items) {
+      if (!st?.inns?.length) continue;
+      o.m++;
+      const tn = (side) => (side === "a" ? m.a : m.b)?.name || "";
+      const maxW = Math.max(1, (m.settings?.players || 11) - 1);
+      st.inns.slice(0, 2).forEach((inn, i) => {
+        o.runs += inn.runs; o.wk += inn.wkts; o.legal += inn.legal || 0; o.ex += ["wd", "nb", "b", "lb", "pen"].reduce((t, k) => t + (inn.extras?.[k] || 0), 0);
+        o.inns.push({ team: tn(inn.bat), vs: tn(inn.bat === "a" ? "b" : "a"), r: inn.runs, w: inn.wkts, ov: inn.oversTxt, m: m.id, out: inn.wkts >= maxW, chaseWon: i === 1 && st.result?.winner === inn.bat });
+        for (const b of inn.batters) {
+          o.f4 += b.f4 || 0; o.f6 += b.f6 || 0;
+          if (b.r >= 50) o.f50++;
+          if (b.r === 0 && b.out) o.ducks++;
+          if (!o.hs || b.r > o.hs.r || (b.r === o.hs.r && b.b < o.hs.b)) o.hs = { id: b.id, r: b.r, b: b.b, no: !b.out, m: m.id, vs: tn(inn.bat === "a" ? "b" : "a") };
+        }
+        for (const w of inn.bowlers) if (w.w && (!o.bb || w.w > o.bb.w || (w.w === o.bb.w && w.r < o.bb.r))) o.bb = { id: w.id, w: w.w, r: w.r, ov: w.oversTxt, m: m.id, vs: tn(inn.bat) };
+      });
+      const res = st.result;
+      if (res?.tie) o.ties++;
+      else if (res?.winner) {
+        const first = st.inns[0]?.bat;
+        if (res.winner === first) o.batFirst++; else o.chase++;
+        const w = { team: tn(res.winner), vs: tn(res.winner === "a" ? "b" : "a"), margin: res.margin, m: m.id };
+        if (res.by === "runs" && (!o.winR || res.margin > o.winR.margin)) o.winR = w;
+        if (res.by === "wkts" && (!o.winW || res.margin > o.winW.margin)) o.winW = w;
+      }
+    }
+    const done = o.inns.filter((x) => !x.chaseWon);
+    o.high = [...o.inns].sort((a, b) => b.r - a.r)[0];
+    o.low = [...done].sort((a, b) => a.r - b.r)[0];
+    return o;
+  }, [items]);
+  if (!S || !S.m) return null;
+  const rr = S.legal ? (S.runs * 6) / S.legal : 0;
+  const tiles = [[N(S.m), L("ম্যাচ", "Matches")], [N(S.runs), L("রান", "Runs")], [N(S.wk), L("উইকেট", "Wickets")], [N(S.f6), L("ছক্কা", "Sixes")], [N(S.f4), L("চার", "Fours")],
+    [N(rr.toFixed(2)), L("গড় রান রেট", "Run rate")], [N(S.f50), L("পঞ্চাশোর্ধ্ব ইনিংস", "50+ scores")], [N(S.ex), L("অতিরিক্ত রান", "Extras")], [N(S.ducks), L("শূন্য রানে আউট", "Ducks")]];
+  const recs = [
+    S.high && [L("দলের সর্বোচ্চ সংগ্রহ", "Highest total"), `${N(S.high.r)}/${N(S.high.w)}`, L(`${S.high.team} · বিপক্ষে ${S.high.vs} · ${N(S.high.ov)} ওভার`, `${S.high.team} v ${S.high.vs} · ${S.high.ov} ov`), S.high.m],
+    S.low && [L("দলের সর্বনিম্ন সংগ্রহ", "Lowest total"), `${N(S.low.r)}/${N(S.low.w)}`, L(`${S.low.team} · বিপক্ষে ${S.low.vs} · ${N(S.low.ov)} ওভার`, `${S.low.team} v ${S.low.vs} · ${S.low.ov} ov`), S.low.m],
+    S.hs && [L("ব্যক্তিগত সর্বোচ্চ", "Highest individual score"), `${N(S.hs.r)}${S.hs.no ? "*" : ""}`, L(`${names[S.hs.id] || ""} · ${N(S.hs.b)} বলে · বিপক্ষে ${S.hs.vs}`, `${names[S.hs.id] || ""} · ${S.hs.b} balls v ${S.hs.vs}`), S.hs.m, S.hs.id],
+    S.bb && [L("এক ইনিংসে সেরা বোলিং", "Best bowling figures"), `${N(S.bb.w)}/${N(S.bb.r)}`, L(`${names[S.bb.id] || ""} · ${N(S.bb.ov)} ওভারে · বিপক্ষে ${S.bb.vs}`, `${names[S.bb.id] || ""} · ${S.bb.ov} ov v ${S.bb.vs}`), S.bb.m, S.bb.id],
+    S.winR && [L("সবচেয়ে বড় জয় (রানে)", "Biggest win (runs)"), L(`${N(S.winR.margin)} রান`, `${S.winR.margin} runs`), L(`${S.winR.team} · বিপক্ষে ${S.winR.vs}`, `${S.winR.team} v ${S.winR.vs}`), S.winR.m],
+    S.winW && [L("সবচেয়ে বড় জয় (উইকেটে)", "Biggest win (wickets)"), L(`${N(S.winW.margin)} উইকেট`, `${S.winW.margin} wkts`), L(`${S.winW.team} · বিপক্ষে ${S.winW.vs}`, `${S.winW.team} v ${S.winW.vs}`), S.winW.m],
+  ].filter(Boolean);
+  const dec = S.batFirst + S.chase;
+  void lang;
+  return (
+    <div className="lc-ts">
+      <div className="card lc-ts-g">{tiles.map(([v, l]) => <div key={l}><b>{v}</b><small>{l}</small></div>)}</div>
+      {dec > 0 && (
+        <div className="card lc-ts-bar">
+          <div className="lc-ts-bh"><span><i className="dot a" />{L("আগে ব্যাট করে জয়", "Won batting first")}: <b>{N(S.batFirst)}</b></span><span><i className="dot b" />{L("তাড়া করে জয়", "Won chasing")}: <b>{N(S.chase)}</b></span></div>
+          <div className="lc-ts-track"><i style={{ width: `${(S.batFirst * 100) / dec}%` }} /></div>
+        </div>
+      )}
+      <div className="card lc-ts-rec">
+        <div className="lc-lb-h"><b>{L("রেকর্ড", "Records")}</b></div>
+        {recs.map(([l, v, sub, mid, pid]) => (
+          <button key={l} className="lc-ts-r" onClick={() => lgo(pid ? `/local/p/${pid}` : `/local/m/${mid}`)}>
+            {pid ? <Pic kind="player" id={pid} name={names[pid]} size={36} /> : <i className="lc-ts-ic" aria-hidden="true">{/জয়|win/i.test(l) ? <svg viewBox="0 0 24 24"><path d="M7 4h10v4a5 5 0 0 1-10 0V4Z" /><path d="M7 6H4.5a2.5 2.5 0 0 0 2.6 3M17 6h2.5a2.5 2.5 0 0 1-2.6 3M12 13v4M8.5 20h7" /></svg> : <svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6" /></svg>}</i>}
+            <span className="lc-lb-n"><small className="muted">{l}</small><b>{sub}</b></span>
+            <span className="lc-lb-v">{v}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // ═════════ র‍্যাংকিং: সেরা তিনজন মঞ্চে (পোডিয়াম), পাশে পুরো তালিকা ═════════
 const MEDAL = ["gold", "silver", "bronze"];
 export function Leaderboard({ items, names }) {
@@ -1591,7 +1678,10 @@ export function Leaderboard({ items, names }) {
       case "bavg": return L(`${N(x.w)} উইকেট · ${N(x.o)} ওভার`, `${x.w} wkts · ${x.o} ov`);
       case "dots": return L(`${N(x.o)} ওভার · ${N(Math.round(x.pct))}% ডট`, `${x.o} ov · ${Math.round(x.pct)}% dots`);
       case "md": return L(`${N(x.o)} ওভার`, `${x.o} overs`);
-      case "ct": return L(`${N(x.m)} ম্যাচ`, `${x.m} matches`);
+      case "ct": case "st": case "ro": return L(`${N(x.m)} ম্যাচ`, `${x.m} matches`);
+      case "mat": return L(`${N(x.r)} রান · ${N(x.w)} উইকেট`, `${x.r} runs · ${x.w} wkts`);
+      case "f30": return L(`${N(x.inns)} ইনিংস · ${N(x.r)} রান`, `${x.inns} inns · ${x.r} runs`);
+      case "w3": case "bsr": return L(`${N(x.w)} উইকেট · ${N(x.o)} ওভার`, `${x.w} wkts · ${x.o} ov`);
       case "dis": return L(`ক্যাচ ${N(x.ct)} · স্টাম্পিং ${N(x.st)} · রান আউট ${N(x.ro)}`, `ct ${x.ct} · st ${x.st} · ro ${x.ro}`);
       default: return "";
     }
@@ -1682,5 +1772,101 @@ function NewSeasonSheet({ t, n, onClose, toast }) {
         <button className="btn block lc-mt" disabled={busy || !name.trim()} onClick={save}>{busy ? "…" : L(`মৌসুম ${name || N(n + 1)} খুলুন`, `Create season ${name || n + 1}`)}</button>
       </div>
     </div>
+  );
+}
+
+// ═════════ খোঁজ: ক্লাব, টুর্নামেন্ট (SPL-এর মতো ছোট নামেও), খেলোয়াড় ═════════
+let SRCH = null;
+const srchData = () => (SRCH ||= Promise.all([
+  sb.from("lc_teams").select("id,name,place").eq("hidden", false).limit(2000).then(okr),
+  sb.from("lc_tournaments").select("id,name,season,series,place,created_at").eq("hidden", false).order("created_at", { ascending: false }).limit(1000).then(okr),
+  sb.from("lc_players").select("id,name").limit(5000).then(okr),
+  sb.from("lc_team_players").select("player_id,team_id").limit(20000).then(okr),
+]).then(([teams, tours, players, tp]) => {
+  const tName = Object.fromEntries(teams.map((t) => [t.id, t.name]));
+  const of = {};
+  for (const r of tp) (of[r.player_id] ||= []).push(tName[r.team_id]);
+  const seen = new Set();
+  const series = tours.filter((t) => { const k = t.series || t.id; if (seen.has(k)) return false; seen.add(k); return true; });
+  const n = (s) => tours.filter((t) => (t.series || t.id) === (s.series || s.id)).length;
+  return { teams, tours: series.map((t) => ({ ...t, seasons: n(t) })), players: players.map((p) => ({ ...p, teams: (of[p.id] || []).filter(Boolean) })) };
+}).catch((e) => { SRCH = null; throw e; }));
+
+// বাংলায় লেখা নাম, খেলোয়াড়ের নাম ইংরেজিতে: স্বরবর্ণ বাদ দিয়ে ব্যঞ্জনের কাঠামো মেলানো (তন্ময় → tnm ↔ Tonmoy → tnm)
+const skel = (x) => x.replace(/[aeiouy]/g, "").replace(/(.)\1+/g, "$1");
+// দুটো শব্দে বড়জোর একটা অক্ষরের তফাত (বদল, বাড়তি বা কম)
+const lev1 = (a, b) => {
+  if (a.length > b.length) [a, b] = [b, a];
+  let i = 0; while (i < a.length && a[i] === b[i]) i++;
+  return a.length === b.length ? a.slice(i + 1) === b.slice(i + 1) : a.slice(i) === b.slice(i + 1);
+};
+function bnMatch(q, names, bnSound, soundOf) {
+  if (!/[ঀ-৿]/.test(q) || !bnSound) return null;
+  const qs = q.trim().split(/\s+/).map((w) => skel(bnSound(w))).filter((w) => w.length >= 2);
+  if (!qs.length) return null;
+  let best = null;
+  for (const n of names) {
+    const ws = (n || "").toLowerCase().split(/\s+/).map((w) => skel(soundOf(w)));
+    let worst = 0;
+    for (const x of qs) {
+      let b = null;
+      for (const w of ws) {
+        if (w === x) b = Math.min(b ?? 9, 5);
+        else if (x.length >= 3 && w.startsWith(x)) b = Math.min(b ?? 9, 5.5);
+        else if (w.length >= 3 && Math.abs(w.length - x.length) <= 1 && lev1(w, x)) b = Math.min(b ?? 9, 6);
+      }
+      if (b == null) { worst = null; break; }
+      worst = Math.max(worst, b);
+    }
+    if (worst != null) best = Math.min(best ?? 99, worst);
+  }
+  return best;
+}
+export function LocalSearch({ q, score, bnSound, soundOf }) {
+  const { L, N } = useL();
+  const [d, setD] = useState(null);
+  useEffect(() => { srchData().then(setD).catch(() => setD(false)); }, []);
+  const res = useMemo(() => {
+    if (!d || q.trim().length < 2) return null;
+    const pick = (list, names, max) => list.map((x) => [x, score(q, names(x)) ?? bnMatch(q, names(x), bnSound, soundOf)]).filter(([, s]) => s != null).sort((a, b) => a[1] - b[1]).slice(0, max).map(([x]) => x);
+    return {
+      tours: pick(d.tours, (t) => [t.name, tourShort(t.name)], 5),
+      teams: pick(d.teams, (t) => [t.name], 6),
+      players: pick(d.players, (p) => [p.name], 10),
+    };
+  }, [d, q, score, bnSound, soundOf]);
+  if (!res || (!res.tours.length && !res.teams.length && !res.players.length)) return null;
+  // খোঁজের পাতার ইতিহাস-ধাপের জায়গায় নতুন পাতা (পেছনে গেলে আগের পাতায়)
+  const go = (path) => lgo(path, !!history.state?.sheet);
+  return (
+    <>
+      {res.tours.length > 0 && <>
+        <div className="lg-h">{L("ক্রিকেট টুর্নামেন্ট", "Cricket tournaments")}</div>
+        <div className="card">{res.tours.map((t) => (
+          <button key={t.id} className="s-row" onClick={() => go(`/local/t/${t.id}`)}>
+            <Pic kind="tour" id={t.id} name={t.name} size={32} />
+            <span className="s-txt"><b>{t.name}</b><small className="muted">{[tourShort(t.name) !== t.name ? tourShort(t.name) : null, t.seasons > 1 ? L(`${N(t.seasons)} মৌসুম`, `${t.seasons} seasons`) : null, t.place].filter(Boolean).join(" · ")}</small></span>
+          </button>
+        ))}</div>
+      </>}
+      {res.teams.length > 0 && <>
+        <div className="lg-h">{L("ক্রিকেট দল ও ক্লাব", "Cricket teams & clubs")}</div>
+        <div className="card">{res.teams.map((t) => (
+          <button key={t.id} className="s-row" onClick={() => go(`/local/team/${t.id}`)}>
+            <Pic kind="team" id={t.id} name={t.name} size={32} />
+            <span className="s-txt"><b>{t.name}</b>{t.place && <small className="muted">{t.place}</small>}</span>
+          </button>
+        ))}</div>
+      </>}
+      {res.players.length > 0 && <>
+        <div className="lg-h">{L("ক্রিকেট খেলোয়াড়", "Cricket players")}</div>
+        <div className="card">{res.players.map((p) => (
+          <button key={p.id} className="s-row" onClick={() => go(`/local/p/${p.id}`)}>
+            <Pic kind="player" id={p.id} name={p.name} size={36} />
+            <span className="s-txt"><b>{p.name}</b>{p.teams.length > 0 && <small className="muted">{p.teams.join(", ")}</small>}</span>
+          </button>
+        ))}</div>
+      </>}
+    </>
   );
 }

@@ -5424,7 +5424,10 @@ function SearchSheet({ comps, teams, onClose }) {
     teams: pick(teams, (t) => [...teamAliases(t), t.tla, ...(NICK[t.id] || [])], 8),
     players: pick(players, (r) => r.names, 8),
   };
-  const empty = res && !res.comps.length && !res.teams.length && !res.players.length;
+  // ক্রিকেটে থাকলে ক্রিকেটের ফল আগে; ফুটবলে থাকলে পরে
+  const cricket = typeof location !== "undefined" && location.pathname.startsWith("/local");
+  const cr = query.length >= 2 && !DEMO && <Suspense fallback={null}><LocalSearch q={query} score={nameScore} bnSound={bnSound} soundOf={soundOf} /></Suspense>;
+  const empty = res && !res.comps.length && !res.teams.length && !res.players.length && !cricket;
   // খেলোয়াড়ের ছবি: টাইপ থামলে একবারে আনা
   const [, bump] = useState(0);
   const pids = (res?.players || []).map((r) => r.player_id).filter((x) => !(x in photoMemo)).join(",");
@@ -5440,7 +5443,7 @@ function SearchSheet({ comps, teams, onClose }) {
         <button className="back" onClick={onClose} aria-label="back">←</button>
         <div className="search-box">
           <SearchIcon width={18} height={18} />
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={bn ? "লিগ, দল বা যেকোনো খেলোয়াড় খুঁজুন" : "Search leagues, teams, any player"} enterKeyHint="search" />
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={cricket ? (bn ? "ক্লাব, টুর্নামেন্ট বা খেলোয়াড় খুঁজুন" : "Search clubs, tournaments, players") : bn ? "লিগ, দল বা যেকোনো খেলোয়াড় খুঁজুন" : "Search leagues, teams, any player"} enterKeyHint="search" />
           {q && <button className="search-x" onClick={() => setQ("")} aria-label="clear">×</button>}
         </div>
       </div>
@@ -5456,6 +5459,7 @@ function SearchSheet({ comps, teams, onClose }) {
             })}</div>
           </>
         )}
+        {cricket && cr}
         {empty && <div className="card empty">{bn ? "কিছু পাওয়া যায়নি। অন্য বানানে বা ইংরেজিতে লিখে দেখুন।" : "Nothing found. Try another spelling."}</div>}
         {res && [["comps", res.comps.top], ["teams", res.teams.top], ["players", res.players.top]].filter(([k]) => res[k].length).sort((x, y) => x[1] - y[1]).map(([k]) => (
           <Fragment key={k}>{k === "comps" ? (<>
@@ -5487,6 +5491,7 @@ function SearchSheet({ comps, teams, onClose }) {
         
           </>)}</Fragment>
         ))}
+        {!cricket && cr}
       </div>
     </div>
   );
@@ -6660,6 +6665,7 @@ const InfoPage = lazyPick(() => import("./Info.jsx"), "InfoPage");
 const LocalPage = lazyPick(() => import("./Local.jsx"), "LocalPage");
 const LocalProfileCard = lazyPick(() => import("./Local.jsx"), "LocalProfileCard");
 const ClaimSheet = lazyPick(() => import("./Local.jsx"), "ClaimSheet");
+const LocalSearch = lazyPick(() => import("./Local.jsx"), "LocalSearch");
 
 export default function App() {
   // হোম ছাড়া অন্য পাতায় খুললেও স্প্ল্যাশ বেশিক্ষণ না থাকে
