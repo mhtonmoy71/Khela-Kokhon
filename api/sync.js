@@ -259,9 +259,9 @@ async function fetchScorers(c, key) {
     catch (e) { if (limit === 20 || / 429 /.test(e.message)) throw e; } // সীমা ছাড়ালে ছোট limit-এ আবার চেষ্টা নয়
   }
 }
-async function syncScorers(key) {
+async function syncScorers(key, codes = COMPETITIONS) {
   const out = {};
-  await Promise.all(COMPETITIONS.map(async (c) => {
+  await Promise.all(codes.map(async (c) => {
     try {
       const d = await fetchScorers(c, key);
       const rows = (d.scorers || []).filter((r) => r.player?.id);
@@ -282,6 +282,14 @@ async function syncScorers(key) {
     } catch (e) { out[c] = "error: " + String(e.message || e).slice(0, 80); }
   }));
   return { mode: "scorers", ...out };
+}
+
+// খেলা শেষ হওয়া লিগের গোলদাতা সাথে সাথে (live.js ডাকে; দিনে একবারের হালনাগাদের অপেক্ষা নয়)
+export async function refreshScorers(codes) {
+  const key = process.env.FD_KEY;
+  const list = (codes || []).filter((c) => COMPETITIONS.includes(c));
+  if (!key || !list.length) return {};
+  return syncScorers(key, list);
 }
 
 export async function runSync(mode = "full") {
