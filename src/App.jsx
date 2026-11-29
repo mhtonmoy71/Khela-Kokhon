@@ -4355,14 +4355,16 @@ function findPlayer(q, scorers, teams) {
   // ৩ক) পত্রিকার বাংলা নাম হুবহু (পুরো নাম বা নামের শেষ অংশ, বিভক্তিসহ: এমবাপ্পের, কোর্তোয়ার)
   // পুরো নাম মিললে সে-ই; শুধু শেষ অংশ মিললে (মার্তিনেজ) যার গোল বেশি
   let byKey = null;
+  // প্রশ্নের সাধারণ শব্দ কারও নাম হিসেবে নয় ("কারা গোল করেছে"-এর "কারা" ≠ র‍্যাপিড ভিয়েনার Kara)
+  const stop0 = new Set([...ASK_STOP, ...ASK_STOP_EXTRA, ...Object.values(W).flat(), "কারা", "কে", "কী", "কি", "কবে", "কত", "কোন", "কোথায়", "কেমন", "আর", "সব", "দল", "খেলা", "মাঠ", "জয়", "হার", "গোল", "ম্যাচ"].map(norm));
   for (const r of people) {
     // API-Football-এর খেলোয়াড় (সৌদি, এমএলএস…): বাংলা নাম তালিকা বা উচ্চারণ থেকে
     const bnName = PLAYER_BN[r.player_name] || (r.player_id >= 10000000 ? bnPlayer(r.player_name, "bn") : null);
-    if (!bnName) continue;
+    if (!bnName || stop0.has(norm(bnName))) continue;
     if (bnNameIn(q, norm(bnName))) return r;
     const parts = norm(bnName).split(" ");
     const key = parts.length > 1 ? parts.slice(1).join(" ") : parts[0];
-    if (key.length >= 3 && bnNameIn(q, key) && (!byKey || (goalsOf[r.player_id] || 0) > (goalsOf[byKey.player_id] || 0))) byKey = r;
+    if (key.length >= 3 && !stop0.has(key) && bnNameIn(q, key) && (!byKey || (goalsOf[r.player_id] || 0) > (goalsOf[byKey.player_id] || 0))) byKey = r;
   }
   if (byKey) return byKey;
   // ৩) বাংলা শব্দ → কঙ্কাল মিলিয়ে
@@ -4973,9 +4975,14 @@ async function answer(raw, teams, lang, ctx = {}, favIds = []) {
   // ম্যাচের পুরো সারাংশ: আগের উত্তরে প্রস্তাব দেওয়া ম্যাচে "হ্যাঁ", অথবা সরাসরি "রিয়ালের ম্যাচের সারাংশ"
   const sayYes = ctx.offer && !ids.length && !comp && q.split(" ").length <= 5 && has(q, AW.yes);
   const askSum = has(q, AW.summary) && !is("help");
-  if (sayYes || (askSum && (one || (!ids.length && !comp && ctx.offer)))) {
+  if (sayYes || (askSum && (one || ids.length === 2 || (!ids.length && !comp && ctx.offer)))) {
     let m = null;
-    if (one && !sayYes) m = await recentMatch(one);
+    if (ids.length === 2 && !sayYes) {
+      // দুই দল: তাদের মধ্যে চলতি বা সবশেষ শেষ হওয়া ম্যাচ ("রিয়াল বনাম আলাভেস ম্যাচের সারাংশ")
+      const [a, b] = ids;
+      const [nx] = await withLive((await getTeamMatches([a], { upcoming: true, limit: 10 })).filter((x) => [x.home_id, x.away_id].includes(b)));
+      m = nx && isLive(nx) ? nx : (await getTeamMatches([a], { upcoming: false, limit: 60 })).find((x) => [x.home_id, x.away_id].includes(b)) || null;
+    } else if (one && !sayYes) m = await recentMatch(one);
     else m = (await withLive(await getMatchesByIds([ctx.offer])))[0] || null;
     const tid = one || ctx.ids?.[0];
     if (!m) return done({ text: bn ? `${tid ? poss(nm(tid), "bn") + " " : ""}সাম্প্রতিক কোনো ম্যাচ পাওয়া যায়নি।` : "No recent match found.", matches: [] }, tid ? [tid] : [], null);
