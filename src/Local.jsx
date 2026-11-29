@@ -185,7 +185,10 @@ function LocalHome({ user, goProfile, toast }) {
             <button className="btn" onClick={() => (user ? lgo("/local/new") : goProfile())}>{L("ম্যাচ শুরু করুন", "Start a match")}</button>
             <button className="btn ghost" onClick={() => (user ? lgo("/local/new-tournament") : goProfile())}>{L("টুর্নামেন্ট খুলুন", "New tournament")}</button>
           </div>
-          <button className="link lc-code-l" onClick={() => setJoinOpen((x) => !x)}>{L("দল বা টুর্নামেন্টের কোড আছে?", "Have a team or tournament code?")}</button>
+          <div className="lc-hero-links">
+            <button className="link lc-code-l" onClick={() => setJoinOpen((x) => !x)}>{L("দল বা টুর্নামেন্টের কোড আছে?", "Have a team or tournament code?")}</button>
+            {user && <button className="link lc-code-l" onClick={() => lgo("/local/score")}>{L("আমার ম্যাচ ও স্কোর →", "My matches →")}</button>}
+          </div>
           {joinOpen && (
             <form className="lc-code" onSubmit={go}>
               <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder={L("কোড, যেমন K7P2QM", "Code, e.g. K7P2QM")} maxLength={8} autoFocus autoCapitalize="characters" />

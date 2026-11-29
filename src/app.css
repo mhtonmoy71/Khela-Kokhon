@@ -1802,3 +1802,4 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .lc-big-ic svg { width: 24px; height: 24px; }
 .lc-mc-wrap { display: grid; gap: 6px; }
 .lc-mc-go { height: 38px; }
+.lc-hero-links { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
