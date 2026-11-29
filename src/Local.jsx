@@ -32,7 +32,7 @@ export const lc = {
       .order("scheduled_at", { ascending: true, nullsFirst: false }).limit(200).then(okr);
   },
   live: () => sb.from("lc_matches").select(M_SEL).eq("status", "live").eq("hidden", false).order("updated_at", { ascending: false }).limit(30).then(okr),
-  recent: () => sb.from("lc_matches").select(M_SEL).eq("status", "done").eq("hidden", false).order("updated_at", { ascending: false }).limit(20).then(okr),
+  recent: () => sb.from("lc_matches").select(M_SEL).eq("status", "done").eq("hidden", false).order("scheduled_at", { ascending: false, nullsFirst: false }).order("updated_at", { ascending: false }).limit(10).then(okr),
   match: (id) => sb.from("lc_matches").select(M_SEL).eq("id", id).maybeSingle().then(okr),
   balls: (id) => sb.from("lc_balls").select("seq,data").eq("match_id", id).order("seq").then(okr),
   ballsOf: async (ids) => {
@@ -49,7 +49,7 @@ export const lc = {
   team: (id) => sb.from("lc_teams").select("*").eq("id", id).maybeSingle().then(okr),
   teamByCode: (code) => sb.from("lc_teams").select("*").eq("code", String(code).toUpperCase().trim()).maybeSingle().then(okr),
   members: (tid) => sb.from("lc_team_players").select("player:lc_players(id,name,user_id)").eq("team_id", tid).then(okr).then((r) => r.map((x) => x.player).filter(Boolean)),
-  teamMatches: (tid) => sb.from("lc_matches").select(M_SEL).or(`team_a.eq.${tid},team_b.eq.${tid}`).eq("hidden", false).order("created_at", { ascending: false }).limit(30).then(okr),
+  teamMatches: (tid) => sb.from("lc_matches").select(M_SEL).or(`team_a.eq.${tid},team_b.eq.${tid}`).eq("hidden", false).order("scheduled_at", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).limit(60).then(okr),
   tours: () => sb.from("lc_tournaments").select("*").eq("hidden", false).order("created_at", { ascending: false }).limit(100).then(okr),
   tourCounts: (ids) => ids.length ? sb.from("lc_matches").select("tournament_id,status").in("tournament_id", ids).then(okr) : Promise.resolve([]),
   seasons: (t) => (t?.series ? sb.from("lc_tournaments").select("id,name,season,created_at").eq("series", t.series).order("created_at").then(okr) : Promise.resolve(t ? [t] : [])),
@@ -271,6 +271,8 @@ function LocalHome({ user, goProfile, toast }) {
   const [err, setErr] = useState(null);
   const [code, setCode] = useState("");
   const [joinOpen, setJoinOpen] = useState(false);
+  const [recent, setRecent] = useState(null);
+  useEffect(() => { lc.recent().then(setRecent).catch(() => setRecent([])); }, []);
   useEffect(() => {
     let a = true;
     setList(null);
@@ -322,6 +324,12 @@ function LocalHome({ user, goProfile, toast }) {
           </div>
         )}
       </div>
+      {!liveOn && recent?.length > 0 && (
+        <div className="sec">
+          <div className="sec-h"><h2>{L("সাম্প্রতিক ফল", "Recent results")}</h2></div>
+          <div className="card lc-grp">{recent.filter((m) => !(shown || []).some((x) => x.id === m.id)).map((m) => <LcRow key={m.id} m={m} dated />)}</div>
+        </div>
+      )}
       <div className="sec lc-links">
         <button className="card lc-link" onClick={() => lgo("/local/stats")}><TrophyIcon /><span>{L("র‍্যাংকিং", "Rankings")}</span></button>
         <button className="card lc-link" onClick={() => (user ? lgo("/local/score") : goProfile())}><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2.5" /><path d="M9 4V2.8h6V4M9 12.5h6M12 9.5v6" /></svg><span>{L("আমার ম্যাচ ও স্কোর", "My matches")}</span></button>
@@ -365,7 +373,7 @@ function TourGroups({ list }) {
   );
 }
 // এক ম্যাচের সারি: দুই দল আর স্কোর, ডানে অবস্থা
-function LcRow({ m }) {
+function LcRow({ m, dated }) {
   const { L, N, lang } = useL();
   const s = m.summary || {};
   const res = s.res ? resultText(s.res, (x) => tName(x === "a" ? m.a : m.b), lang) : "";
@@ -383,7 +391,7 @@ function LcRow({ m }) {
     <button className="lc-row" onClick={() => lgo(`/local/m/${m.id}`)}>
       <span className="lc-row-st">
         {m.status === "live" ? <span className="lc-live">{L("লাইভ", "LIVE")}</span>
-          : m.status === "done" ? <span className="lc-done">{L("শেষ", "FT")}</span>
+          : m.status === "done" ? (dated && m.scheduled_at ? <span className="lc-done">{new Date(m.scheduled_at).toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka", day: "numeric", month: "short" })}</span> : <span className="lc-done">{L("শেষ", "FT")}</span>)
           : m.status === "abandoned" ? <span className="lc-done">{L("পরিত্যক্ত", "ABD")}</span>
           : <span className="muted">{m.scheduled_at ? new Date(m.scheduled_at).toLocaleTimeString(lang === "bn" ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka", hour: "numeric", minute: "2-digit" }) : ""}</span>}
         {m.stage && <small className="muted">{m.stage}</small>}
