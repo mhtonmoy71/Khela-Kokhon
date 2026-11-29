@@ -4974,6 +4974,9 @@ async function answer(raw, teams, lang, ctx = {}, favIds = []) {
   }
 
   // বাকি সব (পরের খেলা, শেষ ফল, খেলোয়াড়, দিন): আগের নিয়মে; প্রসঙ্গ থেকে দল এলে সেটা দিয়ে
+  // সারাংশের প্রস্তাবের জন্য দলের সাম্প্রতিক ম্যাচ, মূল উত্তরের সাথে একসাথে আনা (আগে পরে আনত)
+  const fIds = fromCtx ? ids : findTeams(q, teams);
+  const offerP = fIds.length === 1 ? recentMatch(fIds[0], 3).catch(() => null) : Promise.resolve(null);
   const base = await answerBase(raw, teams, lang, fromCtx ? ids : null);
   if (base?.players?.length) {
     // খেলোয়াড়ের উত্তরের পরে: তার দল আর লিগ নিয়ে পরের প্রশ্ন
@@ -4984,11 +4987,10 @@ async function answer(raw, teams, lang, ctx = {}, favIds = []) {
     ].filter((x) => norm(x) !== q);
     return { ...base, chips: chips.length ? chips : followups([], null, teams, lang), ctx: { ids: tid ? [tid] : [], comp: null } };
   }
-  const fIds = fromCtx ? ids : findTeams(q, teams);
   const out = done(base, fIds, comp);
   // এক দলের প্রশ্নে: খেলা চলছে বা সদ্য শেষ হলে পুরো সারাংশের প্রস্তাব ("হ্যাঁ" বললেই আসবে)
   if (out && fIds.length === 1) {
-    const rm = await recentMatch(fIds[0], 3).catch(() => null);
+    const rm = await offerP;
     if (rm) {
       const me = fIds[0], opp = teamName(rm.home_id === me ? rm.away : rm.home, lang);
       const live = isLive(rm);
@@ -5059,7 +5061,9 @@ async function answerBase(raw, teams, lang, idsOverride) {
   const comp = findComp(q);
 
   // খেলোয়াড়ের নাম বা গোলদাতার প্রশ্ন আগে
-  const pa = idsOverride?.length ? null : await answerPlayer(q, teams, lang);
+  // দলের নাম আছে আর গোল/খেলোয়াড়ের কথা নেই ("রিয়ালের পরের খেলা"): খেলোয়াড় খোঁজা লাগে না (সব গোলদাতা আর স্কোয়াড আনতে ~২ সেকেন্ড)
+  const playerish = has(q, ["গোল", "অ্যাসিস্ট", "এসিস্ট", "খেলোয়াড়", "ক্যারিয়ার", "বনাম", "নাকি", "goal", "goals", "assist", "player", "career", "vs"]);
+  const pa = idsOverride?.length || (ids.length && !playerish) ? null : await answerPlayer(q, teams, lang);
   if (pa) return pa;
 
   // দুই দল: একে অপরের বিপক্ষে
