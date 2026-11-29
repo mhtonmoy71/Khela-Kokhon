@@ -30,6 +30,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   update lc_balls set data = replace(data::text, p_from::text, p_to::text)::jsonb where data::text like '%' || p_from::text || '%';
   update lc_matches set xi = replace(xi::text, p_from::text, p_to::text)::jsonb where xi::text like '%' || p_from::text || '%';
+  update lc_matches set card = replace(card::text, p_from::text, p_to::text)::jsonb where card is not null and card::text like '%' || p_from::text || '%';
   update lc_matches set potm = p_to where potm = p_from;
   insert into lc_team_players (team_id, player_id, added_by) select team_id, p_to, auth.uid() from lc_team_players where player_id = p_from on conflict do nothing;
   delete from lc_players where id = p_from;
