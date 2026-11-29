@@ -484,12 +484,13 @@ function MatchView({ id, user, goProfile, toast }) {
       {m.status !== "scheduled" && st && (
         <>
           <div className="mp-tabs afp-tabs" role="tablist">
-            {[["sum", m.status === "live" ? L("লাইভ", "Live") : L("সংক্ষেপ", "Summary")], ["card", L("স্কোরকার্ড", "Scorecard")], ["balls", L("ওভার ধরে", "Overs")]].map(([k, l]) => (
+            {[["sum", m.status === "live" ? L("লাইভ", "Live") : L("সংক্ষেপ", "Summary")], ["card", L("স্কোরকার্ড", "Scorecard")], ...(st.card ? [] : [["balls", L("ওভার ধরে", "Overs")]])].map(([k, l]) => (
               <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>
             ))}
           </div>
           {tab === "sum" && <Summary m={m} st={st} nm={nm} />}
           {tab === "card" && <Scorecard m={m} st={st} nm={nm} />}
+          {tab === "card" && st.card && <p className="sec muted lc-note">{L(`এই ম্যাচ অন্য অ্যাপ থেকে আনা স্কোরকার্ড${m.card?.src ? ` (${m.card.src})` : ""}; বল ধরে হিসাব নেই। "হিসাবের বাইরে" রান মূল স্কোরকার্ডেও কোনো ব্যাটারের নামে ছিল না।`, "Imported scorecard; no ball-by-ball data.")}</p>}
           {tab === "balls" && <BallByBall st={st} m={m} />}
         </>
       )}
@@ -625,7 +626,7 @@ function Scorecard({ m, st, nm }) {
                       <span><b>{N(b.r)}</b></span><span>{N(b.b)}</span><span>{N(b.f4)}</span><span>{N(b.f6)}</span><span>{N(b.sr.toFixed(1))}</span>
                     </div>
                   ))}
-                  <div className="lc-tr ex"><span>{L("অতিরিক্ত", "Extras")} <small className="muted">(wd {N(ex.wd)}, nb {N(ex.nb)}, b {N(ex.b)}, lb {N(ex.lb)}{ex.pen ? `, p ${N(ex.pen)}` : ""})</small></span><span><b>{N(inn.extrasTotal)}</b></span></div>
+                  <div className="lc-tr ex"><span>{L("অতিরিক্ত", "Extras")} <small className="muted">(wd {N(ex.wd)}, nb {N(ex.nb)}, b {N(ex.b)}, lb {N(ex.lb)}{ex.pen ? `, p ${N(ex.pen)}` : ""}{ex.other ? L(`, হিসাবের বাইরে ${N(ex.other)}`, `, unattributed ${ex.other}`) : ""})</small></span><span><b>{N(inn.extrasTotal)}</b></span></div>
                   <div className="lc-tr tot"><span>{L("মোট", "Total")}</span><span><b>{N(inn.runs)}/{N(inn.wkts)}</b></span><span className="muted">({N(inn.oversTxt)})</span></div>
                   {dnb.length > 0 && <div className="lc-dnb muted">{L("ব্যাট করেননি", "Did not bat")}: {dnb.map(nm).join(", ")}</div>}
                   {inn.fow.length > 0 && <div className="lc-dnb muted">{L("উইকেট পতন", "Fall of wickets")}: {inn.fow.map((f) => `${N(f.r)}/${N(f.w)} (${nm(f.id)}, ${N(f.over)})`).join(", ")}</div>}
@@ -1037,7 +1038,9 @@ function TourPage({ id, user, toast }) {
   if (t === null) return <Loading />;
   if (!t) return <><Back /><div className="sec"><div className="card empty">{L("টুর্নামেন্টটি পাওয়া যায়নি", "Tournament not found")}</div></div></>;
   const tById = Object.fromEntries((teams || []).map((x) => [x.team.id, x.team]));
-  const table = items && teams ? pointsTable(teams.map((x) => x.team.id), items) : null;
+  // পয়েন্ট টেবিলে শুধু লিগ/গ্রুপ পর্বের ম্যাচ (ফাইনাল, সেমিফাইনাল ইত্যাদি নয়)
+  const KO = /final|semi|quarter|eliminator|qualifier|knock|ফাইনাল|সেমি|কোয়ার্টার|এলিমিনেটর|কোয়ালিফায়ার/i;
+  const table = items && teams ? pointsTable(teams.map((x) => x.team.id), items.filter(({ m }) => !KO.test(m.stage || ""))) : null;
   const share = () => {
     const txt = L(`${t.name}: লাইভ স্কোর আর টেবিল খেলা কখন? অ্যাপে। কোড ${t.code}\n${location.origin}/local/t/${t.id}`, `${t.name} live on Khela Kokhon. Code ${t.code}`);
     if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else navigator.clipboard?.writeText(txt).then(() => toast(L("কপি হয়েছে", "Copied")));
