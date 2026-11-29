@@ -2122,3 +2122,21 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .lc-sgrp + .lc-sgrp { margin-top: 18px; }
 .lc-sgrp-h { display: flex; align-items: baseline; justify-content: space-between; font-size: 16px; font-weight: 800; margin: 0 2px 10px; }
 .lc-sgrp-h small { font-size: 12.5px; font-weight: 500; }
+/* ম্যাচসেরা */
+.lc-potm { position: relative; display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 18px; overflow: hidden;
+  background: linear-gradient(120deg, #fff6d9 0%, #ffe8a3 55%, #f9cf5f 100%); color: #3d2600; box-shadow: 0 6px 18px rgba(199,120,0,.18); }
+.lc-potm::after { content: ""; position: absolute; right: -30px; top: -40px; width: 140px; height: 140px; border-radius: 50%; background: rgba(255,255,255,.35); pointer-events: none; }
+.lc-potm-ph { position: relative; flex-shrink: 0; border-radius: 50%; padding: 3px; background: linear-gradient(135deg, #f7b733, #c27803); }
+.lc-potm-ph .lc-pic { border: 2px solid #fff; }
+.lc-potm-t { display: flex; flex-direction: column; min-width: 0; flex: 1; position: relative; z-index: 1; }
+.lc-potm-t small { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #9a5b00; }
+.lc-potm-t .link { text-align: left; color: inherit; }
+.lc-potm-t b { font-size: 17px; font-weight: 800; line-height: 1.25; }
+.lc-potm-t em { font-style: normal; font-size: 12.5px; color: #6b4a12; margin-top: 2px; }
+.lc-potm-e { position: relative; z-index: 1; font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 999px; background: rgba(255,255,255,.6); color: #6b3d00; }
+.lc-potm-sel { margin-top: 10px; }
+[data-theme="dark"] .lc-potm { background: linear-gradient(120deg, #3a2a08, #5a3f0c 60%, #7a5410); color: #fff3d1; box-shadow: none; }
+[data-theme="dark"] .lc-potm-t small { color: #f7c65a; }
+[data-theme="dark"] .lc-potm-t em { color: #e8d3a3; }
+[data-theme="dark"] .lc-potm::after { background: rgba(255,255,255,.06); }
+.lc-tag-potm { margin-left: 6px; background: linear-gradient(135deg, #ffe08a, #f7b733); color: #5a3400; }

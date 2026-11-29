@@ -519,11 +519,12 @@ export function leaders(items) {
 export function rankings(items) {
   const P = new Map();
   const g = (id) => {
-    if (!P.has(id)) P.set(id, { id, matches: 0, team: null, inns: 0, r: 0, b: 0, no: 0, f4: 0, f6: 0, hs: 0, hsNo: false, f30: 0, f50: 0, f100: 0, ducks: 0, bdots: 0,
+    if (!P.has(id)) P.set(id, { id, potm: 0, matches: 0, team: null, inns: 0, r: 0, b: 0, no: 0, f4: 0, f6: 0, hs: 0, hsNo: false, f30: 0, f50: 0, f100: 0, ducks: 0, bdots: 0,
       binns: 0, legal: 0, rc: 0, w: 0, md: 0, dots: 0, wd: 0, nb: 0, best: null, w3: 0, w5: 0, ct: 0, st: 0, ro: 0, innsList: [], bowlList: [] });
     return P.get(id);
   };
   for (const { m, st } of items) {
+    if (m.potm) g(m.potm).potm++;
     for (const side of ["a", "b"]) for (const id of m.xi?.[side] || []) { const x = g(id); x.matches++; x.team = side === "a" ? m.a || x.team : m.b || x.team; }
     for (const inn of st.inns) {
       for (const b of inn.batters) {
@@ -587,6 +588,7 @@ export function rankings(items) {
     { key: "dots", group: "bowl", bn: "সবচেয়ে বেশি ডট বল", en: "Most dot balls", list: top(bowl, (x) => x.dots, (x) => ({ o: ov(x.legal), pct: x.legal ? (x.dots * 100) / x.legal : 0 })) },
     { key: "md", group: "bowl", bn: "সবচেয়ে বেশি মেডেন", en: "Most maidens", list: top(bowl, (x) => x.md, (x) => ({ o: ov(x.legal) })) },
     { key: "ct", group: "field", bn: "সবচেয়ে বেশি ক্যাচ", en: "Most catches", list: top(all, (x) => x.ct, (x) => ({ m: x.matches })) },
+    { key: "potm", group: "all", bn: "সবচেয়ে বেশি ম্যাচসেরা", en: "Most player of the match", list: top(all, (x) => x.potm, (x) => ({ m: x.matches })) },
     { key: "mat", group: "all", bn: "সবচেয়ে বেশি ম্যাচ", en: "Most matches", list: top(all, (x) => x.matches, (x) => ({ r: x.r, w: x.w })) },
     { key: "f30", group: "bat", bn: "৩০+ রানের ইনিংস", en: "30+ scores", list: top(bat, (x) => x.f30 + x.f50 + x.f100, (x) => ({ inns: x.inns, r: x.r })) },
     { key: "w3", group: "bowl", bn: "৩+ উইকেটের ইনিংস", en: "3+ wicket hauls", list: top(bowl, (x) => x.w3 + x.w5, (x) => ({ w: x.w, o: ov(x.legal) })) },

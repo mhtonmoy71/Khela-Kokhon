@@ -439,7 +439,7 @@ function MatchView({ id, user, goProfile, toast }) {
         lastSeq.current = top?.seq ?? 0;
         setM(mm || false); setBalls(bb);
         if (mm) {
-          const ids = [...(mm.xi?.a || []), ...(mm.xi?.b || [])];
+          const ids = [...(mm.xi?.a || []), ...(mm.xi?.b || []), mm.potm].filter(Boolean);
           const missing = ids.filter((x) => !names[x]);
           if (missing.length) lc.players(ids).then((ps) => a && setNames(nameMap(ps)));
         }
@@ -512,6 +512,7 @@ function MatchView({ id, user, goProfile, toast }) {
               <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>
             ))}
           </div>
+          {(m.potm || (canAdmin && m.status === "done")) && <Potm m={m} st={st} nm={nm} canEdit={canAdmin && m.status === "done"} onSet={(pid) => setM({ ...m, potm: pid })} toast={toast} />}
           {tab === "sum" && <Summary m={m} st={st} nm={nm} />}
           {tab === "card" && <Scorecard m={m} st={st} nm={nm} />}
           {tab === "card" && st.card && <p className="sec muted lc-note">{L(`এই ম্যাচ অন্য অ্যাপ থেকে আনা স্কোরকার্ড${m.card?.src ? ` (${m.card.src})` : ""}; বল ধরে হিসাব নেই। "হিসাবের বাইরে" রান মূল স্কোরকার্ডেও কোনো ব্যাটারের নামে ছিল না।`, "Imported scorecard; no ball-by-ball data.")}</p>}
@@ -532,6 +533,53 @@ function MatchView({ id, user, goProfile, toast }) {
       )}
       {!user && m.status !== "done" && <div className="sec"><p className="muted lc-note">{L("স্কোরার হলে লগইন করুন।", "Scorer? Log in.")} <button className="link" onClick={goProfile}>{L("লগইন", "Log in")}</button></p></div>}
     </>
+  );
+}
+
+// ═════════ ম্যাচসেরা: ছবি, নাম, এই ম্যাচে কী করেছেন; ম্যাচের অ্যাডমিন বদলাতে পারেন ═════════
+function Potm({ m, st, nm, canEdit, onSet, toast }) {
+  const { L, N } = useL();
+  const [edit, setEdit] = useState(false);
+  const id = m.potm;
+  const line = (() => {
+    if (!id || !st) return "";
+    const out = [], bw = [];
+    for (const inn of st.inns) {
+      const b = inn.batters.find((x) => x.id === id);
+      if (b && (b.b || b.r)) out.push(L(`${N(b.r)}${b.out ? "" : "*"} (${N(b.b)} বল)`, `${b.r}${b.out ? "" : "*"} (${b.b})`));
+      const w = inn.bowlers.find((x) => x.id === id);
+      if (w && w.legal) bw.push(L(`${N(w.w)}/${N(w.r)} (${N(w.oversTxt)} ওভার)`, `${w.w}/${w.r} (${w.oversTxt} ov)`));
+    }
+    return [...out, ...bw].join(" · ");
+  })();
+  const team = id ? ((m.xi?.a || []).includes(id) ? m.a : (m.xi?.b || []).includes(id) ? m.b : null) : null;
+  const save = async (pid) => {
+    const { error } = await sb.from("lc_matches").update({ potm: pid || null }).eq("id", m.id);
+    if (error) return toast(L("বদলানো গেল না", "Couldn't save"));
+    onSet(pid || null); setEdit(false); toast(L("ম্যাচসেরা ঠিক হলো", "Player of the match saved"));
+  };
+  return (
+    <div className="sec">
+      {id ? (
+        <div className="lc-potm">
+          <span className="lc-potm-ph"><Pic kind="player" id={id} name={nm(id)} size={58} /></span>
+          <span className="lc-potm-t">
+            <small>{L("ম্যাচসেরা", "Player of the match")}</small>
+            <button className="link" onClick={() => lgo(`/local/p/${id}`)}><b>{nm(id)}</b></button>
+            <em>{[team?.name, line].filter(Boolean).join(" · ")}</em>
+          </span>
+          {canEdit && <button className="lc-potm-e" onClick={() => setEdit((x) => !x)} aria-label={L("বদলান", "Change")}>{L("বদলান", "Change")}</button>}
+        </div>
+      ) : canEdit && !edit ? <button className="btn ghost block" onClick={() => setEdit(true)}>{L("ম্যাচসেরা বাছুন", "Pick player of the match")}</button> : null}
+      {edit && (
+        <label className="field lc-potm-sel"><span>{L("ম্যাচসেরা", "Player of the match")}</span>
+          <select value={id || ""} onChange={(e) => save(e.target.value)}>
+            <option value="">{L("কেউ না", "None")}</option>
+            {[["a", m.a], ["b", m.b]].map(([sd, t]) => <optgroup key={sd} label={t?.name || ""}>{(m.xi?.[sd] || []).map((pid) => <option key={pid} value={pid}>{nm(pid)}</option>)}</optgroup>)}
+          </select>
+        </label>
+      )}
+    </div>
   );
 }
 
@@ -1267,6 +1315,7 @@ function PlayerPage({ id, user, toast }) {
   const inF = (m) => teamF === "all" || (teamF.startsWith("t:") ? "t:" + serOf(m) === teamF : teamOf(m)?.id === teamF);
   const shown = items ? items.filter(({ m }) => inF(m)) : null;
   const s = shown ? playerStats(id, shown) : null;
+  const nPotm = shown ? shown.filter(({ m }) => m.potm === id).length : 0;
   // ফর্ম: শেষ ১০ ইনিংস (পুরোনো থেকে নতুন), আউটের ধরন
   const form = shown ? (() => {
     const bat = [], outs = {};
@@ -1285,6 +1334,7 @@ function PlayerPage({ id, user, toast }) {
       <div className="lc-hero2 player">
         {user && (p.user_id ? p.user_id === user.id : true) ? <PicEdit kind="player" id={p.id} name={p.name} size={88} toast={toast} /> : <Pic kind="player" id={p.id} name={p.name} size={88} />}
         <div><h1>{p.name}</h1><small>{[teams.map((t) => t.name).join(", "), s ? L(`${N(s.matches)} ম্যাচ`, `${s.matches} matches`) : null].filter(Boolean).join(" · ")}</small>
+          {nPotm > 0 && <span className="lc-tag lc-tag-l lc-tag-potm">{L(`ম্যাচসেরা ${N(nPotm)} বার`, `Player of the match ×${nPotm}`)}</span>}
           {p.user_id && <span className="lc-tag lc-tag-l">{L("খেলা কখনে যুক্ত", "On Khela Kokhon")}</span>}</div>
       </div>
       {!items ? <Loading /> : (
@@ -1695,6 +1745,7 @@ export function Leaderboard({ items, names }) {
       case "dots": return L(`${N(x.o)} ওভার · ${N(Math.round(x.pct))}% ডট`, `${x.o} ov · ${Math.round(x.pct)}% dots`);
       case "md": return L(`${N(x.o)} ওভার`, `${x.o} overs`);
       case "ct": case "st": case "ro": return L(`${N(x.m)} ম্যাচ`, `${x.m} matches`);
+      case "potm": return L(`${N(x.m)} ম্যাচে`, `in ${x.m} matches`);
       case "mat": return L(`${N(x.r)} রান · ${N(x.w)} উইকেট`, `${x.r} runs · ${x.w} wkts`);
       case "f30": return L(`${N(x.inns)} ইনিংস · ${N(x.r)} রান`, `${x.inns} inns · ${x.r} runs`);
       case "w3": case "bsr": return L(`${N(x.w)} উইকেট · ${N(x.o)} ওভার`, `${x.w} wkts · ${x.o} ov`);
