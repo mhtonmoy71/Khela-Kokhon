@@ -2013,3 +2013,26 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .lc-tl { border-radius: 18px; }
 .lc-pod > * { flex-shrink: 0; }
 .lc-podium { min-height: 300px; }
+
+/* স্কোরারের নতুন অংশ: আউটের বলের ধরন, বল ঠিক করা, বৃষ্টি-আইন, সুপার ওভার, গাইড */
+.lc-seg3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.lc-seg3 button { height: 40px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); font-weight: 700; font-size: 14px; }
+.lc-seg3 button.on { background: var(--greenDim); border-color: var(--green); color: var(--green); }
+.lc-xi-t { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; }
+.lc-xi-t small { font-size: 11px; font-weight: 500; }
+.lc-xi-p.ex { color: var(--amber); }
+.lc-fixl { display: block; margin: 10px auto 0; font-size: 13px; }
+.lc-fixlist { display: grid; gap: 6px; margin-top: 10px; max-height: 55vh; overflow-y: auto; }
+.lc-fix-r { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); text-align: left; }
+.lc-fix-r > i { font-style: normal; min-width: 36px; height: 36px; padding: 0 6px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; background: var(--card); border: 1px solid var(--line); }
+.lc-fix-r > i.four { background: #2e7d32; color: #fff; } .lc-fix-r > i.six { background: #6a1b9a; color: #fff; } .lc-fix-r > i.w { background: var(--red); color: #fff; } .lc-fix-r > i.ex { color: var(--amber); }
+.lc-fix-r span { display: flex; flex-direction: column; min-width: 0; }
+.lc-dls { display: block; width: 100%; font-size: 12px; opacity: .85; font-weight: 600; margin-top: 2px; }
+.lc-super { border: 2px solid var(--gold); background: color-mix(in srgb, var(--gold) 8%, var(--card)); }
+.lc-guide-v { align-items: center; padding: 16px; }
+.lc-guide { border-radius: 22px; max-width: 420px; padding: 22px 20px; text-align: left; }
+.lc-guide h3 { font-size: 19px; margin: 10px 0 6px; }
+.lc-guide p { font-size: 14.5px; line-height: 1.6; color: var(--muted); }
+.lc-guide-dots { display: flex; gap: 6px; }
+.lc-guide-dots i { width: 22px; height: 5px; border-radius: 3px; background: var(--line); }
+.lc-guide-dots i.on { background: var(--green); }
