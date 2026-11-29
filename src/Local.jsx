@@ -1121,7 +1121,7 @@ function TourPage({ id, user, toast }) {
               </label>
             </div>
           )}
-          {(() => { const its = scope === id ? items : other[scope] || null; return <><TourSummary items={its} names={names} /><Leaderboard key={scope} items={its} names={names} /></>; })()}
+          {(() => { const its = scope === id ? items : other[scope] || null; return <><Leaderboard key={scope} items={its} names={names} />{its?.length > 0 && <h2 className="lc-ts-h">{L("সামগ্রিক পরিসংখ্যান", "Tournament overview")}</h2>}<TourSummary items={its} names={names} /></>; })()}
         </div>
       )}
       {tab === "teams" && (
