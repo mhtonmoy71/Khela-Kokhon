@@ -2036,3 +2036,7 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .lc-guide-dots { display: flex; gap: 6px; }
 .lc-guide-dots i { width: 22px; height: 5px; border-radius: 3px; background: var(--line); }
 .lc-guide-dots i.on { background: var(--green); }
+
+.lc-num { width: 84px; height: 32px; border-radius: 16px; border: 1.5px solid var(--green); background: var(--card); color: var(--text); padding: 0 12px; font-size: 14px; font-weight: 700; outline: none; }
+.lc-seg3.two { grid-template-columns: 1fr 1fr; }
+.lc-prev { opacity: .85 !important; font-size: 15px !important; font-weight: 700; }
