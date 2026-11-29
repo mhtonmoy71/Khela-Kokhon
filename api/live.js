@@ -413,6 +413,25 @@ function pushNotes(m, prev, s) {
 // ── খেলা শেষ হলেই পয়েন্ট টেবিল (ডাটাবেসের standings) ম্যাচের ফল থেকে নতুন করে হিসাব ──
 // আগে শুধু রাতে একবার আপডেট হতো। এক টেবিলের লিগগুলোই (গ্রুপের প্রতিযোগিতা আর নকআউট কাপ বাদ)।
 const TABLE_LEAGUES = ["PL", "PD", "BL1", "SA", "FL1", "CL", "UEL", "UECL", "BPL", "SPL", "MLS"];
+// ── গোলদাতার তালিকা: football-data.org-এর লিগে খেলা শেষ হলে পরের ৩ ঘণ্টা প্রতি ২০ মিনিটে একবার
+//    (খেলা শেষের সাথে সাথে ওদের হিসাবে গোল না-ও উঠতে পারে, তাই কয়েকবার)। আগে শুধু দিনে একবার, সকাল ১০টায় হতো
+const FD_CODES = ["CL", "PL", "PD", "BL1", "SA", "FL1"];
+async function scorersAfterMatches() {
+  const since = new Date(Date.now() - 3 * 3600000).toISOString(), until = new Date(Date.now() - 100 * 60000).toISOString();
+  // শুরু ৩ ঘণ্টার মধ্যে আর অন্তত ১০০ মিনিট আগে, আর শেষ হয়ে গেছে
+  const ms = await sb(`matches?select=competition_code&status=eq.FINISHED&utc_date=gte.${since}&utc_date=lte.${until}&competition_code=in.(${FD_CODES.join(",")})`).catch(() => []);
+  const codes = [...new Set(ms.map((m) => m.competition_code))];
+  if (!codes.length) return null;
+  const keys = codes.map((c) => `scorers_at:${c}`);
+  const seen = await sb(`api_cache?select=key,updated_at&key=in.(${keys.map((k) => `"${k}"`).join(",")})`).catch(() => []);
+  const due = codes.filter((c) => { const r = seen.find((x) => x.key === `scorers_at:${c}`); return !r || Date.now() - Date.parse(r.updated_at) > 20 * 60000; });
+  if (!due.length) return null;
+  const now = new Date().toISOString();
+  await sb("api_cache?on_conflict=key", { method: "POST", body: due.map((c) => ({ key: `scorers_at:${c}`, data: { at: now }, updated_at: now })), prefer: "resolution=merge-duplicates,return=minimal" }).catch(() => {});
+  const { refreshScorers } = await import("./sync.js");
+  return refreshScorers(due);
+}
+
 export async function refreshStandings(codes) {
   const out = {};
   for (const code of codes.filter((c) => TABLE_LEAGUES.includes(c))) {
@@ -707,7 +726,7 @@ export async function runLive() {
   const from = new Date(now - AFTER).toISOString(), to = new Date(now + BEFORE).toISOString();
   const T = "name_en,short_en,name_bn";
   const win = await sb(`matches?select=id,competition_code,utc_date,status,home_score,away_score,home_id,away_id,home:teams!matches_home_fk(${T}),away:teams!matches_away_fk(${T})&utc_date=gte.${from}&utc_date=lte.${to}&status=not.in.(POSTPONED,CANCELLED)`);
-  if (!win.length) return { calls, window: 0 };
+  if (!win.length) return { calls, window: 0, scorers: await scorersAfterMatches().catch(() => null) };
   const have = await sb(`match_live?select=match_id,af_id,status,home_goals,away_goals,map_tried_at,final_seen_at,ht_at:lineups->ht&match_id=in.(${win.map((m) => m.id).join(",")})`);
   const byId = Object.fromEntries(have.map((r) => [r.match_id, r]));
   const manual = await manualRows(win.map((m) => m.id));
@@ -802,7 +821,8 @@ export async function runLive() {
   // খেলা শেষ হওয়া লিগের পয়েন্ট টেবিল সাথে সাথে
   const doneCodes = [...new Set(fixUp.map((x) => win.find((m) => m.id === x.id)?.competition_code).filter(Boolean))];
   if (doneCodes.length) await refreshStandings(doneCodes).catch(() => {});
-  return { calls, window: win.length, mapped: Object.values(byId).filter((r) => r?.af_id).length, updated: out.length, notes: notes.length, pushed };
+  const scorers = await scorersAfterMatches().catch(() => null);
+  return { calls, window: win.length, scorers, mapped: Object.values(byId).filter((r) => r?.af_id).length, updated: out.length, notes: notes.length, pushed };
 }
 
 // ── শেষ হওয়া একটা ম্যাচ কেউ খুললে: আগে আনা না থাকলে একবার এনে রাখা (পরে আর কখনো API-তে যায় না) ──
