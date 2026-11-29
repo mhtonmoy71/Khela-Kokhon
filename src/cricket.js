@@ -33,7 +33,8 @@ export function firstBat(m) {
   if (!t?.won) return "a";
   return t.chose === "bowl" ? other(t.won) : t.won;
 }
-export const battingSide = (m, i) => (i % 2 === 1 ? firstBat(m) : other(firstBat(m)));
+// ১ম আর ২য় ইনিংস টস অনুযায়ী; সুপার ওভারে (৩য়, ৪র্থ) যারা পরে ব্যাট করেছিল তারা আগে
+export const battingSide = (m, i) => (i <= 2 ? (i === 1 ? firstBat(m) : other(firstBat(m))) : (i === 3 ? other(firstBat(m)) : firstBat(m)));
 
 export const oversTxt = (legal, bpo = 6) => `${Math.floor(legal / bpo)}${legal % bpo ? "." + (legal % bpo) : ""}`;
 
@@ -77,25 +78,68 @@ const bowlerOf = (inn, id) => {
   return b;
 };
 
+// ── ডাকওয়ার্থ-লুইস (স্ট্যান্ডার্ড পদ্ধতির ধাঁচে) ──
+// বাকি ওভার u আর হারানো উইকেট w থাকলে দলের হাতে কত "সম্পদ" (৫০ ওভার, ১০ উইকেট = ১০০%)।
+// রূপ: Z(u,w) = F(w)·[1 − e^(−b·u/F(w))], স্বাভাবিক করা যাতে Z(50,0) = 100%। b আর F(w) এমনভাবে বাছা যে
+// প্রকাশিত স্ট্যান্ডার্ড টেবিলের কাছাকাছি আসে (২০ ওভার ০ উইকেট ≈ ৫৯%, ১০ ওভার ≈ ৩৪%)।
+// আইসিসির এখনকার DLS-এর পুরো হিসাব প্রকাশ্য নয়, তাই এটা হুবহু তা নয়; পাড়ার খেলার জন্য যথেষ্ট।
+const DL_B = 0.0315, DL_F = [1, 0.93, 0.855, 0.763, 0.655, 0.536, 0.411, 0.285, 0.169, 0.074, 0];
+const DL_NORM = 1 - Math.exp(-DL_B * 50);
+export function dlRes(u, w) {
+  if (u <= 0 || w >= 10) return 0;
+  const f = DL_F[Math.max(0, Math.min(10, w))];
+  return (100 * f * (1 - Math.exp((-DL_B * u) / f))) / DL_NORM;
+}
+// দলে ১১ জনের কম হলে উইকেটের হিসাব ১০ উইকেটের মাপে টেনে নেওয়া
+const dlW = (w, maxW) => (maxW >= 10 ? w : Math.round((w * 10) / Math.max(1, maxW)));
+const DL_G = 245;   // ৫০ ওভারে গড় রান (নিচের স্তরের খেলার জন্য প্রচলিত মান)
+
 // ── মূল হিসাব ──
 // m: ম্যাচ (settings, toss, xi, team_a, team_b), events: [{seq, data}] বা data-র তালিকা
+// বাড়তি ঘটনা: {t:"rain", i, overs} (ইনিংসের ওভার কমানো) · {t:"end", i, reason:"rain"} (বৃষ্টিতে খেলা শেষ) · {t:"so"} (সুপার ওভার)
 export function compute(m, events) {
   const S = settingsOf(m);
   const evs = (events || []).map((e) => (e && e.data ? { ...e.data, seq: e.seq } : e)).filter(Boolean).sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
-  const maxW = S.lastMan ? S.players : S.players - 1;
+  const maxW0 = S.lastMan ? S.players : S.players - 1;
   const inns = [];
+  let superOver = false;
   const get = (i) => {
-    while (inns.length < i) inns.push(newInnings(inns.length + 1, battingSide(m, inns.length + 1)));
+    while (inns.length < i) {
+      const k = inns.length + 1, inn = newInnings(k, battingSide(m, k));
+      if (k >= 3) { inn.maxOv = 1; inn.maxW = Math.min(2, maxW0); }
+      else {
+        inn.maxW = maxW0;
+        // প্রথম ইনিংসে ওভার কমলে দ্বিতীয় ইনিংসও সেই ওভারে (আলাদা করে বদলানো যায়)
+        inn.maxOv = k === 2 && inns[0]?.maxOv ? inns[0].maxOv : S.overs || 0;
+      }
+      inn.rStart = inn.maxOv ? dlRes(inn.maxOv, 0) : 100;
+      inn.rLost = 0;
+      inns.push(inn);
+    }
     return inns[i - 1];
   };
+  const ovLeft = (inn, maxOv) => Math.max(0, maxOv - inn.legal / S.bpo);
   let part = null;
   let freeHitNext = false;
   let last = null;
 
   for (const e of evs) {
+    if (e.t === "so") { superOver = true; continue; }
     const i = e.i || 1;
     const inn = get(i);
-    if (e.t === "end") { inn.done = true; inn.endReason = inn.endReason || "end"; continue; }
+    if (e.t === "rain") {
+      const n = Math.max(0, +e.overs || 0);
+      if (!inn.legal && !inn.wkts) { inn.maxOv = n; inn.rStart = dlRes(n, 0); }
+      else {
+        const w = dlW(inn.wkts, inn.maxW);
+        inn.rLost += dlRes(ovLeft(inn, inn.maxOv), w) - dlRes(ovLeft(inn, n), w);
+        inn.maxOv = n;
+      }
+      inn.cut = true;
+      if (inn.maxOv && inn.legal >= inn.maxOv * S.bpo) { inn.done = true; inn.endReason = inn.endReason || "overs"; }
+      continue;
+    }
+    if (e.t === "end") { inn.done = true; inn.endReason = e.reason === "rain" ? "rain" : inn.endReason || "end"; continue; }
     if (e.t === "pen") { inn.runs += e.r || 0; inn.extras.pen += e.r || 0; inn.overs[inn.overs.length - 1].push(ballLabel(e, S)); inn.overTot[inn.overTot.length - 1] += e.r || 0; continue; }
     if (e.t === "ret") { const b = batterOf(inn, e.p); if (b) b.retired = true; continue; }
     if (e.t !== "b") continue;
@@ -133,7 +177,7 @@ export function compute(m, events) {
     inn.overs[inn.overs.length - 1].push(ballLabel(e, S));
     inn.overTot[inn.overTot.length - 1] += total;
 
-    // আউট (ফ্রি হিটে শুধু রান আউট/বাধা/দুবার মারা)
+    // আউট (ফ্রি হিটে শুধু রান আউট/বাধা/দুবার মারা); ওয়াইডে স্টাম্পড/রান আউট, নো-বলে রান আউটও হয়
     if (e.w && e.w.k) {
       const fh = freeHitNext && S.freeHit && !["runout", "obstruct", "hittwice", "timedout", "retiredout"].includes(e.w.k);
       if (!fh) {
@@ -155,10 +199,10 @@ export function compute(m, events) {
       inn.overTot.push(0);
     }
     // ইনিংস শেষ
-    if (inn.wkts >= maxW) { inn.done = true; inn.endReason = "allout"; }
-    if (S.overs && inn.legal >= S.overs * S.bpo) { inn.done = true; inn.endReason = inn.endReason || "overs"; }
+    if (inn.wkts >= inn.maxW) { inn.done = true; inn.endReason = "allout"; }
+    if (inn.maxOv && inn.legal >= inn.maxOv * S.bpo) { inn.done = true; inn.endReason = inn.endReason || "overs"; }
     if (i % 2 === 0) {
-      const tgt = inns[i - 2] ? inns[i - 2].runs + 1 : null;
+      const tgt = targetOf(inns, i, S);
       if (tgt && inn.runs >= tgt) { inn.done = true; inn.endReason = "target"; }
     }
     last = { e, inn };
@@ -172,43 +216,74 @@ export function compute(m, events) {
     for (const b of inn.bowlers) { b.oversTxt = oversTxt(b.legal, S.bpo); b.econ = b.legal ? (b.r * S.bpo) / b.legal : 0; }
     for (const b of inn.batters) b.sr = b.b ? (b.r * 100) / b.b : 0;
   }
-  if (inns[1]) inns[1].target = inns[0].runs + 1;
+  for (let k = 2; k <= inns.length; k += 2) { inns[k - 1].target = targetOf(inns, k, S); inns[k - 1].dls = !!dlsOn(inns, k); }
 
   const result = resultOf(m, inns, S);
-  const cur = current(m, inns, S, last, freeHitNext, evs);
-  return { S, inns, result, cur, maxW };
+  const cur = current(m, inns, S, last, freeHitNext, evs, superOver);
+  return { S, inns, result, cur, maxW: maxW0, superOver };
+}
+
+// ডাকওয়ার্থ-লুইস লাগবে কি না: কোনো ইনিংসে ওভার কমেছে বা দ্বিতীয় ইনিংসের ওভার প্রথমটার চেয়ে কম/বেশি
+const dlsOn = (inns, i) => i === 2 && inns[0] && inns[1] && (inns[0].cut || inns[1].cut || inns[1].maxOv !== inns[0].maxOv) && inns[0].maxOv > 0;
+const resOf = (inn) => Math.max(0, inn.rStart - inn.rLost);
+// দ্বিতীয় (বা সুপার ওভারে চতুর্থ) ইনিংসের লক্ষ্য
+function targetOf(inns, i, S) {
+  const a = inns[i - 2];
+  if (!a) return null;
+  if (!dlsOn(inns, i)) return a.runs + 1;
+  const R1 = resOf(a), R2 = resOf(inns[i - 1]);
+  if (!R1) return a.runs + 1;
+  const par = R2 <= R1 ? (a.runs * R2) / R1 : a.runs + (DL_G * (R2 - R1)) / 100;
+  return Math.floor(par) + 1;
+}
+// বৃষ্টিতে দ্বিতীয় ইনিংস থেমে গেলে এই মুহূর্তের "পার" স্কোর
+function parNow(inns, S) {
+  const [a, b] = inns;
+  const R1 = resOf(a) || 100;
+  const used = Math.max(0, resOf(b) - dlRes(Math.max(0, b.maxOv - b.legal / S.bpo), dlW(b.wkts, b.maxW)));
+  return (a.runs * used) / R1;
 }
 
 // ── ফল ──
 function resultOf(m, inns, S) {
   const [a, b] = inns;
   if (!a || !b) return null;
-  // সুপার ওভার
-  if (inns[3]?.done || (inns[3] && inns[2] && inns[3].runs > inns[2].runs)) {
+  // সুপার ওভার: যে দল বেশি রান করে
+  if (inns[2]) {
     const [c, d] = [inns[2], inns[3]];
+    if (!d) return null;
     if (d.runs > c.runs) return { winner: d.bat, by: "super", tie: false };
+    if (!d.done) return null;
     if (d.runs < c.runs) return { winner: c.bat, by: "super", tie: false };
     return { winner: null, tie: true, by: "super" };
   }
-  if (!b.done && b.runs <= a.runs) return null;
-  if (b.runs > a.runs) {
-    const maxW = S.lastMan ? S.players : S.players - 1;
-    return { winner: b.bat, by: "wkts", margin: maxW - b.wkts, balls: S.overs ? S.overs * S.bpo - b.legal : null };
+  const tgt = b.target ?? a.runs + 1, dls = !!b.dls;
+  // বৃষ্টিতে দ্বিতীয় ইনিংস থামলে পার স্কোরের সাথে তুলনা
+  if (b.done && b.endReason === "rain" && b.runs < tgt) {
+    const par = parNow(inns, S);
+    if (b.runs > Math.floor(par)) return { winner: b.bat, by: "wkts", margin: b.maxW - b.wkts, dls: true, par: Math.floor(par) };
+    if (b.runs < Math.floor(par)) return { winner: a.bat, by: "runs", margin: Math.floor(par) - b.runs, dls: true, par: Math.floor(par) };
+    return { winner: null, tie: true, dls: true };
   }
-  if (b.runs < a.runs) return { winner: a.bat, by: "runs", margin: a.runs - b.runs };
-  return { winner: null, tie: true };
+  if (b.runs >= tgt) return { winner: b.bat, by: "wkts", margin: b.maxW - b.wkts, balls: b.maxOv ? b.maxOv * S.bpo - b.legal : null, dls };
+  if (!b.done) return null;
+  if (b.runs < tgt - 1) return { winner: a.bat, by: "runs", margin: tgt - 1 - b.runs, dls };
+  return { winner: null, tie: true, dls };
 }
 
 // ── এখনকার অবস্থা: কে স্ট্রাইকে, কোন ইনিংস, নতুন ব্যাটার/বোলার লাগবে কি না ──
-function current(m, inns, S, last, freeHit, evs) {
+function current(m, inns, S, last, freeHit, evs, superOver) {
   const res = resultOf(m, inns, S);
   const lastInn = inns[inns.length - 1];
   // কোন ইনিংস চলছে
   let i = lastInn ? lastInn.i : 1;
   if (lastInn?.done) {
-    if (res || inns.length >= 2) return { over: true, i, result: res };   // সুপার ওভার পরের ধাপে
+    // টাই হলে স্কোরার চাইলে সুপার ওভার (দ্বিতীয় ইনিংস যারা ব্যাট করেছে, তারা আগে ব্যাট করে)
+    const tieNow = !res ? false : res.tie && inns.length === 2;
+    if (inns.length === 2 && tieNow && superOver) return { i: 3, striker: null, ns: null, bowler: null, needOpeners: true, needBowler: true, freeHit: false, overBalls: [], superOver: true };
+    if (res || inns.length >= 4 || (inns.length === 2 && !superOver)) return { over: true, i, result: res, canSuper: tieNow && !superOver };
     i = lastInn.i + 1;
-    return { i, striker: null, ns: null, bowler: null, needOpeners: true, needBowler: true, freeHit: false, overBalls: [] };
+    return { i, striker: null, ns: null, bowler: null, needOpeners: true, needBowler: true, freeHit: false, overBalls: [], superOver: i >= 3, maxOv: i === 2 ? inns[0]?.maxOv : 1 };
   }
   const inn = lastInn || null;
   if (!inn) return { i: 1, needOpeners: true, needBowler: true, overBalls: [] };
@@ -232,17 +307,19 @@ function current(m, inns, S, last, freeHit, evs) {
   if (retired.has(ns)) ns = null;
   const overDone = lb && lb.x !== "wd" && lb.x !== "nb" && inn.legal % S.bpo === 0 && inn.legal > 0;
   const lastBowler = lb?.bowl || null;
-  const maxW = S.lastMan ? S.players : S.players - 1;
-  const alone = S.lastMan && inn.wkts === maxW - 1;   // শেষ ব্যাটার একা
+  const alone = S.lastMan && i <= 2 && inn.wkts === inn.maxW - 1;   // শেষ ব্যাটার একা
+  const tgt = i % 2 === 0 ? targetOf(inns, i, S) : null;
   return {
     i, striker, ns: alone ? null : ns, bowler: overDone ? null : lastBowler, lastBowler,
     needBatter: !striker || (!ns && !alone), needBowler: overDone || !lastBowler, alone,
     freeHit: freeHit && S.freeHit, overBalls: inn.overs[inn.overs.length - 1] || [],
-    target: i % 2 === 0 ? (inns[i - 2]?.runs ?? 0) + 1 : null,
-    need: i % 2 === 0 ? (inns[i - 2]?.runs ?? 0) + 1 - inn.runs : null,
-    ballsLeft: S.overs ? S.overs * S.bpo - inn.legal : null,
+    target: tgt, need: tgt != null ? tgt - inn.runs : null, dls: i === 2 && !!dlsOn(inns, 2),
+    ballsLeft: inn.maxOv ? inn.maxOv * S.bpo - inn.legal : null, maxOv: inn.maxOv, superOver: i >= 3,
   };
 }
+
+// বোলারের সর্বোচ্চ ওভার (নিয়মে না থাকলে মোট ওভারের পাঁচ ভাগের এক ভাগ, ভগ্নাংশ ওপরে; ০ = সীমা নেই)
+export const bowlerCap = (S) => (S.maxBo === 0 ? 0 : S.maxBo || (S.overs ? Math.ceil(S.overs / 5) : 0));
 
 // ফলের লেখা (বাংলা/ইংরেজি); nm(side) → দলের নাম
 const BN_D = "০১২৩৪৫৬৭৮৯";
@@ -250,12 +327,13 @@ export const bnNum = (n, lang = "bn") => (lang === "bn" ? String(n).replace(/\d/
 export function resultText(res, nm, lang = "bn") {
   if (!res) return "";
   const N = (n) => bnNum(n, lang);
-  if (res.tie) return lang === "bn" ? (res.by === "super" ? "সুপার ওভারও টাই" : "ম্যাচ টাই") : (res.by === "super" ? "Super over tied" : "Match tied");
+  if (res.tie) return lang === "bn" ? (res.by === "super" ? "সুপার ওভারও টাই" : res.dls ? "ম্যাচ টাই (ডাকওয়ার্থ-লুইস)" : "ম্যাচ টাই") : (res.by === "super" ? "Super over tied" : "Match tied");
   const w = nm(res.winner);
   if (res.by === "super") return lang === "bn" ? `সুপার ওভারে জিতেছে ${w}` : `${w} won the super over`;
-  if (res.by === "runs") return lang === "bn" ? `${w} জিতেছে ${N(res.margin)} রানে` : `${w} won by ${res.margin} run${res.margin === 1 ? "" : "s"}`;
+  const dl = res.dls ? (lang === "bn" ? " (ডাকওয়ার্থ-লুইস)" : " (DLS)") : "";
+  if (res.by === "runs") return (lang === "bn" ? `${w} জিতেছে ${N(res.margin)} রানে` : `${w} won by ${res.margin} run${res.margin === 1 ? "" : "s"}`) + dl;
   const balls = res.balls ? (lang === "bn" ? ` (${N(res.balls)} বল বাকি থাকতে)` : ` (${res.balls} balls left)`) : "";
-  return lang === "bn" ? `${w} জিতেছে ${N(res.margin)} উইকেটে${balls}` : `${w} won by ${res.margin} wicket${res.margin === 1 ? "" : "s"}${balls}`;
+  return (lang === "bn" ? `${w} জিতেছে ${N(res.margin)} উইকেটে${balls}` : `${w} won by ${res.margin} wicket${res.margin === 1 ? "" : "s"}${balls}`) + dl;
 }
 
 // তালিকার জন্য ছোট হিসাব (lc_matches.summary)

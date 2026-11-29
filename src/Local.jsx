@@ -415,7 +415,7 @@ function MatchView({ id, user, goProfile, toast }) {
         <div className="lc-board-st">
           {m.status === "scheduled" ? (m.scheduled_at ? when(m.scheduled_at, lang) : L("এখনো শুরু হয়নি", "Not started"))
             : res ? res
-            : st?.cur?.need != null ? L(`জিততে দরকার ${N(st.cur.need)} রান, ${N(st.cur.ballsLeft)} বলে`, `Need ${st.cur.need} from ${st.cur.ballsLeft} balls`)
+            : st?.cur?.need != null ? <>{st.cur.superOver ? L("সুপার ওভার · ", "Super over · ") : ""}{L(`জিততে দরকার ${N(st.cur.need)} রান, ${N(st.cur.ballsLeft)} বলে`, `Need ${st.cur.need} from ${st.cur.ballsLeft} balls`)}{st.cur.dls ? <small className="lc-dls">{L(`ডাকওয়ার্থ-লুইস লক্ষ্য ${N(st.cur.target)}`, `DLS target ${st.cur.target}`)}</small> : null}</>
             : m.toss ? L(`টস জিতে ${sideNm(m.toss.won)} ${m.toss.chose === "bat" ? "ব্যাটিং" : "বোলিং"} নিয়েছে`, `${sideNm(m.toss.won)} won the toss and chose to ${m.toss.chose}`) : ""}
         </div>
       </div>
@@ -831,6 +831,12 @@ export function RulesForm({ value, onChange }) {
       <Chips k="wd" opts={[0, 1, 2]} />
       <label className="lc-lbl">{L("নো-বলে রান", "Runs for a no-ball")}</label>
       <Chips k="nb" opts={[0, 1, 2]} />
+      <label className="lc-lbl">{L("বোলারপ্রতি সর্বোচ্চ ওভার", "Max overs per bowler")}</label>
+      <div className="lc-chips wrap">
+        <button type="button" className={"chip" + (v.maxBo == null ? " on" : "")} onClick={() => set("maxBo", null)}>{L(`নিয়ম মতো (${N(v.overs ? Math.ceil(v.overs / 5) : 0)})`, `Standard (${v.overs ? Math.ceil(v.overs / 5) : 0})`)}</button>
+        <button type="button" className={"chip" + (v.maxBo === 0 ? " on" : "")} onClick={() => set("maxBo", 0)}>{L("সীমা নেই", "No limit")}</button>
+        {[1, 2, 3, 4, 5, 10].map((n) => <button type="button" key={n} className={"chip" + (v.maxBo === n ? " on" : "")} onClick={() => set("maxBo", n)}>{N(n)}</button>)}
+      </div>
       <label className="lc-sw"><input type="checkbox" checked={!!v.freeHit} onChange={(e) => set("freeHit", e.target.checked)} />{L("নো-বলের পরের বলে ফ্রি হিট", "Free hit after a no-ball")}</label>
       <label className="lc-sw"><input type="checkbox" checked={!!v.lastMan} onChange={(e) => set("lastMan", e.target.checked)} />{L("শেষ ব্যাটার একা খেলতে পারবেন", "Last batter can bat alone")}</label>
     </div>
