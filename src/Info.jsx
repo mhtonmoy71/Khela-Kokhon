@@ -141,8 +141,10 @@ const ABOUT = {
   bn: {
     whatH: "খেলা কখন? সম্পর্কে",
     what: [
-      "খেলা কখন? বাংলাদেশের ফুটবলপ্রেমীদের জন্য বানানো একটি পূর্ণাঙ্গ ফুটবল প্ল্যাটফর্ম। ইউরোপের বড় লিগ থেকে দেশের মাঠ, প্রতিটি ম্যাচের ফিক্সচার, লাইভ স্কোর আর স্ট্যাটস এখানে পাওয়া যায় বাংলায়, বাংলাদেশ সময়ে।",
-      "রাত একটার খেলা নাকি ভোর চারটার, সময় মেলানোর ঝামেলা নেই। প্রিয় দল বেছে নিলে তাদের খেলা থাকে সবার আগে, আর কিকঅফ থেকে ফুলটাইম পর্যন্ত প্রতিটি মুহূর্তের খবর পৌঁছে যায় আপনার ফোনে।",
+      "খেলা কখন? (khelakokhon.com) বাংলাদেশের ফুটবলপ্রেমীদের জন্য বাংলায় বানানো একটি ফুটবল অ্যাপ। ইউরোপের বড় লিগ, চ্যাম্পিয়নস লিগ থেকে শুরু করে বাংলাদেশের ঘরোয়া লিগ আর জাতীয় দল, সব খেলার সূচি, লাইভ স্কোর, পয়েন্ট টেবিল আর লাইনআপ এখানে পাওয়া যায় বাংলায়, বাংলাদেশ সময়ে। খেলা রাত একটায় না চারটায়, সেই হিসাব আর মেলাতে হয় না।",
+      "প্রিয় দল বেছে নিলে তাদের খেলা থাকে সবার ওপরে। খেলা শুরু থেকে প্রতিটি গোল আর শেষ বাঁশির খবর পৌঁছে যায় ফোনে। খেলা শেষ হলেই পাওয়া যায় বাংলায় ম্যাচ রিপোর্ট।",
+      "শুধু খবর দেখাই নয়, খেলায় অংশ নেওয়ারও সুযোগ আছে। ম্যাচের আগে স্কোর প্রেডিক্ট করে পয়েন্ট জেতা যায়, বন্ধুদের নিয়ে নিজেদের লিগ খোলা যায়। প্রতিদিন রাত ১২টায় আসে পাঁচ প্রশ্নের দৈনিক চ্যালেঞ্জ, আর আছে বন্ধুদের সঙ্গে লাইভ স্পোর্টস কুইজ। \"জিজ্ঞেস করুন\"-এ বাংলায় প্রশ্ন করলেই উত্তর মেলে, যেমন কোন দলের পরের খেলা কবে, টেবিলে কে কততম, কোন খেলোয়াড় কত গোল করেছেন।",
+      "অ্যাপটি বানিয়েছেন ক্রীড়া লেখক মাহবুব হাসান তন্ময়। ওয়েবসাইটের পাশাপাশি গুগল প্লে স্টোরেও অ্যাপটি আসছে।",
     ],
     facts: [["১৯", "প্রতিযোগিতা"], ["৯০০+", "দল"], ["প্রতি মিনিটে", "লাইভ হালনাগাদ"]],
     sections: [
@@ -178,8 +180,10 @@ const ABOUT = {
   en: {
     whatH: "What is Khela Kokhon?",
     what: [
-      "Khela Kokhon is a complete football platform built for fans in Bangladesh. From Europe's biggest leagues to the game at home, every fixture, live score and analysis is here, in Bangla and in Bangladesh time.",
-      "No more working out whether a match is at 1 AM or 4 AM. Pick your teams and their matches come first, with every moment from kick-off to the final whistle delivered to your phone.",
+      "Khela Kokhon (khelakokhon.com) is a football app made in Bangla for football fans in Bangladesh. From Europe's big leagues and the Champions League to Bangladesh's domestic league and national team, fixtures, live scores, tables and lineups are all here in Bangla and in Bangladesh time. No more working out whether a match is at 1 AM or 4 AM.",
+      "Pick your favourite teams and their matches come first. Kick-off, every goal and the final whistle reach your phone, and a Bangla match report is ready as soon as the game ends.",
+      "It's not just for following the game but for playing along too. Predict scores before kick-off to earn points, and start a league with your friends. A five-question daily challenge arrives every night at 12, and there's a live sports quiz to play with friends. Ask in Bangla and get an answer: when a team plays next, where it stands in the table, how many goals a player has scored.",
+      "The app is made by sports writer Mahbub Hasan Tonmoy. Alongside the website, it is coming to the Google Play Store.",
     ],
     facts: [["19", "competitions"], ["900+", "teams"], ["Every minute", "live updates"]],
     sections: [
