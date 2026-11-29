@@ -4,7 +4,7 @@
 //  ঠিকানা: /local · /local/m/<id> · /local/m/<id>/score · /local/new · /local/t/<id> · /local/team/<id> · /local/p/<id>
 // ═══════════════════════════════════════════════════════════════
 import { useEffect, useMemo, useState, lazy, Suspense } from "react";
-import { sb, DEMO, useT, Loading, TrophyIcon } from "./App.jsx";
+import { sb, DEMO, useT, Loading, TrophyIcon, UserAvatar } from "./App.jsx";
 import { compute, resultText, pointsTable, playerStats, leaders, W_BN, bnNum, settingsOf } from "./cricket.js";
 
 const NewMatch = lazy(() => import("./LocalScore.jsx").then((m) => ({ default: m.NewMatch })));
@@ -480,14 +480,62 @@ function BallByBall({ st, m }) {
   );
 }
 
-// ═════════ অ্যাডমিন ও স্কোরার (ইমেইল দিয়ে যোগ) ═════════
+// ═════════ নাম লিখে খেলা কখনের মানুষ খোঁজা (খেলোয়াড়/অ্যাডমিন/স্কোরার যোগ) ═════════
+// বানানের ছোট ভুলেও আসে (সার্ভারে lc_search_users); একই নামের কয়েকজন হলে ছবি দেখে বাছা যায়।
+// onName থাকলে তালিকার শেষে "শুধু নাম দিয়ে যোগ" (অ্যাপে নেই এমন খেলোয়াড়)
+export function PersonPicker({ onPick, onName, placeholder, exclude = [], busy }) {
+  const { L } = useL();
+  const [q, setQ] = useState("");
+  const [res, setRes] = useState(null);
+  useEffect(() => {
+    const t = q.trim();
+    if (t.length < 2) { setRes(null); return; }
+    let a = true;
+    const h = setTimeout(() => lc.rpc("lc_search_users", { p_q: t }).then((r) => a && setRes(r || [])).catch(() => a && setRes([])), 280);
+    return () => { a = false; clearTimeout(h); };
+  }, [q]);
+  const list = (res || []).filter((x) => !exclude.includes(x.user_id) && !exclude.includes(x.player_id));
+  const dup = new Set(list.map((x) => x.name).filter((n, i, arr) => arr.indexOf(n) !== i));
+  const pick = (x) => { setQ(""); setRes(null); onPick(x); };
+  return (
+    <div className="lc-pp">
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder || L("নাম লিখুন", "Type a name")} maxLength={60} disabled={busy} />
+      {q.trim().length >= 2 && (
+        <div className="lc-pp-list">
+          {res === null ? <div className="lc-pp-row muted">{L("খুঁজছি…", "Searching…")}</div> : null}
+          {dup.size > 0 && <div className="lc-pp-hint">{L("একই নামে একাধিক জন আছেন, ছবি দেখে বাছুন", "Several people share this name; pick by photo")}</div>}
+          {list.map((x) => (
+            <button key={x.user_id} type="button" className="lc-pp-row" onClick={() => pick(x)}>
+              <UserAvatar src={x.avatar} name={x.name} size={dup.has(x.name) ? 40 : 32} />
+              <span className="lc-pp-n"><b>{x.name}</b><small className="muted">{x.player_id ? L("খেলোয়াড় হিসেবে যুক্ত", "Registered player") : L("খেলা কখনে যুক্ত", "On Khela Kokhon")}</small></span>
+            </button>
+          ))}
+          {res !== null && !list.length && <div className="lc-pp-row muted">{L("খেলা কখনে এই নামে কাউকে পাওয়া যায়নি", "No one on Khela Kokhon with this name")}</div>}
+          {onName && (
+            <button type="button" className="lc-pp-row lc-pp-add" onClick={() => { const n = q.trim(); setQ(""); setRes(null); onName(n); }}>
+              <span className="lc-pp-plus">+</span>
+              <span className="lc-pp-n"><b>{L(`"${q.trim()}" নামে যোগ করুন`, `Add "${q.trim()}"`)}</b><small className="muted">{L("অ্যাপে নেই এমন খেলোয়াড়; পরে তাঁর অ্যাকাউন্টের সাথে জোড়া যাবে", "Not on the app; can be linked later")}</small></span>
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ═════════ অ্যাডমিন ও স্কোরার (নাম খুঁজে, বা ইমেইল দিয়ে) ═════════
 export function AdminBox({ scope, id, toast, title }) {
   const { L } = useL();
   const [list, setList] = useState(null);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState(scope === "team" ? "admin" : "scorer");
   const [open, setOpen] = useState(false);
+  const [byEmail, setByEmail] = useState(false);
   const load = () => lc.rpc("lc_admin_list", { p_scope: scope, p_id: id }).then(setList).catch(() => setList([]));
+  async function addUser(x) {
+    const r = await lc.rpc("lc_add_admin_user", { p_scope: scope, p_id: id, p_user: x.user_id, p_role: role }).catch(() => null);
+    if (r?.ok) { toast(L(`${x.name} এখন ${role === "admin" ? "অ্যাডমিন" : "স্কোরার"}`, `${x.name} added`)); load(); } else toast(L("যোগ করা গেল না", "Couldn't add"), 3000);
+  }
   useEffect(() => { if (open) load(); }, [open]);
   async function add(e) {
     e.preventDefault();
@@ -511,15 +559,22 @@ export function AdminBox({ scope, id, toast, title }) {
               {!a.me && <button className="link" onClick={() => remove(a.user_id)}>{L("সরান", "Remove")}</button>}
             </div>
           ))}
-          <form onSubmit={add} className="lc-adm-add">
-            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder={L("তাঁর ইমেইল (খেলা কখনের অ্যাকাউন্ট)", "Their email (Khela Kokhon account)")} />
+          <div className="lc-adm-add">
             <div className="seg">
               <button type="button" className={role === "admin" ? "on" : ""} onClick={() => setRole("admin")}>{L("অ্যাডমিন", "Admin")}</button>
               <button type="button" className={role === "scorer" ? "on" : ""} onClick={() => setRole("scorer")}>{L("স্কোরার", "Scorer")}</button>
             </div>
-            <button className="btn block">{L("যোগ করুন", "Add")}</button>
+            {byEmail ? (
+              <form onSubmit={add} className="lc-adm-add">
+                <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder={L("তাঁর ইমেইল (খেলা কখনের অ্যাকাউন্ট)", "Their email (Khela Kokhon account)")} />
+                <button className="btn block">{L("যোগ করুন", "Add")}</button>
+              </form>
+            ) : (
+              <PersonPicker onPick={addUser} exclude={(list || []).map((a) => a.user_id)} placeholder={role === "admin" ? L("অ্যাডমিন করতে নাম লিখুন", "Type a name to add an admin") : L("স্কোরার করতে নাম লিখুন", "Type a name to add a scorer")} />
+            )}
+            <button type="button" className="link lc-adm-alt" onClick={() => setByEmail((x) => !x)}>{byEmail ? L("নাম দিয়ে খুঁজুন", "Search by name") : L("নামে না পেলে ইমেইল দিয়ে যোগ করুন", "Not found? Add by email")}</button>
             <small className="muted">{L("অ্যাডমিন সব বদলাতে পারেন; স্কোরার শুধু স্কোর তোলেন।", "Admins can change everything; scorers only score.")}</small>
-          </form>
+          </div>
         </div>
       )}
     </div>
@@ -533,7 +588,6 @@ function TeamPage({ id, user, goProfile, toast }) {
   const [mem, setMem] = useState(null);
   const [ms, setMs] = useState(null);
   const [can, setCan] = useState(false);
-  const [name, setName] = useState("");
   const [merge, setMerge] = useState(null);
   const load = () => {
     lc.team(id).then((x) => setT(x || false)).catch(() => setT(false));
@@ -544,10 +598,13 @@ function TeamPage({ id, user, goProfile, toast }) {
   if (t === null) return <Loading />;
   if (!t) return <><Back /><div className="sec"><div className="card empty">{L("দলটি পাওয়া যায়নি", "Team not found")}</div></div></>;
   const isMember = user && mem?.some((p) => p.user_id === user.id);
-  async function addPlayer(e) {
-    e.preventDefault();
-    if (!name.trim()) return;
-    try { const p = await lc.newPlayer(name); await lc.addMember(id, p.id); setName(""); load(); }
+  async function addPlayer(n) {
+    try { const p = await lc.newPlayer(n); await lc.addMember(id, p.id); load(); }
+    catch { toast(L("যোগ করা গেল না", "Couldn't add"), 3000); }
+  }
+  // খেলা কখনে নিবন্ধিত কাউকে: তাঁর নিজের খেলোয়াড়-সারি (ক্যারিয়ার তাঁর প্রোফাইলে)
+  async function addRegistered(x) {
+    try { const p = await lc.rpc("lc_player_for_user", { p_user: x.user_id }); await lc.addMember(id, p.id).catch(() => {}); toast(L(`${x.name} দলে যুক্ত হলেন`, `${x.name} added`)); load(); }
     catch { toast(L("যোগ করা গেল না", "Couldn't add"), 3000); }
   }
   async function join() {
@@ -590,10 +647,7 @@ function TeamPage({ id, user, goProfile, toast }) {
               </div>
             ))}
             {can && (
-              <form className="lc-inline" onSubmit={addPlayer}>
-                <input value={name} onChange={(e) => setName(e.target.value)} placeholder={L("নাম লিখে খেলোয়াড় যোগ করুন", "Add a player by name")} maxLength={60} />
-                <button className="btn">{L("যোগ", "Add")}</button>
-              </form>
+              <div className="lc-pad"><PersonPicker onPick={addRegistered} onName={addPlayer} exclude={(mem || []).map((p) => p.id).concat((mem || []).map((p) => p.user_id).filter(Boolean))} placeholder={L("খেলোয়াড়ের নাম লিখুন", "Type a player's name")} /></div>
             )}
           </div>
         )}

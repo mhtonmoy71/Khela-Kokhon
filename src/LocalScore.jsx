@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { sb, Loading } from "./App.jsx";
 import { compute, summaryOf, resultText, battingSide, settingsOf, W_BN } from "./cricket.js";
-import { lc, lgo, useL, nameMap, sideName, RulesForm, ballCls } from "./Local.jsx";
+import { lc, lgo, useL, nameMap, sideName, RulesForm, ballCls, PersonPicker } from "./Local.jsx";
 
 const okr = ({ data, error }) => { if (error) throw error; return data; };
 const buzz = () => { try { navigator.vibrate?.(12); } catch { /* ignore */ } };
@@ -86,7 +86,6 @@ function XiStep({ team, side, xi, setXi, need, toast }) {
   const { L, N } = useL();
   const [mem, setMem] = useState(null);
   const [canTeam, setCanTeam] = useState(false);
-  const [name, setName] = useState("");
   const sel = xi[side] || [];
   useEffect(() => {
     lc.members(team.id).then((r) => {
@@ -97,15 +96,13 @@ function XiStep({ team, side, xi, setXi, need, toast }) {
     lc.can("team", team.id, "admin").then(setCanTeam);
   }, [team.id]);
   const toggle = (id) => setXi((x) => ({ ...x, [side]: sel.includes(id) ? sel.filter((y) => y !== id) : [...sel, id] }));
-  async function add(e) {
-    e.preventDefault();
-    if (!name.trim()) return;
+  // নতুন খেলোয়াড়: খেলা কখনে নিবন্ধিত হলে তাঁর নিজের সারি (ক্যারিয়ার তাঁর প্রোফাইলে), নইলে শুধু নাম
+  async function addP(getP) {
     try {
-      const p = await lc.newPlayer(name);
+      const p = await getP();
       if (canTeam) await lc.addMember(team.id, p.id).catch(() => {});
-      setMem((m) => [...(m || []), p]);
-      setXi((x) => ({ ...x, [side]: [...(x[side] || []), p.id] }));
-      setName("");
+      setMem((m) => (m || []).some((x) => x.id === p.id) ? m : [...(m || []), p]);
+      setXi((x) => ({ ...x, [side]: (x[side] || []).includes(p.id) ? x[side] : [...(x[side] || []), p.id] }));
     } catch { toast(L("যোগ করা গেল না", "Couldn't add"), 3000); }
   }
   return (
@@ -116,10 +113,8 @@ function XiStep({ team, side, xi, setXi, need, toast }) {
           {mem.map((p) => <button key={p.id} className={"lc-xi-p" + (sel.includes(p.id) ? " on" : "")} onClick={() => toggle(p.id)}>{p.name}</button>)}
         </div>
       )}
-      <form className="lc-inline" onSubmit={add}>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder={L("নতুন খেলোয়াড়ের নাম", "New player's name")} maxLength={60} />
-        <button className="btn">{L("যোগ", "Add")}</button>
-      </form>
+      <div className="lc-mt"><PersonPicker onPick={(x) => addP(() => lc.rpc("lc_player_for_user", { p_user: x.user_id }))} onName={(n) => addP(() => lc.newPlayer(n))}
+        exclude={(mem || []).map((p) => p.id).concat((mem || []).map((p) => p.user_id).filter(Boolean))} placeholder={L("আরও খেলোয়াড়: নাম লিখুন", "More players: type a name")} /></div>
     </div>
   );
 }
