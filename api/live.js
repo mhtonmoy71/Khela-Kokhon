@@ -1094,7 +1094,7 @@ async function ownLeagueTable(code, afGroups) {
 const ptok = (s) => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z ]+/g, " ").split(/\s+/).filter(Boolean);
 async function scorerPhotoIds(code, lid, se) {
   const rows = await sb(`scorers?select=player_id,player_name,team:teams(name_en,short_en)&competition_code=eq.${code}&order=goals.desc&limit=40`).catch(() => []);
-  const key = `afpmap2:${code}`;
+  const key = `afpmap3:${code}`;
   const [c] = await sb(`api_cache?key=eq.${encodeURIComponent(key)}&select=data`).catch(() => []);
   const map = c?.data || {};
   const week = 7 * 86400000;
@@ -1105,9 +1105,11 @@ async function scorerPhotoIds(code, lid, se) {
   // একসাথে ৪টা করে (একসাথে অনেক অনুরোধে API-Football আটকে দেয়); ভুল হলে জমা নয়, পরের বার আবার
   const one = async (r) => {
     const t = ptok(r.player_name);
-    const q = [...t].sort((a, b) => b.length - a.length).find((w) => w.length >= 4) || null;
+    // খোঁজার শব্দ: আগে পদবি (শেষ শব্দ), না মিললে বাকি শব্দগুলো ("Jonathan David" → david, "Lucas Boyé" → boye)
+    const qs = [...new Set([t.at(-1), ...[...t].sort((a, b) => b.length - a.length)])].filter((w) => w && w.length >= 4).slice(0, 2);
     let best = null, bs = 0;
-    if (q) {
+    for (const q of qs) {
+      if (best) break;
       let list;
       try { list = await af(`/players?search=${encodeURIComponent(q)}&league=${lid}&season=${se}`); } catch (e) { errs.push(String(e.message || e).slice(0, 80)); return; }
       for (const x of list) {
