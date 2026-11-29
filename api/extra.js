@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { askAI } from "./_ask-ai.js";
 import { withCoachFix } from "./_coachfix.js";
 import { aiMatchReport } from "./_match-report.js";
+import { chat } from "./_chat.js";
 // ═══════════════════════════════════════════════════════════════
 //  /api/extra — দরকার পড়লে football-data.org থেকে আনে, তারপর Supabase-এ জমিয়ে রাখে
 //    ?type=team&id=86        → দলের খেলোয়াড় তালিকা, কোচ, মাঠ (১ দিন জমা থাকে)
@@ -13,6 +14,7 @@ import { aiMatchReport } from "./_match-report.js";
 //    ?type=quizseed          → কুইজের প্রশ্ন ডেটাবেসে তোলে (আগে থাকলে কিছু বদলায় না)
 //    ?type=ask (POST)        → জিজ্ঞেস করুন: আগের কথা মিলিয়ে প্রশ্ন বোঝা (_ask-ai.js)
 //    ?type=report&id=123     → খেলা শেষের AI ম্যাচ রিপোর্ট (_match-report.js)
+//    ?type=chat (POST)       → জিজ্ঞেস করুন: Sonnet 5.5 + যন্ত্র দিয়ে আসল চ্যাট (_chat.js), NDJSON স্ট্রিম
 //  একই জিনিস বারবার চাইলে football-data-এ আর যায় না, তাই ফ্রি সীমার মধ্যে থাকে।
 // ═══════════════════════════════════════════════════════════════
 const FD = "https://api.football-data.org/v4";
@@ -289,6 +291,11 @@ async function afCoach(fd) {
 
 export default async function handler(req, res) {
   const q = req.query || {};
+  if (q.type === "chat") {
+    if (req.method !== "POST") return res.status(405).json({ ok: false });
+    let b = req.body; if (typeof b === "string") { try { b = JSON.parse(b); } catch { b = {}; } }
+    return chat(req, res, b);
+  }
   if (q.type === "ask") return askAI(req, res);
   if (q.type === "report") {
     // খেলা শেষের AI ম্যাচ রিপোর্ট (প্রতি ম্যাচে একবার লেখা, তারপর জমা থেকে)
