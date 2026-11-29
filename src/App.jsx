@@ -5648,6 +5648,7 @@ function League({ code, comps, preds, onOpen, teamsById }) {
   const [tab, setTab] = useState("table");
   const tbl = useLgInfo(code, "table");
   const pl = useLgInfo(code, "players", tab === "stats");
+  const phIds = useLgInfo(code, "photos", tab === "stats");   // football-data.org-এর খেলোয়াড় → API-Football id (ছবির জন্য)
   // গোলের তালিকা আমাদের নিজের গোলদাতার তালিকা থেকে (চলমান খেলার গোলসহ, রিয়েল টাইম); API-Football-এর তালিকা
   // খেলার কয়েক ঘণ্টা পরে হালনাগাদ হয়। নিজের তালিকা না থাকলে তখন API-Football-এরটাই
   const [ownGoals, setOwnGoals] = useState(null);
@@ -5661,7 +5662,7 @@ function League({ code, comps, preds, onOpen, teamsById }) {
   }, [tab, code]);
   // ছবি: API-Football-এর id থাকলে সরাসরি; না থাকলে API-Football-এর তালিকায় একই নামের খেলোয়াড়ের ছবি
   const afPhoto = (r) => {
-    const af = r.afId || (typeof r.player_id === "number" && r.player_id >= 10000000 ? r.player_id - 10000000 : null);
+    const af = r.afId || (typeof r.player_id === "number" && r.player_id >= 10000000 ? r.player_id - 10000000 : null) || phIds?.map?.[r.player_id];
     if (af) return `https://media.api-sports.io/football/players/${af}.png`;
     const tk = (x) => asciiLow(x).replace(/[^a-z ]/g, " ").trim().split(/\s+/).filter(Boolean);
     const n = tk(r.player_name).join(" "), nt = tk(r.player_name);
