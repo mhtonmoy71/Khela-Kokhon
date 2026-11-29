@@ -1209,7 +1209,6 @@ function TourList({ user, goProfile }) {
   );
   return (
     <>
-      <div className="sec"><SportSeg on="cricket" /></div>
       <div className="lc-head"><div className="lc-head-t"><h1 className="lc-h1">{L("টুর্নামেন্ট", "Tournaments")}</h1></div>
         <button className="btn lc-head-btn" onClick={() => (user ? lgo("/local/new-tournament") : goProfile())}>+ {L("নতুন", "New")}</button></div>
       <div className="sec"><button className="card lc-rank-cta" onClick={() => lgo("/local/stats")}><TrophyIcon /><span><b>{L("র‍্যাংকিং", "Rankings")}</b><small className="muted">{L("সব ম্যাচ মিলিয়ে সেরা ব্যাটার, বোলার, ফিল্ডার", "Best batters, bowlers, fielders")}</small></span><i>›</i></button></div>
