@@ -1606,3 +1606,159 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 /* গোলদাতার তালিকায় চলমান/সদ্য শেষ খেলার গোল যোগ হলে ছোট সবুজ বিন্দু */
 .sc-live { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--green); margin-right: 5px; vertical-align: middle; animation: scl 1.6s ease-in-out infinite; }
 @keyframes scl { 50% { opacity: .35 } }
+
+/* ═════════ লোকাল ক্রিকেট (Local.jsx, LocalScore.jsx) ═════════ */
+.lc-pl { margin-bottom: 2px; }
+.lc { padding-bottom: 24px; }
+.lc-hero { background: linear-gradient(135deg, var(--brand), #0b6b50); color: #fff; border-radius: 18px; padding: 18px 16px 14px; }
+.lc-hero h1 { font-size: 21px; font-weight: 800; }
+.lc-hero p { opacity: .85; font-size: 13.5px; margin: 4px 0 14px; line-height: 1.5; }
+.lc-hero-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lc-hero .btn { background: #fff; color: var(--brand); }
+.lc-hero .btn.ghost { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.25); }
+.lc-code-l { color: #c8f5e1; margin-top: 12px; display: inline-block; font-size: 13px; }
+.lc-code { display: flex; gap: 8px; margin-top: 10px; }
+.lc-code input, .lc-inline input, .lc-adm-add input { flex: 1; min-width: 0; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--text); padding: 0 12px; font-size: 15px; outline: none; }
+.lc-code input { letter-spacing: 2px; font-weight: 700; }
+.lc-list { display: grid; gap: 10px; }
+.lc-mc { display: block; width: 100%; text-align: left; padding: 12px 14px; }
+.lc-mc-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; margin-bottom: 6px; gap: 8px; }
+.lc-mc-row { display: flex; justify-content: space-between; align-items: baseline; padding: 3px 0; font-size: 15px; gap: 8px; }
+.lc-mc-row b { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-mc-row span { font-weight: 800; white-space: nowrap; }
+.lc-mc-res { margin-top: 6px; font-size: 13px; color: var(--green); font-weight: 600; }
+.lc-live { display: inline-flex; align-items: center; gap: 5px; color: var(--red); font-weight: 800; font-size: 11.5px; letter-spacing: .5px; margin-right: 6px; }
+.lc-live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--red); animation: scl 1.2s ease-in-out infinite; }
+.lc-done { color: var(--muted); font-weight: 800; font-size: 11.5px; letter-spacing: .5px; margin-right: 6px; }
+.lc-chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; }
+.lc-chips.wrap { flex-wrap: wrap; overflow: visible; }
+.lc-need { padding: 16px; } .lc-need p { margin-bottom: 12px; font-size: 14px; line-height: 1.55; }
+.lc-note { font-size: 13px; line-height: 1.55; margin: 8px 0; }
+.lc-mt { margin-top: 12px; }
+.lc-mb { margin-bottom: 8px; }
+.lc-pad { padding: 14px; }
+.lc-inline { display: flex; gap: 8px; padding: 10px 0 0; }
+.lc-tag { font-size: 11px; color: var(--green); background: var(--greenDim); border-radius: 8px; padding: 2px 7px; font-weight: 600; }
+.lc-ok { color: var(--green); font-weight: 700; }
+.lc-danger { color: var(--red) !important; }
+
+/* পাতার মাথা */
+.lc-head { display: flex; gap: 10px; align-items: flex-start; padding: 14px 16px 6px; }
+.lc-back { width: 36px; height: 36px; flex: none; border-radius: 50%; background: var(--card); border: 1px solid var(--line); font-size: 18px; }
+.lc-head-t { flex: 1; min-width: 0; }
+.lc-h1 { font-size: 20px; font-weight: 800; line-height: 1.3; }
+.lc-kicker { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; color: var(--muted); font-size: 12.5px; }
+.lc-score { margin-top: 8px; }
+.lc-score-r { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; gap: 10px; }
+.lc-tn { display: flex; align-items: center; gap: 9px; font-size: 18px; font-weight: 700; text-align: left; min-width: 0; }
+.lc-badge { width: 28px; height: 28px; flex: none; border-radius: 8px; background: var(--greenDim); color: var(--green); font-style: normal; font-size: 14px; font-weight: 800; display: grid; place-items: center; }
+.lc-sc { white-space: nowrap; text-align: right; }
+.lc-sc b { font-size: 22px; font-weight: 800; }
+.lc-sc small { color: var(--muted); font-size: 13px; }
+.lc-score-r.lost .lc-tn, .lc-score-r.lost .lc-sc b { color: var(--muted); }
+.lc-score-r.on .lc-tn::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--red); margin-left: 2px; }
+.lc-status { margin-top: 8px; font-size: 14.5px; font-weight: 600; }
+.lc-actions { display: flex; gap: 8px; padding: 10px 16px 4px; flex-wrap: wrap; }
+.lc-actions .btn { height: 38px; padding: 0 14px; font-size: 14px; }
+
+/* লাইভ অংশ */
+.lc-rrline { padding: 10px 16px 0; font-size: 13.5px; }
+.lc-strip { display: flex; gap: 0; overflow-x: auto; padding: 12px 16px 6px; scrollbar-width: none; border-bottom: 1px solid var(--line); }
+.lc-strip::-webkit-scrollbar { display: none; }
+.lc-strip-o { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; align-items: center; gap: 2px 8px; padding-right: 12px; margin-right: 12px; border-right: 1px solid var(--line); flex: none; }
+.lc-strip-o:last-child { border-right: 0; }
+.lc-strip-n { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.lc-strip-n b { font-size: 15px; } .lc-strip-n small { font-size: 10px; color: var(--muted); text-transform: uppercase; }
+.lc-strip-k { grid-column: 2; font-size: 11px; }
+.lc-over { display: flex; gap: 6px; flex-wrap: nowrap; }
+.lc-over i { font-style: normal; min-width: 30px; height: 30px; padding: 0 6px; border-radius: 8px; background: var(--card2); border: 1px solid var(--line); display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+.lc-over i.four { background: #2e7d32; color: #fff; border-color: transparent; }
+.lc-over i.six { background: #6a1b9a; color: #fff; border-color: transparent; }
+.lc-over i.w { background: var(--red); color: #fff; border-color: transparent; }
+.lc-over i.ex { color: var(--amber); }
+.lc-now { padding: 10px 14px; }
+.lc-now-r { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: baseline; padding: 4px 0; font-size: 14.5px; }
+.lc-now-r.bowl { border-top: 1px dashed var(--line); margin-top: 4px; padding-top: 8px; }
+.lc-now .lc-over { margin-top: 8px; flex-wrap: wrap; }
+
+/* টেবিল */
+.lc-tbl { font-size: 14px; }
+.lc-tbl-live { margin-top: 8px; }
+.lc-tr { display: grid; grid-template-columns: minmax(0, 1fr) 38px 34px 30px 30px 48px; gap: 4px; align-items: center; padding: 9px 16px; border-bottom: 1px solid var(--line); }
+.lc-tr.b7 { grid-template-columns: minmax(0, 1fr) 36px 26px 32px 28px 32px 44px; }
+.lc-tr.pt { grid-template-columns: minmax(0, 1fr) 32px 28px 28px 52px 54px; }
+.lc-tr > span:not(:first-child) { text-align: right; }
+.lc-tr > span:first-child { display: flex; flex-direction: column; min-width: 0; }
+.lc-tr > span:first-child small { font-size: 11.5px; margin-top: 1px; }
+.lc-tr.th { background: var(--card2); font-size: 11.5px; font-weight: 700; color: var(--muted); letter-spacing: .4px; text-transform: uppercase; padding: 8px 16px; }
+.lc-tr.ex, .lc-tr.tot { grid-template-columns: minmax(0, 1fr) auto auto; }
+.lc-pn { color: var(--text); font-weight: 600; text-align: left; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-dnb { padding: 8px 16px; font-size: 12.5px; line-height: 1.55; border-bottom: 1px solid var(--line); }
+.lc-inn { margin-bottom: 12px; }
+.lc-inn-h { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 12px 16px; font-size: 15px; text-align: left; }
+.lc-bbb { margin-bottom: 12px; }
+.lc-bbb-r { display: grid; grid-template-columns: 64px 1fr; gap: 8px; align-items: center; padding: 8px 16px; border-top: 1px solid var(--line); font-size: 12.5px; }
+.lc-bbb-r .lc-over { flex-wrap: wrap; }
+.lc-tops { padding: 6px 14px; }
+.lc-tops-i { padding: 8px 0; border-bottom: 1px solid var(--line); } .lc-tops-i:last-child { border-bottom: 0; }
+
+/* দল, অ্যাডমিন, খেলোয়াড় */
+.lc-codebox { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; }
+.lc-codebox div { display: flex; flex-direction: column; }
+.lc-codebox b { font-size: 22px; letter-spacing: 3px; font-weight: 800; }
+.lc-pl-r { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; padding: 11px 16px; border-bottom: 1px solid var(--line); text-align: left; font-size: 14.5px; }
+.lc-admins .lc-pad { padding-top: 0; }
+.lc-adm-r { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.lc-adm-r span { flex: 1; }
+.lc-adm-add { display: grid; gap: 8px; margin-top: 10px; }
+.lc-stats { padding: 12px 14px; }
+.lc-st-h { font-weight: 700; margin-bottom: 8px; }
+.lc-st-g { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 6px; }
+.lc-st-g.three { grid-template-columns: repeat(3, 1fr); }
+.lc-st-g div { display: flex; flex-direction: column; }
+.lc-st-g b { font-size: 17px; } .lc-st-g small { font-size: 11.5px; }
+.field select { width: 100%; height: 46px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--text); padding: 0 12px; font-size: 15px; }
+
+/* নতুন ম্যাচ */
+.lc-steps { display: flex; gap: 6px; padding: 4px 16px 0; }
+.lc-steps span { flex: 1; text-align: center; font-size: 12px; padding-bottom: 6px; border-bottom: 3px solid var(--line); color: var(--muted); }
+.lc-steps span.on { border-color: var(--green); color: var(--text); font-weight: 700; }
+.lc-steps span.done { border-color: var(--greenDim); }
+.lc-pick { display: grid; gap: 8px; }
+.lc-pick-done { display: flex; align-items: center; gap: 10px; padding: 12px 14px; }
+.lc-pick-done b { flex: 1; font-size: 16px; }
+.lc-vs { text-align: center; color: var(--muted); font-weight: 700; margin: 8px 0; }
+.lc-rules { display: grid; gap: 2px; }
+.lc-lbl { font-size: 13px; color: var(--muted); margin-top: 8px; }
+.lc-sw { display: flex; gap: 10px; align-items: center; font-size: 14px; padding: 8px 0; }
+.lc-sw input { width: 20px; height: 20px; accent-color: var(--green); }
+.lc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.lc-row-b { display: flex; justify-content: space-between; align-items: center; }
+.lc-xi { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.lc-xi-p { min-height: 40px; padding: 6px 14px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); font-size: 14.5px; font-weight: 600; }
+.lc-xi-p.on { background: var(--greenDim); border-color: var(--green); color: var(--green); }
+.lc-cta { position: sticky; bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 5; }
+
+/* স্কোর তোলা */
+.lc-sc-top { margin: 6px 16px 0; padding: 14px 16px; border-radius: 16px; background: linear-gradient(135deg, var(--brand), #0b6b50); color: #fff; }
+.lc-sc-big { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.lc-sc-big small { width: 100%; opacity: .8; font-size: 13px; }
+.lc-sc-big b { font-size: 34px; font-weight: 800; line-height: 1.1; }
+.lc-sc-big span { opacity: .85; }
+.lc-sc-need { margin-top: 4px; font-weight: 600; }
+.lc-fh { display: inline-block; margin-top: 6px; background: var(--amber); color: #111; border-radius: 8px; padding: 2px 8px; font-size: 12px; font-weight: 800; }
+.lc-pad-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 14px 16px; }
+.lc-k { height: 58px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); font-size: 20px; font-weight: 800; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+.lc-k:active { transform: scale(.96); }
+.lc-k.four { background: #e7f6ea; color: #1b5e20; } .lc-k.six { background: #f1e6f8; color: #4a148c; }
+[data-theme="dark"] .lc-k.four { background: #1b3a22; color: #a5e0ad; } [data-theme="dark"] .lc-k.six { background: #2e1a3a; color: #d7b4ee; }
+.lc-k.ex { font-size: 14px; color: var(--amber); }
+.lc-k.out { background: var(--red); color: #fff; border-color: transparent; font-size: 16px; }
+.lc-k.wide2 { grid-column: span 2; font-size: 15px; }
+.lc-k.sm { font-size: 15px; }
+.lc-k:disabled { opacity: .5; }
+.lc-sheet b { display: block; font-size: 15px; }
+.lc-more { display: grid; gap: 8px; }
+.out-btn { background: var(--red); }
+.lc-final { text-align: left; }
+.lc-res { margin-top: 10px; font-weight: 700; color: var(--green); font-size: 16px; }

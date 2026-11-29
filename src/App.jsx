@@ -2848,6 +2848,7 @@ function Matches({ user, myTeams, comps, preds, onOpen, goProfile }) {
     <div className={mid ? "home-grid" : undefined}>
     {wide && <LeagueRail comps={comps} active={comp} onPick={setComp} all />}
     <div className="home-main">
+      {localOn(user) && <div className="sec"><ProLocalSeg on="pro" /></div>}
       {fav.length > 0 && mine?.length > 0 && (
         <div className="sec">
           <Following list={mine} preds={preds} onOpen={onOpen} />
@@ -4165,6 +4166,21 @@ function PushCard({ user, hasFav, toast, bn }) {
 
 // ═════════ অ্যাডমিন প্যানেল (/admin): শুধু প্রতিষ্ঠাতার অ্যাকাউন্টে, সাইটের অবস্থা এক নজরে ═════════
 const ADMIN_IDS = ["b9593729-5ea4-44f4-9083-7cf4d19721ee"];
+// লোকাল ক্রিকেট: সবার জন্য চালুর আগে শুধু অ্যাডমিন (বা ?local=1 দিয়ে একবার খুললে সেই ফোনে) দেখেন
+const LOCAL_FOR_ALL = false;
+const localOn = (user) => LOCAL_FOR_ALL || ADMIN_IDS.includes(user?.id) || stored("kk_local", "") === "1";
+// ম্যাচ পাতার ওপরে প্রফেশনাল | লোকাল (লোকাল চাপলে /local, যেটা আলাদা ফাইলে নামে)
+function ProLocalSeg({ on }) {
+  const { lang } = useT();
+  const bn = lang === "bn";
+  const goto = (path) => { history.pushState({ inApp: 1 }, "", path); dispatchEvent(new PopStateEvent("popstate")); window.scrollTo(0, 0); };
+  return (
+    <div className="seg lc-pl">
+      <button className={on === "pro" ? "on" : ""} onClick={() => on !== "pro" && goto("/")}>{bn ? "প্রফেশনাল" : "Pro"}</button>
+      <button className={on === "local" ? "on" : ""} onClick={() => on !== "local" && goto("/local")}>{bn ? "লোকাল" : "Local"}</button>
+    </div>
+  );
+}
 function Profile({ user, profile, setProfile, toast, myTeams, teamsById, lang, setLang, theme, setTheme, onEditTeams }) {
   const [editName, setEditName] = useState(null);   // নাম বদলানো (হুক সব রিটার্নের আগে)
   const { t } = useT();
@@ -4279,6 +4295,7 @@ function Profile({ user, profile, setProfile, toast, myTeams, teamsById, lang, s
           <div className="team-chips">{myTeams.fav.length ? chips(myTeams.fav) : <span className="muted" style={{ fontSize: 13 }}>{lang === "bn" ? "এখনো কোনো প্রিয় দল নেই। যেকোনো দলের পাতায় ☆ চাপুন, বা ওপরে এডিট করুন।" : "No favourites yet. Tap ☆ on any team page, or Edit above."}</span>}</div>
         </div>
       </div>
+      {localOn(user) && <Suspense fallback={null}><LocalProfileCard user={user} toast={toast} /></Suspense>}
       {ADMIN_IDS.includes(user?.id) && <div className="sec"><a className="btn block admin-btn" href="/admin" onClick={(e) => { e.preventDefault(); history.pushState({}, "", "/admin"); dispatchEvent(new PopStateEvent("popstate")); }}>অ্যাডমিন প্যানেল · শুধু আপনি দেখছেন</a></div>}
       <PushCard user={user} hasFav={myTeams.fav.length > 0} toast={toast} bn={bn} />
       <ProfileBadges st={st} user={user} />
@@ -6448,6 +6465,10 @@ const viewFromPath = () => {
   if (kind === "daily" && !id) return { kind: "daily" };
   if (PAGE_PATHS[kind] && !id) return { kind: "page", id: PAGE_PATHS[kind] };
   if (kind === "admin" && !id) return { kind: "admin" };
+  if (kind === "local") {
+    if (new URLSearchParams(window.location.search).get("local") === "1") store("kk_local", "1");
+    return { kind: "local", path: window.location.pathname };
+  }
   return null;
 };
 // পাতার আসল ঠিকানা (পুরনো লিংক খুললে ঠিকানার ঘরে এটা বসে যায়)
@@ -6568,6 +6589,8 @@ const AdminApp = lazyPick(() => import("./Admin.jsx"), "AdminApp");
 const QuizPage = lazyPick(() => import("./Quiz.jsx"), "QuizPage");
 const DailyPage = lazyPick(() => import("./Quiz.jsx"), "DailyPage");
 const InfoPage = lazyPick(() => import("./Info.jsx"), "InfoPage");
+const LocalPage = lazyPick(() => import("./Local.jsx"), "LocalPage");
+const LocalProfileCard = lazyPick(() => import("./Local.jsx"), "LocalProfileCard");
 
 export default function App() {
   // হোম ছাড়া অন্য পাতায় খুললেও স্প্ল্যাশ বেশিক্ষণ না থাকে
@@ -6838,6 +6861,8 @@ export default function App() {
 
         ) : view?.kind === "quiz" ? (
           <Suspense fallback={<Loading />}><QuizPage code={view.code} user={user} goProfile={() => go("profile")} toast={toast} /></Suspense>
+        ) : view?.kind === "local" ? (
+          <Suspense fallback={<Loading />}><LocalPage key={view.path} user={user} goProfile={() => go("profile")} toast={toast} /></Suspense>
         ) : view?.kind === "player" ? (
           <PlayerAny key={view.id} id={view.id} comps={comps} teamsById={teamsById} />
         ) : view?.kind === "match" ? (
@@ -6857,7 +6882,7 @@ export default function App() {
         </div>
 
         {/* ফুটার তথ্যের পাতাগুলোয়; গেম, কুইজ আর জিজ্ঞেস করুন-এ নয় (অ্যাপের মতো পরিষ্কার) */}
-        {!onboarding && view?.kind !== "quiz" && view?.kind !== "daily" && !(!view && (tab === "ask" || tab === "predict")) && <Footer comps={comps} />}
+        {!onboarding && view?.kind !== "quiz" && view?.kind !== "daily" && !(view?.kind === "local" && /\/(score|start)$|\/new/.test(view.path)) && !(!view && (tab === "ask" || tab === "predict")) && <Footer comps={comps} />}
       </div>
 
       {!onboarding && <Nav tab={tab} go={go} />}

@@ -23,6 +23,7 @@ const PAGES = [
   ["/privacy", ".info"],
   ["/bangladesh", ".top"],
   ["/admin", "body"],
+  ["/local", ".top"],
   ["/widget/", "#code"],
   ["/widget/live.html", "#w"],
 ];

@@ -1,0 +1,942 @@
+// ═══════════════════════════════════════════════════════════════
+//  লোকাল ক্রিকেট: পাড়া-মহল্লার ম্যাচ আর টুর্নামেন্ট (দর্শকের পাতা, দল, টুর্নামেন্ট, খেলোয়াড়, প্রোফাইল)
+//  স্কোর তোলা আর নতুন ম্যাচ খোলা: LocalScore.jsx · হিসাব: cricket.js · ডেটাবেস: supabase/local_cricket.sql
+//  ঠিকানা: /local · /local/m/<id> · /local/m/<id>/score · /local/new · /local/t/<id> · /local/team/<id> · /local/p/<id>
+// ═══════════════════════════════════════════════════════════════
+import { useEffect, useMemo, useState, lazy, Suspense } from "react";
+import { sb, DEMO, useT, Loading } from "./App.jsx";
+import { compute, resultText, pointsTable, playerStats, leaders, W_BN, bnNum, settingsOf } from "./cricket.js";
+
+const NewMatch = lazy(() => import("./LocalScore.jsx").then((m) => ({ default: m.NewMatch })));
+const ScorePage = lazy(() => import("./LocalScore.jsx").then((m) => ({ default: m.ScorePage })));
+const StartMatch = lazy(() => import("./LocalScore.jsx").then((m) => ({ default: m.StartMatch })));
+
+// অ্যাপের ভেতরে পাতা বদল (App.jsx-এর popstate ঠিকানা দেখে পাতা বসায়)
+export const lgo = (path, replace) => {
+  if (replace) history.replaceState({ inApp: 1 }, "", path); else history.pushState({ inApp: 1 }, "", path);
+  dispatchEvent(new PopStateEvent("popstate"));
+  window.scrollTo(0, 0);
+};
+
+// ── ডেটা ──
+const TEAM_SEL = "id,name,short,code,place";
+export const M_SEL = `*, a:lc_teams!lc_matches_team_a_fkey(${TEAM_SEL}), b:lc_teams!lc_matches_team_b_fkey(${TEAM_SEL}), tour:lc_tournaments(id,name,code)`;
+const okr = ({ data, error }) => { if (error) throw error; return data; };
+export const lc = {
+  mine: () => sb.rpc("lc_mine").then(okr),
+  live: () => sb.from("lc_matches").select(M_SEL).eq("status", "live").eq("hidden", false).order("updated_at", { ascending: false }).limit(30).then(okr),
+  recent: () => sb.from("lc_matches").select(M_SEL).eq("status", "done").eq("hidden", false).order("updated_at", { ascending: false }).limit(20).then(okr),
+  match: (id) => sb.from("lc_matches").select(M_SEL).eq("id", id).maybeSingle().then(okr),
+  balls: (id) => sb.from("lc_balls").select("seq,data").eq("match_id", id).order("seq").then(okr),
+  ballsOf: async (ids) => {
+    if (!ids.length) return [];
+    const out = [];
+    for (let i = 0; i < ids.length; i += 40) out.push(...okr(await sb.from("lc_balls").select("match_id,seq,data").in("match_id", ids.slice(i, i + 40)).order("seq").limit(20000)));
+    return out;
+  },
+  players: async (ids) => {
+    const u = [...new Set(ids.filter(Boolean))];
+    return u.length ? okr(await sb.from("lc_players").select("id,name,user_id").in("id", u)) : [];
+  },
+  can: (scope, id, min = "scorer") => sb.rpc("lc_can", { p_scope: scope, p_id: id, p_min: min }).then(okr).catch(() => false),
+  team: (id) => sb.from("lc_teams").select("*").eq("id", id).maybeSingle().then(okr),
+  teamByCode: (code) => sb.from("lc_teams").select("*").eq("code", String(code).toUpperCase().trim()).maybeSingle().then(okr),
+  members: (tid) => sb.from("lc_team_players").select("player:lc_players(id,name,user_id)").eq("team_id", tid).then(okr).then((r) => r.map((x) => x.player).filter(Boolean)),
+  teamMatches: (tid) => sb.from("lc_matches").select(M_SEL).or(`team_a.eq.${tid},team_b.eq.${tid}`).eq("hidden", false).order("created_at", { ascending: false }).limit(30).then(okr),
+  tour: (id) => sb.from("lc_tournaments").select("*").eq("id", id).maybeSingle().then(okr),
+  tourByCode: (code) => sb.from("lc_tournaments").select("*").eq("code", String(code).toUpperCase().trim()).maybeSingle().then(okr),
+  tourTeams: (id) => sb.from("lc_tournament_teams").select(`grp, team:lc_teams(${TEAM_SEL})`).eq("tournament_id", id).then(okr).then((r) => r.filter((x) => x.team)),
+  tourMatches: (id) => sb.from("lc_matches").select(M_SEL).eq("tournament_id", id).order("scheduled_at", { ascending: true, nullsFirst: false }).order("created_at").then(okr),
+  newTeam: (name, place) => sb.from("lc_teams").insert({ name: name.trim().slice(0, 60), place: place?.trim() || null }).select("*").single().then(okr),
+  newPlayer: (name) => sb.from("lc_players").insert({ name: name.trim().slice(0, 60) }).select("id,name,user_id").single().then(okr),
+  addMember: (tid, pid) => sb.from("lc_team_players").insert({ team_id: tid, player_id: pid }).then(okr),
+  rpc: (fn, args) => sb.rpc(fn, args).then(okr),
+};
+export const nameMap = (list) => Object.fromEntries((list || []).map((p) => [p.id, p.name]));
+
+// ছোট সহায়ক
+export function useL() {
+  const { lang } = useT();
+  const bn = lang === "bn";
+  return { lang, bn, L: (b, e) => (bn ? b : e), N: (n) => bnNum(n, lang) };
+}
+export const tName = (t) => t?.short || t?.name || "";
+export const sideName = (m, s) => (s === "a" ? m?.a?.name : m?.b?.name) || "";
+const missingDb = (e) => /lc_|relation|function .* does not exist|schema cache/i.test(String(e?.message || e));
+
+// ── মূল ঢোকার পথ: ঠিকানা দেখে পাতা ──
+export function LocalPage({ user, goProfile, toast }) {
+  const parts = window.location.pathname.split("/").filter(Boolean);   // ["local", "m", id, "score"]
+  const [, k, id, sub] = parts;
+  if (DEMO) return <div className="sec"><div className="card empty">ডেমো মোডে লোকাল ক্রিকেট নেই</div></div>;
+  const P = { user, goProfile, toast };
+  let page;
+  if (k === "m" && id && sub === "score") page = <ScorePage key={id} id={id} {...P} />;
+  else if (k === "m" && id && sub === "start") page = <StartMatch key={id} id={id} {...P} />;
+  else if (k === "m" && id) page = <MatchView key={id} id={id} {...P} />;
+  else if (k === "new") page = <NewMatch {...P} />;
+  else if (k === "t" && id) page = <TourPage key={id} id={id} {...P} />;
+  else if (k === "team" && id) page = <TeamPage key={id} id={id} {...P} />;
+  else if (k === "p" && id) page = <PlayerPage key={id} id={id} {...P} />;
+  else if (k === "new-tournament") page = <NewTour {...P} />;
+  else page = <LocalHome {...P} />;
+  return <div className="lc"><Suspense fallback={<Loading />}>{page}</Suspense></div>;
+}
+
+// প্রফেশনাল | লোকাল (ম্যাচ পাতার ওপরে)
+export function ProLocal({ on }) {
+  const { L } = useL();
+  return (
+    <div className="seg lc-pl">
+      <button className={on === "pro" ? "on" : ""} onClick={() => on !== "pro" && lgo("/")}>{L("প্রফেশনাল", "Pro")}</button>
+      <button className={on === "local" ? "on" : ""} onClick={() => on !== "local" && lgo("/local")}>{L("লোকাল", "Local")}</button>
+    </div>
+  );
+}
+
+function Back({ to }) {
+  return <button className="lc-back" onClick={() => (history.state?.inApp ? history.back() : lgo(to || "/local"))} aria-label="back">←</button>;
+}
+
+function NeedLogin({ goProfile, text }) {
+  const { L } = useL();
+  return (
+    <div className="card lc-need">
+      <p>{text || L("ম্যাচ বা টুর্নামেন্ট খুলতে, স্কোর তুলতে বা দলে যোগ দিতে লগইন করুন। আলাদা কোনো নিবন্ধন লাগবে না।", "Log in to create matches, score or join teams.")}</p>
+      <button className="btn block" onClick={goProfile}>{L("লগইন / রেজিস্ট্রেশন", "Log in / Sign up")}</button>
+    </div>
+  );
+}
+
+// ── ম্যাচের কার্ড (তালিকায়) ──
+export function MatchCard({ m }) {
+  const { L, N, lang } = useL();
+  const s = m.summary || {};
+  const row = (side) => {
+    const t = side === "a" ? m.a : m.b, sc = s[side];
+    return (
+      <div className="lc-mc-row">
+        <b>{t?.name || "—"}</b>
+        <span>{sc ? <>{N(sc.r)}/{N(sc.w)} <small className="muted">({N(sc.o)})</small></> : ""}</span>
+      </div>
+    );
+  };
+  const st = m.status;
+  const res = s.res ? resultText(s.res, (x) => tName(x === "a" ? m.a : m.b), lang) : "";
+  return (
+    <button className="card lc-mc" onClick={() => lgo(`/local/m/${m.id}`)}>
+      <div className="lc-mc-top">
+        <span className="muted">{m.tour?.name || L("একক ম্যাচ", "Single match")}{m.stage ? ` · ${m.stage}` : ""}</span>
+        {st === "live" ? <span className="lc-live">{L("লাইভ", "LIVE")}</span> : st === "scheduled" ? <span className="muted">{m.scheduled_at ? when(m.scheduled_at, lang) : L("শুরু হয়নি", "Not started")}</span> : null}
+      </div>
+      {row("a")}{row("b")}
+      {res && <div className="lc-mc-res">{res}</div>}
+    </button>
+  );
+}
+const when = (iso, lang) => new Date(iso).toLocaleString(lang === "bn" ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
+// ═════════ লোকাল হোম ═════════
+function LocalHome({ user, goProfile, toast }) {
+  const { L } = useL();
+  const [live, setLive] = useState(null);
+  const [recent, setRecent] = useState(null);
+  const [mine, setMine] = useState(null);
+  const [err, setErr] = useState(null);
+  const [code, setCode] = useState("");
+  const [joinOpen, setJoinOpen] = useState(false);
+  useEffect(() => {
+    let a = true;
+    const load = () => {
+      lc.live().then((r) => a && setLive(r)).catch((e) => { if (a) { setLive([]); setErr(e); } });
+      lc.recent().then((r) => a && setRecent(r)).catch(() => a && setRecent([]));
+    };
+    load();
+    const iv = setInterval(() => !document.hidden && load(), 20000);
+    if (user) lc.mine().then((r) => a && setMine(r)).catch(() => a && setMine({}));
+    return () => { a = false; clearInterval(iv); };
+  }, [user?.id]);
+
+  async function go(e) {
+    e.preventDefault();
+    const c = code.trim().toUpperCase();
+    if (c.length < 4) return;
+    // টুর্নামেন্ট কোড হলে টুর্নামেন্টে; দলের কোড হলে দলে যোগ (লগইন থাকলে)
+    const t = await lc.tourByCode(c).catch(() => null);
+    if (t) return lgo(`/local/t/${t.id}`);
+    if (!user) return goProfile();
+    const r = await lc.rpc("lc_join_team", { p_code: c }).catch(() => null);
+    if (r?.ok) { toast(L(`"${r.team.name}" দলে যোগ দিয়েছেন`, `Joined ${r.team.name}`)); lgo(`/local/team/${r.team.id}`); }
+    else toast(L("এই কোডে কোনো দল বা টুর্নামেন্ট পাওয়া যায়নি", "No team or tournament with this code"), 3000);
+  }
+
+  return (
+    <>
+      <div className="sec"><ProLocal on="local" /></div>
+      {err && missingDb(err) && <div className="sec"><div className="card empty">{L("লোকাল ক্রিকেট এখনো চালু হয়নি।", "Local cricket isn't set up yet.")}</div></div>}
+      <div className="sec">
+        <div className="lc-hero">
+          <h1>{L("লোকাল ক্রিকেট", "Local cricket")}</h1>
+          <p>{L("পাড়া-মহল্লার ম্যাচ আর টুর্নামেন্টের বল-বাই-বল লাইভ স্কোর", "Ball-by-ball live scores for local matches")}</p>
+          <div className="lc-hero-btns">
+            <button className="btn" onClick={() => (user ? lgo("/local/new") : goProfile())}>{L("ম্যাচ শুরু করুন", "Start a match")}</button>
+            <button className="btn ghost" onClick={() => (user ? lgo("/local/new-tournament") : goProfile())}>{L("টুর্নামেন্ট খুলুন", "New tournament")}</button>
+          </div>
+          <button className="link lc-code-l" onClick={() => setJoinOpen((x) => !x)}>{L("দল বা টুর্নামেন্টের কোড আছে?", "Have a team or tournament code?")}</button>
+          {joinOpen && (
+            <form className="lc-code" onSubmit={go}>
+              <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder={L("কোড, যেমন K7P2QM", "Code, e.g. K7P2QM")} maxLength={8} autoFocus autoCapitalize="characters" />
+              <button className="btn">{L("যান", "Go")}</button>
+            </form>
+          )}
+        </div>
+      </div>
+
+      <div className="sec">
+        <div className="sec-h"><h2>{L("এখন চলছে", "Live now")}</h2></div>
+        {live === null ? <Loading /> : live.length ? <div className="lc-list">{live.map((m) => <MatchCard key={m.id} m={m} />)}</div>
+          : <div className="card empty">{L("এই মুহূর্তে কোনো লোকাল ম্যাচ চলছে না", "No local match is live right now")}</div>}
+      </div>
+
+      {user && mine && (mine.matches?.length || mine.tournaments?.length || mine.teams?.length || mine.my_teams?.length) ? (
+        <div className="sec">
+          <div className="sec-h"><h2>{L("আমার", "Mine")}</h2></div>
+          {mine.tournaments?.length > 0 && <div className="lc-chips">{mine.tournaments.map((t) => <button key={t.id} className="chip" onClick={() => lgo(`/local/t/${t.id}`)}>{t.name}</button>)}</div>}
+          {[...new Map([...(mine.teams || []), ...(mine.my_teams || [])].map((t) => [t.id, t])).values()].length > 0 && (
+            <div className="lc-chips">{[...new Map([...(mine.teams || []), ...(mine.my_teams || [])].map((t) => [t.id, t])).values()].map((t) => <button key={t.id} className="chip" onClick={() => lgo(`/local/team/${t.id}`)}>{t.name}</button>)}</div>
+          )}
+          {mine.matches?.length > 0 && <div className="lc-list">{mine.matches.slice(0, 6).map((m) => <MatchCard key={m.id} m={m} />)}</div>}
+        </div>
+      ) : null}
+
+      <div className="sec">
+        <div className="sec-h"><h2>{L("সাম্প্রতিক ফল", "Recent results")}</h2></div>
+        {recent === null ? <Loading /> : recent.length ? <div className="lc-list">{recent.map((m) => <MatchCard key={m.id} m={m} />)}</div>
+          : <div className="card empty">{L("এখনো কোনো ম্যাচ শেষ হয়নি", "No finished matches yet")}</div>}
+      </div>
+      {!user && <div className="sec"><NeedLogin goProfile={goProfile} /></div>}
+    </>
+  );
+}
+
+// ═════════ ম্যাচের পাতা (দর্শক) ═════════
+function MatchView({ id, user, goProfile, toast }) {
+  const { L, N, lang } = useL();
+  const [m, setM] = useState(null);
+  const [balls, setBalls] = useState(null);
+  const [names, setNames] = useState({});
+  const [can, setCan] = useState(false);
+  const [canAdmin, setCanAdmin] = useState(false);
+  const [tab, setTab] = useState("sum");
+  useEffect(() => {
+    let a = true;
+    const load = async () => {
+      try {
+        const [mm, bb] = await Promise.all([lc.match(id), lc.balls(id)]);
+        if (!a) return;
+        setM(mm || false); setBalls(bb);
+        if (mm) {
+          const ids = [...(mm.xi?.a || []), ...(mm.xi?.b || [])];
+          const missing = ids.filter((x) => !names[x]);
+          if (missing.length) lc.players(ids).then((ps) => a && setNames(nameMap(ps)));
+        }
+      } catch { if (a) setM((x) => x ?? false); }
+    };
+    load();
+    const iv = setInterval(() => { if (!document.hidden && m?.status !== "done") load(); }, 8000);
+    return () => { a = false; clearInterval(iv); };
+  }, [id, m?.status]);
+  useEffect(() => { if (user) { lc.can("match", id).then(setCan); lc.can("match", id, "admin").then(setCanAdmin); } }, [id, user?.id]);
+  const st = useMemo(() => (m && balls ? compute(m, balls) : null), [m, balls]);
+  if (m === null) return <Loading />;
+  if (!m) return <><Back /><div className="sec"><div className="card empty">{L("ম্যাচটি পাওয়া যায়নি", "Match not found")}</div></div></>;
+  const nm = (pid) => names[pid] || "…";
+  const sideNm = (s) => sideName(m, s);
+  const res = st?.result ? resultText(st.result, (s) => sideNm(s), lang) : "";
+  const share = () => {
+    const url = `${location.origin}/local/m/${m.id}`;
+    if (navigator.share) navigator.share({ title: `${m.a?.name} বনাম ${m.b?.name}`, url }).catch(() => {});
+    else navigator.clipboard?.writeText(url).then(() => toast(L("লিংক কপি হয়েছে", "Link copied")));
+  };
+  const pdf = async () => {
+    toast(L("PDF তৈরি হচ্ছে…", "Preparing PDF…"));
+    try { const { downloadScorecard } = await import("./localPdf.js"); await downloadScorecard(m, st, names, lang); }
+    catch { toast(L("PDF তৈরি করা গেল না", "Couldn't create the PDF"), 3000); }
+  };
+  return (
+    <>
+      <div className="lc-head">
+        <Back />
+        <div className="lc-head-t">
+          <small className="lc-kicker">{m.status === "live" ? <span className="lc-live">{L("লাইভ", "LIVE")}</span> : m.status === "done" ? <span className="lc-done">{L("শেষ", "RESULT")}</span> : null}{m.tour ? <button className="link" onClick={() => lgo(`/local/t/${m.tour.id}`)}>{m.tour.name}</button> : L("একক ম্যাচ", "Single match")}{m.stage ? ` · ${m.stage}` : ""}{m.venue ? ` · ${m.venue}` : ""}</small>
+          <div className="lc-score">
+            {["a", "b"].map((s) => {
+              const inns = (st?.inns || []).filter((x) => x.bat === s && x.i <= 2);
+              const inn = inns[inns.length - 1];
+              const batting = st?.cur && !st.cur.over && st.inns[st.cur.i - 1]?.bat === s;
+              return (
+                <div key={s} className={"lc-score-r" + (batting ? " on" : "") + (st?.result?.winner && st.result.winner !== s ? " lost" : "")}>
+                  <button className="lc-tn" onClick={() => lgo(`/local/team/${s === "a" ? m.team_a : m.team_b}`)}><i className="lc-badge">{(sideNm(s) || "?").slice(0, 1)}</i>{sideNm(s)}</button>
+                  <span className="lc-sc">{inn ? <>{batting || (inn.legal && inn.legal < (st.S.overs || 0) * st.S.bpo && inn.endReason !== "allout") ? <small>({N(inn.oversTxt)} {L("ওভার", "ov")}) </small> : null}<b>{N(inn.runs)}{inn.wkts < st.maxW ? `/${N(inn.wkts)}` : ""}</b></> : ""}</span>
+                </div>
+              );
+            })}
+          </div>
+          <div className="lc-status">
+            {m.status === "scheduled" ? (m.scheduled_at ? when(m.scheduled_at, lang) : L("এখনো শুরু হয়নি", "Not started"))
+              : res ? res
+              : st?.cur?.need != null ? L(`জিততে দরকার ${N(st.cur.need)} রান, ${N(st.cur.ballsLeft)} বলে`, `Need ${st.cur.need} from ${st.cur.ballsLeft} balls`)
+              : m.toss ? L(`টস জিতে ${sideNm(m.toss.won)} ${m.toss.chose === "bat" ? "ব্যাটিং" : "বোলিং"} নিয়েছে`, `${sideNm(m.toss.won)} won the toss and chose to ${m.toss.chose}`) : ""}
+          </div>
+        </div>
+      </div>
+      <div className="lc-actions">
+        {can && m.status === "scheduled" && <button className="btn" onClick={() => lgo(`/local/m/${m.id}/start`)}>{L("ম্যাচ শুরু করুন", "Start match")}</button>}
+        {can && m.status === "live" && <button className="btn" onClick={() => lgo(`/local/m/${m.id}/score`)}>{L("স্কোর তুলুন", "Score")}</button>}
+        <button className="btn ghost" onClick={share}>{L("শেয়ার", "Share")}</button>
+        {m.status === "done" && <button className="btn ghost" onClick={pdf}>PDF</button>}
+      </div>
+      {m.status !== "scheduled" && st && (
+        <>
+          <div className="mp-tabs afp-tabs" role="tablist">
+            {[["sum", m.status === "live" ? L("লাইভ", "Live") : L("সংক্ষেপ", "Summary")], ["card", L("স্কোরকার্ড", "Scorecard")], ["balls", L("ওভার ধরে", "Overs")]].map(([k, l]) => (
+              <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>
+            ))}
+          </div>
+          {tab === "sum" && <Summary m={m} st={st} nm={nm} />}
+          {tab === "card" && <Scorecard m={m} st={st} nm={nm} />}
+          {tab === "balls" && <BallByBall st={st} m={m} />}
+        </>
+      )}
+      {canAdmin && <div className="sec"><AdminBox scope="match" id={m.id} toast={toast} title={L("এই ম্যাচের অ্যাডমিন ও স্কোরার", "Match admins & scorers")} /></div>}
+      {!user && m.status !== "done" && <div className="sec"><p className="muted lc-note">{L("স্কোরার হলে লগইন করুন।", "Scorer? Log in.")} <button className="link" onClick={goProfile}>{L("লগইন", "Log in")}</button></p></div>}
+    </>
+  );
+}
+
+function Summary({ m, st, nm }) {
+  const { L, N } = useL();
+  const c = st.cur;
+  const inn = st.inns[(c?.i || 1) - 1];
+  const live = m.status === "live" && c && !c.over && inn;
+  const S = st.S;
+  // ওভার ধরে বলের সারি (শেষ দুই ওভার আগে), প্রতি ওভারে কত রান
+  const overs = inn ? inn.overs.map((o, k) => ({ o, k, tot: inn.overTot?.[k] ?? 0 })).filter((x) => x.o.length).slice(-6).reverse() : [];
+  const last5 = inn ? (() => {
+    const done = inn.overs.length - (inn.legal % S.bpo ? 1 : 0);
+    const from = Math.max(0, done - 5);
+    const r = (inn.overTot || []).slice(from, done).reduce((x, y) => x + y, 0);
+    const n = done - from;
+    return n >= 2 ? { n, r, rr: r / n } : null;
+  })() : null;
+  // ব্যাটিং: এখন যাঁরা উইকেটে; শেষ হলে সর্বোচ্চ দুজন
+  const batIds = live ? [c.striker, c.ns].filter(Boolean) : inn ? [...inn.batters].sort((p, q) => q.r - p.r).slice(0, 2).map((b) => b.id) : [];
+  // বোলিং: এই ওভারের বোলার আর আগের ওভারের বোলার
+  const lastBalls = [];
+  const bowlIds = [];
+  if (inn) {
+    const cb = live ? c.bowler || c.lastBowler : null;
+    if (cb) bowlIds.push(cb);
+    for (const b of [...inn.bowlers].sort((p, q) => q.w - p.w || p.r - q.r)) if (bowlIds.length < 2 && !bowlIds.includes(b.id) && (live ? b.id === c.lastBowler || bowlIds.length < 2 : true)) bowlIds.push(b.id);
+  }
+  void lastBalls;
+  const part = live && inn?.parts?.length ? inn.parts[inn.parts.length - 1] : null;
+  if (!inn) return null;
+  return (
+    <div className="lc-livebox">
+      <div className="lc-rrline">
+        {L("রান রেট", "CRR")}: <b>{N(inn.rr.toFixed(2))}</b>
+        {c?.need != null && c.ballsLeft ? <> · {L("দরকারি", "RRR")}: <b>{N(((c.need * S.bpo) / c.ballsLeft).toFixed(2))}</b></> : null}
+        {last5 ? <> · {L(`শেষ ${N(last5.n)} ওভার`, `Last ${last5.n} ov`)}: <b>{N(last5.r)}</b> ({N(last5.rr.toFixed(2))})</> : null}
+      </div>
+      {overs.length > 0 && (
+        <div className="lc-strip">
+          {overs.map(({ o, k, tot }, j) => (
+            <div key={k} className={"lc-strip-o" + (j === 0 && live && inn.legal % S.bpo ? " cur" : "")}>
+              <div className="lc-strip-n"><b>{N(tot)}</b><small>{L("রান", "runs")}</small></div>
+              <div className="lc-over">{o.map((x, q) => <i key={q} className={ballCls(x)}>{x === "0" ? "•" : x}</i>)}</div>
+              <small className="lc-strip-k muted">{L(`${N(k + 1)} নং ওভার`, `Over ${k + 1}`)}</small>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="lc-tbl lc-tbl-live">
+        <div className="lc-tr th"><span>{L("ব্যাটিং", "Batting")}</span><span>R</span><span>B</span><span>4s</span><span>6s</span><span>SR</span></div>
+        {batIds.map((id) => {
+          const b = inn.batters.find((x) => x.id === id) || { r: 0, b: 0, f4: 0, f6: 0, sr: 0 };
+          return (
+            <div key={id} className="lc-tr">
+              <span><button className="link lc-pn" onClick={() => lgo(`/local/p/${id}`)}>{nm(id)}{live && id === c.striker ? "*" : ""}</button></span>
+              <span><b>{N(b.r)}</b></span><span>{N(b.b)}</span><span>{N(b.f4)}</span><span>{N(b.f6)}</span><span>{N((b.sr || 0).toFixed(1))}</span>
+            </div>
+          );
+        })}
+        <div className="lc-tr th b7"><span>{L("বোলিং", "Bowling")}</span><span>O</span><span>M</span><span>R</span><span>W</span><span></span><span>ECON</span></div>
+        {bowlIds.map((id) => {
+          const b = inn.bowlers.find((x) => x.id === id);
+          if (!b) return null;
+          return (
+            <div key={id} className="lc-tr b7">
+              <span><button className="link lc-pn" onClick={() => lgo(`/local/p/${id}`)}>{nm(id)}{live && id === (c.bowler || c.lastBowler) ? "*" : ""}</button></span>
+              <span>{N(b.oversTxt)}</span><span>{N(b.md)}</span><span>{N(b.r)}</span><span><b>{N(b.w)}</b></span><span></span><span>{N(b.econ.toFixed(2))}</span>
+            </div>
+          );
+        })}
+      </div>
+      {part && (part.runs || part.balls) ? (
+        <div className="lc-rrline muted">{L("জুটি", "P'ship")}: <b>{N(part.runs)} {L("রান", "runs")}, {N(part.balls)} {L("বল", "balls")}</b>{part.balls ? ` (${L("রান রেট", "RR")} ${N(((part.runs * S.bpo) / part.balls).toFixed(2))})` : ""}</div>
+      ) : null}
+      {inn.fow.length > 0 && <div className="lc-rrline muted">{L("শেষ উইকেট", "Last wkt")}: <b>{nm(inn.fow[inn.fow.length - 1].id)}</b> · {N(inn.fow[inn.fow.length - 1].r)}/{N(inn.fow[inn.fow.length - 1].w)} ({N(inn.fow[inn.fow.length - 1].over)} {L("ওভার", "ov")})</div>}
+    </div>
+  );
+}
+export const ballCls = (x) => (/W/.test(x) ? "w" : /^6/.test(x) && !/wd|nb|b/.test(x) ? "six" : /^4/.test(x) && !/wd|nb|b/.test(x) ? "four" : /wd|nb/.test(x) ? "ex" : x === "0" ? "dot" : "");
+
+export function outText(o, nm, lang) {
+  if (!o) return lang === "bn" ? "অপরাজিত" : "not out";
+  const f = o.f ? nm(o.f) : "";
+  const b = o.bowl ? nm(o.bowl) : "";
+  if (lang !== "bn") {
+    return o.k === "bowled" ? `b ${b}` : o.k === "caught" ? (o.f && o.f === o.bowl ? `c & b ${b}` : `c ${f} b ${b}`) : o.k === "lbw" ? `lbw b ${b}`
+      : o.k === "stumped" ? `st ${f} b ${b}` : o.k === "runout" ? `run out${f ? ` (${f})` : ""}` : o.k === "hitwicket" ? `hit wicket b ${b}` : o.k;
+  }
+  return o.k === "bowled" ? `বো ${b}` : o.k === "caught" ? (o.f && o.f === o.bowl ? `কট অ্যান্ড বো ${b}` : `ক ${f} বো ${b}`) : o.k === "lbw" ? `এলবিডব্লিউ বো ${b}`
+    : o.k === "stumped" ? `স্টা ${f} বো ${b}` : o.k === "runout" ? `রান আউট${f ? ` (${f})` : ""}` : o.k === "hitwicket" ? `হিট উইকেট বো ${b}` : W_BN[o.k] || o.k;
+}
+
+function Scorecard({ m, st, nm }) {
+  const { L, N, lang } = useL();
+  const [open, setOpen] = useState(() => st.inns.length - 1);
+  const xi = (side) => m.xi?.[side] || [];
+  return (
+    <div className="sec">
+      {st.inns.map((inn, k) => {
+        const batted = new Set(inn.batters.map((b) => b.id));
+        const dnb = xi(inn.bat).filter((p) => !batted.has(p));
+        const ex = inn.extras;
+        return (
+          <div key={k} className="card lc-inn">
+            <button className="lc-inn-h" onClick={() => setOpen(open === k ? -1 : k)}>
+              <b>{sideName(m, inn.bat)}</b><span>{N(inn.runs)}/{N(inn.wkts)} <small className="muted">({N(inn.oversTxt)} {L("ওভার", "ov")})</small></span>
+            </button>
+            {open === k && (
+              <>
+                <div className="lc-tbl">
+                  <div className="lc-tr th"><span>{L("ব্যাটার", "Batter")}</span><span>R</span><span>B</span><span>4</span><span>6</span><span>SR</span></div>
+                  {inn.batters.map((b) => (
+                    <div key={b.id} className="lc-tr">
+                      <span><button className="link lc-pn" onClick={() => lgo(`/local/p/${b.id}`)}>{nm(b.id)}</button><small className="muted">{b.retired && !b.out ? L("রিটায়ার্ড হার্ট", "retired hurt") : outText(b.out, nm, lang)}</small></span>
+                      <span><b>{N(b.r)}</b></span><span>{N(b.b)}</span><span>{N(b.f4)}</span><span>{N(b.f6)}</span><span>{N(b.sr.toFixed(1))}</span>
+                    </div>
+                  ))}
+                  <div className="lc-tr ex"><span>{L("অতিরিক্ত", "Extras")} <small className="muted">(wd {N(ex.wd)}, nb {N(ex.nb)}, b {N(ex.b)}, lb {N(ex.lb)}{ex.pen ? `, p ${N(ex.pen)}` : ""})</small></span><span><b>{N(inn.extrasTotal)}</b></span></div>
+                  <div className="lc-tr tot"><span>{L("মোট", "Total")}</span><span><b>{N(inn.runs)}/{N(inn.wkts)}</b></span><span className="muted">({N(inn.oversTxt)})</span></div>
+                  {dnb.length > 0 && <div className="lc-dnb muted">{L("ব্যাট করেননি", "Did not bat")}: {dnb.map(nm).join(", ")}</div>}
+                  {inn.fow.length > 0 && <div className="lc-dnb muted">{L("উইকেট পতন", "Fall of wickets")}: {inn.fow.map((f) => `${N(f.r)}/${N(f.w)} (${nm(f.id)}, ${N(f.over)})`).join(", ")}</div>}
+                </div>
+                <div className="lc-tbl">
+                  <div className="lc-tr th b7"><span>{L("বোলার", "Bowler")}</span><span>O</span><span>M</span><span>R</span><span>W</span><span>{L("ডট", "Dot")}</span><span>Econ</span></div>
+                  {inn.bowlers.map((b) => (
+                    <div key={b.id} className="lc-tr b7">
+                      <span><button className="link lc-pn" onClick={() => lgo(`/local/p/${b.id}`)}>{nm(b.id)}</button>{b.wd || b.nb ? <small className="muted">{b.wd ? `${N(b.wd)}wd ` : ""}{b.nb ? `${N(b.nb)}nb` : ""}</small> : null}</span>
+                      <span>{N(b.oversTxt)}</span><span>{N(b.md)}</span><span>{N(b.r)}</span><span><b>{N(b.w)}</b></span><span>{N(b.dots)}</span><span>{N(b.econ.toFixed(1))}</span>
+                    </div>
+                  ))}
+                </div>
+                {inn.parts.filter((p) => p.runs || p.balls).length > 0 && (
+                  <div className="lc-dnb muted">{L("জুটি", "Partnerships")}: {inn.parts.filter((p) => p.runs || p.balls).map((p) => `${nm(p.a)}–${nm(p.b)} ${N(p.runs)} (${N(p.balls)})`).join(" · ")}</div>
+                )}
+              </>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function BallByBall({ st, m }) {
+  const { L, N } = useL();
+  return (
+    <div className="sec">
+      {[...st.inns].reverse().map((inn) => (
+        <div key={inn.i} className="card lc-bbb">
+          <div className="lc-inn-h"><b>{sideName(m, inn.bat)}</b><span>{N(inn.runs)}/{N(inn.wkts)}</span></div>
+          {inn.overs.map((o, k) => ({ o, k })).reverse().map(({ o, k }) => (
+            <div key={k} className="lc-bbb-r">
+              <span className="muted">{L("ওভার", "Ov")} {N(k + 1)}</span>
+              <div className="lc-over">{o.map((x, j) => <i key={j} className={ballCls(x)}>{x === "0" ? "•" : x}</i>)}</div>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ═════════ অ্যাডমিন ও স্কোরার (ইমেইল দিয়ে যোগ) ═════════
+export function AdminBox({ scope, id, toast, title }) {
+  const { L } = useL();
+  const [list, setList] = useState(null);
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState(scope === "team" ? "admin" : "scorer");
+  const [open, setOpen] = useState(false);
+  const load = () => lc.rpc("lc_admin_list", { p_scope: scope, p_id: id }).then(setList).catch(() => setList([]));
+  useEffect(() => { if (open) load(); }, [open]);
+  async function add(e) {
+    e.preventDefault();
+    const r = await lc.rpc("lc_add_admin", { p_scope: scope, p_id: id, p_email: email, p_role: role }).catch(() => null);
+    if (r?.ok) { setEmail(""); toast(L("যোগ হয়েছে", "Added")); load(); }
+    else toast(r?.error === "nouser" ? L("এই ইমেইলে খেলা কখনে কোনো অ্যাকাউন্ট নেই। আগে তাঁকে সাইন আপ করতে বলুন।", "No account with this email. Ask them to sign up first.") : L("যোগ করা গেল না", "Couldn't add"), 4000);
+  }
+  async function remove(u) {
+    const r = await lc.rpc("lc_remove_admin", { p_scope: scope, p_id: id, p_user: u }).catch(() => null);
+    if (r?.ok) load(); else toast(r?.error === "last" ? L("শেষ অ্যাডমিনকে সরানো যায় না", "Can't remove the last admin") : L("সরানো গেল না", "Couldn't remove"), 3000);
+  }
+  return (
+    <div className="card lc-admins">
+      <button className="lc-inn-h" onClick={() => setOpen((x) => !x)}><b>{title}</b><span className="muted">{open ? "−" : "+"}</span></button>
+      {open && (
+        <div className="lc-pad">
+          {list === null ? <Loading /> : list.map((a) => (
+            <div key={a.user_id} className="lc-adm-r">
+              <span>{a.name || L("নাম নেই", "No name")}{a.me ? L(" (আপনি)", " (you)") : ""}</span>
+              <small className="muted">{a.role === "admin" ? L("অ্যাডমিন", "Admin") : L("স্কোরার", "Scorer")}</small>
+              {!a.me && <button className="link" onClick={() => remove(a.user_id)}>{L("সরান", "Remove")}</button>}
+            </div>
+          ))}
+          <form onSubmit={add} className="lc-adm-add">
+            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder={L("তাঁর ইমেইল (খেলা কখনের অ্যাকাউন্ট)", "Their email (Khela Kokhon account)")} />
+            <div className="seg">
+              <button type="button" className={role === "admin" ? "on" : ""} onClick={() => setRole("admin")}>{L("অ্যাডমিন", "Admin")}</button>
+              <button type="button" className={role === "scorer" ? "on" : ""} onClick={() => setRole("scorer")}>{L("স্কোরার", "Scorer")}</button>
+            </div>
+            <button className="btn block">{L("যোগ করুন", "Add")}</button>
+            <small className="muted">{L("অ্যাডমিন সব বদলাতে পারেন; স্কোরার শুধু স্কোর তোলেন।", "Admins can change everything; scorers only score.")}</small>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ═════════ দলের পাতা ═════════
+function TeamPage({ id, user, goProfile, toast }) {
+  const { L } = useL();
+  const [t, setT] = useState(null);
+  const [mem, setMem] = useState(null);
+  const [ms, setMs] = useState(null);
+  const [can, setCan] = useState(false);
+  const [name, setName] = useState("");
+  const [merge, setMerge] = useState(null);
+  const load = () => {
+    lc.team(id).then((x) => setT(x || false)).catch(() => setT(false));
+    lc.members(id).then(setMem).catch(() => setMem([]));
+  };
+  useEffect(() => { load(); lc.teamMatches(id).then(setMs).catch(() => setMs([])); }, [id]);
+  useEffect(() => { if (user) lc.can("team", id, "admin").then(setCan); }, [id, user?.id]);
+  if (t === null) return <Loading />;
+  if (!t) return <><Back /><div className="sec"><div className="card empty">{L("দলটি পাওয়া যায়নি", "Team not found")}</div></div></>;
+  const isMember = user && mem?.some((p) => p.user_id === user.id);
+  async function addPlayer(e) {
+    e.preventDefault();
+    if (!name.trim()) return;
+    try { const p = await lc.newPlayer(name); await lc.addMember(id, p.id); setName(""); load(); }
+    catch { toast(L("যোগ করা গেল না", "Couldn't add"), 3000); }
+  }
+  async function join() {
+    if (!user) return goProfile();
+    const r = await lc.rpc("lc_join_team", { p_code: t.code }).catch(() => null);
+    if (r?.ok) { toast(L("দলে যোগ দিয়েছেন", "Joined the team")); load(); } else toast(L("যোগ দেওয়া গেল না", "Couldn't join"), 3000);
+  }
+  async function doMerge(toId) {
+    const r = await lc.rpc("lc_merge_player", { p_from: merge.id, p_to: toId }).catch(() => null);
+    setMerge(null);
+    if (r?.ok) { toast(L("জুড়ে দেওয়া হয়েছে; আগের সব রান-উইকেট এখন তাঁর প্রোফাইলে", "Linked")); load(); } else toast(L("জোড়া গেল না", "Couldn't link"), 3000);
+  }
+  const registered = (mem || []).filter((p) => p.user_id);
+  const shareCode = () => {
+    const txt = L(`"${t.name}" দলে যোগ দিতে খেলা কখন? অ্যাপে কোড দিন: ${t.code}\n${location.origin}/local/team/${t.id}`, `Join ${t.name} on Khela Kokhon with code ${t.code}`);
+    if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else navigator.clipboard?.writeText(txt).then(() => toast(L("কপি হয়েছে", "Copied")));
+  };
+  return (
+    <>
+      <div className="lc-head"><Back /><div className="lc-head-t"><h1 className="lc-h1">{t.name}</h1>{t.place && <small className="muted">{t.place}</small>}</div></div>
+      {(can || isMember) && (
+        <div className="sec">
+          <div className="card lc-codebox">
+            <div><small className="muted">{L("দলের কোড", "Team code")}</small><b>{t.code}</b></div>
+            <button className="btn ghost" onClick={shareCode}>{L("শেয়ার", "Share")}</button>
+          </div>
+          <p className="muted lc-note">{L("খেলোয়াড়েরা প্রোফাইলে \"খেলোয়াড় হিসেবে যুক্ত হোন\" চেপে এই কোড দিলেই দলে যোগ হবেন।", "Players join by entering this code in their profile.")}</p>
+        </div>
+      )}
+      {!isMember && !can && user && <div className="sec"><button className="btn ghost block" onClick={join}>{L("এই দলে খেলোয়াড় হিসেবে যোগ দিন", "Join this team as a player")}</button></div>}
+      <div className="sec">
+        <div className="sec-h"><h2>{L("খেলোয়াড়", "Players")}</h2></div>
+        {mem === null ? <Loading /> : (
+          <div className="card">
+            {mem.length === 0 && <div className="empty">{L("এখনো কোনো খেলোয়াড় নেই", "No players yet")}</div>}
+            {mem.map((p) => (
+              <div key={p.id} className="lc-pl-r">
+                <button className="link lc-pn" onClick={() => lgo(`/local/p/${p.id}`)}>{p.name}</button>
+                {p.user_id ? <small className="lc-tag">{L("অ্যাপে আছেন", "On app")}</small> : can && registered.length > 0 ? <button className="link" onClick={() => setMerge(p)}>{L("অ্যাপের খেলোয়াড়ের সাথে জুড়ুন", "Link to app player")}</button> : null}
+              </div>
+            ))}
+            {can && (
+              <form className="lc-inline" onSubmit={addPlayer}>
+                <input value={name} onChange={(e) => setName(e.target.value)} placeholder={L("নাম লিখে খেলোয়াড় যোগ করুন", "Add a player by name")} maxLength={60} />
+                <button className="btn">{L("যোগ", "Add")}</button>
+              </form>
+            )}
+          </div>
+        )}
+      </div>
+      {merge && (
+        <div className="veil" onClick={() => setMerge(null)}>
+          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="grab" />
+            <h3>{L(`"${merge.name}"-কে কার সাথে জুড়বেন?`, `Link "${merge.name}" to`)}</h3>
+            <p className="muted lc-note">{L("হাতে লেখা নামের সব রান-উইকেট বেছে নেওয়া খেলোয়াড়ের প্রোফাইলে চলে যাবে।", "All stats move to the chosen player.")}</p>
+            {registered.map((p) => <button key={p.id} className="btn ghost block lc-mb" onClick={() => doMerge(p.id)}>{p.name}</button>)}
+          </div>
+        </div>
+      )}
+      <div className="sec">
+        <div className="sec-h"><h2>{L("ম্যাচ", "Matches")}</h2></div>
+        {ms === null ? <Loading /> : ms.length ? <div className="lc-list">{ms.map((m) => <MatchCard key={m.id} m={m} />)}</div> : <div className="card empty">{L("এখনো কোনো ম্যাচ নেই", "No matches yet")}</div>}
+      </div>
+      {can && <div className="sec"><AdminBox scope="team" id={t.id} toast={toast} title={L("দলের অ্যাডমিন", "Team admins")} /></div>}
+    </>
+  );
+}
+
+// ═════════ নিয়মের ফর্ম (নতুন ম্যাচ/টুর্নামেন্ট) ═════════
+export function RulesForm({ value, onChange }) {
+  const { L, N } = useL();
+  const v = { ...settingsOf({ settings: value }) };
+  const set = (k, x) => onChange({ ...v, [k]: x });
+  const Chips = ({ k, opts, fmt }) => (
+    <div className="lc-chips wrap">{opts.map((o) => <button type="button" key={String(o)} className={"chip" + (v[k] === o ? " on" : "")} onClick={() => set(k, o)}>{fmt ? fmt(o) : N(o)}</button>)}</div>
+  );
+  return (
+    <div className="lc-rules">
+      <label className="lc-lbl">{L("ইনিংসপ্রতি ওভার", "Overs per innings")}</label>
+      <Chips k="overs" opts={[4, 5, 6, 8, 10, 12, 15, 20, 25, 50]} />
+      <label className="lc-lbl">{L("দলে খেলোয়াড়", "Players per side")}</label>
+      <Chips k="players" opts={[5, 6, 7, 8, 9, 10, 11]} />
+      <label className="lc-lbl">{L("বল", "Ball")}</label>
+      <Chips k="ball" opts={["tape", "tennis", "leather"]} fmt={(o) => ({ tape: L("টেপ টেনিস", "Tape tennis"), tennis: L("টেনিস", "Tennis"), leather: L("চামড়ার বল", "Leather") })[o]} />
+      <label className="lc-lbl">{L("ওভারে বল", "Balls per over")}</label>
+      <Chips k="bpo" opts={[4, 5, 6, 8]} />
+      <label className="lc-lbl">{L("ওয়াইডে রান", "Runs for a wide")}</label>
+      <Chips k="wd" opts={[0, 1, 2]} />
+      <label className="lc-lbl">{L("নো-বলে রান", "Runs for a no-ball")}</label>
+      <Chips k="nb" opts={[0, 1, 2]} />
+      <label className="lc-sw"><input type="checkbox" checked={!!v.freeHit} onChange={(e) => set("freeHit", e.target.checked)} />{L("নো-বলের পরের বলে ফ্রি হিট", "Free hit after a no-ball")}</label>
+      <label className="lc-sw"><input type="checkbox" checked={!!v.lastMan} onChange={(e) => set("lastMan", e.target.checked)} />{L("শেষ ব্যাটার একা খেলতে পারবেন", "Last batter can bat alone")}</label>
+    </div>
+  );
+}
+
+// ═════════ নতুন টুর্নামেন্ট ═════════
+function NewTour({ user, goProfile, toast }) {
+  const { L } = useL();
+  const [f, setF] = useState({ name: "", place: "", starts_on: "" });
+  const [rules, setRules] = useState({ overs: 10, players: 11, ball: "tape" });
+  const [busy, setBusy] = useState(false);
+  if (!user) return <><Back /><div className="sec"><NeedLogin goProfile={goProfile} /></div></>;
+  async function save(e) {
+    e.preventDefault();
+    if (!f.name.trim()) return;
+    setBusy(true);
+    try {
+      const t = okr(await sb.from("lc_tournaments").insert({ name: f.name.trim(), place: f.place.trim() || null, starts_on: f.starts_on || null, settings: rules }).select("id").single());
+      lgo(`/local/t/${t.id}`, true);
+    } catch { toast(L("টুর্নামেন্ট খোলা গেল না", "Couldn't create"), 3000); setBusy(false); }
+  }
+  return (
+    <>
+      <div className="lc-head"><Back /><div className="lc-head-t"><h1 className="lc-h1">{L("নতুন টুর্নামেন্ট", "New tournament")}</h1></div></div>
+      <form className="sec" onSubmit={save}>
+        <label className="field"><span>{L("টুর্নামেন্টের নাম", "Name")}</span><input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={80} placeholder={L("যেমন: রাজাপুর প্রিমিয়ার লিগ ২০২৬", "e.g. Rajapur Premier League")} /></label>
+        <label className="field"><span>{L("জায়গা (ঐচ্ছিক)", "Place (optional)")}</span><input value={f.place} onChange={(e) => setF({ ...f, place: e.target.value })} maxLength={60} /></label>
+        <label className="field"><span>{L("শুরুর তারিখ (ঐচ্ছিক)", "Start date (optional)")}</span><input type="date" value={f.starts_on} onChange={(e) => setF({ ...f, starts_on: e.target.value })} /></label>
+        <div className="card lc-pad"><b>{L("ম্যাচের নিয়ম", "Match rules")}</b><RulesForm value={rules} onChange={setRules} /></div>
+        <button className="btn block lc-mt" disabled={busy}>{busy ? "…" : L("টুর্নামেন্ট খুলুন", "Create tournament")}</button>
+      </form>
+    </>
+  );
+}
+
+// ═════════ টুর্নামেন্টের পাতা ═════════
+function TourPage({ id, user, toast }) {
+  const { L, N } = useL();
+  const [t, setT] = useState(null);
+  const [teams, setTeams] = useState(null);
+  const [ms, setMs] = useState(null);
+  const [balls, setBalls] = useState(null);
+  const [names, setNames] = useState({});
+  const [can, setCan] = useState(false);
+  const [tab, setTab] = useState("matches");
+  const [adding, setAdding] = useState(false);
+  const [fix, setFix] = useState(null);
+  const load = () => {
+    lc.tour(id).then((x) => setT(x || false)).catch(() => setT(false));
+    lc.tourTeams(id).then(setTeams).catch(() => setTeams([]));
+    lc.tourMatches(id).then(setMs).catch(() => setMs([]));
+  };
+  useEffect(() => { load(); const iv = setInterval(() => !document.hidden && lc.tourMatches(id).then(setMs).catch(() => {}), 20000); return () => clearInterval(iv); }, [id]);
+  useEffect(() => { if (user) lc.can("tournament", id, "admin").then(setCan); }, [id, user?.id]);
+  // টেবিল আর সেরাদের জন্য শেষ হওয়া ম্যাচের বল
+  const done = (ms || []).filter((m) => m.status === "done" || m.status === "abandoned");
+  useEffect(() => {
+    if ((tab !== "table" && tab !== "stats") || !ms) return;
+    lc.ballsOf(done.map((m) => m.id)).then(setBalls).catch(() => setBalls([]));
+    lc.players(done.flatMap((m) => [...(m.xi?.a || []), ...(m.xi?.b || [])])).then((ps) => setNames(nameMap(ps))).catch(() => {});
+  }, [tab, ms?.length, done.length]);
+  const items = useMemo(() => balls ? done.map((m) => ({ m, st: compute(m, balls.filter((b) => b.match_id === m.id)) })) : null, [balls]);
+  if (t === null) return <Loading />;
+  if (!t) return <><Back /><div className="sec"><div className="card empty">{L("টুর্নামেন্টটি পাওয়া যায়নি", "Tournament not found")}</div></div></>;
+  const tById = Object.fromEntries((teams || []).map((x) => [x.team.id, x.team]));
+  const table = items && teams ? pointsTable(teams.map((x) => x.team.id), items) : null;
+  const ld = items ? leaders(items) : null;
+  const share = () => {
+    const txt = L(`${t.name}: লাইভ স্কোর আর টেবিল খেলা কখন? অ্যাপে। কোড ${t.code}\n${location.origin}/local/t/${t.id}`, `${t.name} live on Khela Kokhon. Code ${t.code}`);
+    if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else navigator.clipboard?.writeText(txt).then(() => toast(L("কপি হয়েছে", "Copied")));
+  };
+  return (
+    <>
+      <div className="lc-head"><Back /><div className="lc-head-t"><h1 className="lc-h1">{t.name}</h1><small className="muted">{[t.place, `${L("কোড", "Code")} ${t.code}`].filter(Boolean).join(" · ")}</small></div></div>
+      <div className="lc-actions"><button className="btn ghost" onClick={share}>{L("শেয়ার", "Share")}</button>{can && <button className="btn" onClick={() => setFix({})}>{L("ম্যাচ যোগ করুন", "Add match")}</button>}</div>
+      <div className="mp-tabs afp-tabs" role="tablist">
+        {[["matches", L("ম্যাচ", "Matches")], ["table", L("টেবিল", "Table")], ["stats", L("সেরা", "Leaders")], ["teams", L("দল", "Teams")]].map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}
+      </div>
+      {tab === "matches" && (
+        <div className="sec">
+          {ms === null ? <Loading /> : ms.length ? <div className="lc-list">{ms.map((m) => <MatchCard key={m.id} m={m} />)}</div>
+            : <div className="card empty">{can ? L("ওপরের \"ম্যাচ যোগ করুন\" দিয়ে সূচি বানান। আগে \"দল\" ট্যাবে দল যোগ করুন।", "Add teams first, then matches.") : L("এখনো কোনো ম্যাচ নেই", "No matches yet")}</div>}
+        </div>
+      )}
+      {tab === "table" && (
+        <div className="sec">
+          {!table ? <Loading /> : (
+            <div className="card lc-tbl">
+              <div className="lc-tr th pt"><span>{L("দল", "Team")}</span><span>{L("ম্যা", "P")}</span><span>{L("জ", "W")}</span><span>{L("হা", "L")}</span><span>{L("পয়েন্ট", "Pts")}</span><span>NRR</span></div>
+              {table.map((r, k) => (
+                <div key={r.id} className="lc-tr pt"><span><small className="muted">{N(k + 1)}</small> <button className="link lc-pn" onClick={() => lgo(`/local/team/${r.id}`)}>{tById[r.id]?.name}</button></span><span>{N(r.p)}</span><span>{N(r.w)}</span><span>{N(r.l)}</span><span><b>{N(r.pts)}</b></span><span>{N((r.nrr >= 0 ? "+" : "") + r.nrr.toFixed(2))}</span></div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {tab === "stats" && (
+        <div className="sec">
+          {!ld ? <Loading /> : (
+            <div className="ldr-grid">
+              {[[L("সর্বোচ্চ রান", "Most runs"), ld.runs], [L("সর্বোচ্চ উইকেট", "Most wickets"), ld.wkts], [L("সর্বোচ্চ ছক্কা", "Most sixes"), ld.sixes]].map(([title, list]) => (
+                <div key={title} className="card ldr">
+                  <div className="ldr-h"><b>{title}</b></div>
+                  {list.length ? list.slice(0, 5).map((r, k) => (
+                    <button key={r.id} className="ldr-r" onClick={() => lgo(`/local/p/${r.id}`)}><span className="ldr-n muted">{N(k + 1)}</span><span className="ldr-nm"><b>{names[r.id] || "…"}</b></span><span className={"ldr-v" + (k === 0 ? " top" : "")}>{N(r.v)}</span></button>
+                  )) : <div className="empty">{L("এখনো হিসাব নেই", "Nothing yet")}</div>}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {tab === "teams" && (
+        <div className="sec">
+          {teams === null ? <Loading /> : (
+            <div className="card">
+              {teams.map(({ team }) => <button key={team.id} className="lc-pl-r" onClick={() => lgo(`/local/team/${team.id}`)}><span>{team.name}</span><small className="muted">{team.place || ""}</small></button>)}
+              {!teams.length && <div className="empty">{L("এখনো কোনো দল নেই", "No teams yet")}</div>}
+            </div>
+          )}
+          {can && (adding ? <AddTourTeam tid={id} onDone={() => { setAdding(false); load(); }} toast={toast} /> : <button className="btn ghost block lc-mt" onClick={() => setAdding(true)}>{L("দল যোগ করুন", "Add team")}</button>)}
+        </div>
+      )}
+      {fix && <AddFixture t={t} teams={(teams || []).map((x) => x.team)} onClose={() => setFix(null)} onDone={() => { setFix(null); load(); }} toast={toast} />}
+      {can && <div className="sec"><AdminBox scope="tournament" id={t.id} toast={toast} title={L("টুর্নামেন্টের অ্যাডমিন ও স্কোরার", "Tournament admins & scorers")} /></div>}
+    </>
+  );
+}
+
+function AddTourTeam({ tid, onDone, toast }) {
+  const { L } = useL();
+  const [mode, setMode] = useState("new");
+  const [v, setV] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function add(e) {
+    e.preventDefault();
+    if (!v.trim()) return;
+    setBusy(true);
+    try {
+      const team = mode === "new" ? await lc.newTeam(v) : await lc.teamByCode(v);
+      if (!team) { toast(L("এই কোডে কোনো দল নেই", "No team with this code"), 3000); setBusy(false); return; }
+      okr(await sb.from("lc_tournament_teams").insert({ tournament_id: tid, team_id: team.id }));
+      onDone();
+    } catch { toast(L("যোগ করা গেল না", "Couldn't add"), 3000); setBusy(false); }
+  }
+  return (
+    <form className="card lc-pad lc-mt" onSubmit={add}>
+      <div className="seg"><button type="button" className={mode === "new" ? "on" : ""} onClick={() => setMode("new")}>{L("নতুন দল", "New team")}</button><button type="button" className={mode === "code" ? "on" : ""} onClick={() => setMode("code")}>{L("দলের কোড দিয়ে", "By team code")}</button></div>
+      <label className="field lc-mt"><input value={v} onChange={(e) => setV(mode === "code" ? e.target.value.toUpperCase() : e.target.value)} placeholder={mode === "new" ? L("দলের নাম", "Team name") : L("দলের কোড", "Team code")} maxLength={60} autoFocus /></label>
+      <button className="btn block" disabled={busy}>{busy ? "…" : L("যোগ করুন", "Add")}</button>
+    </form>
+  );
+}
+
+function AddFixture({ t, teams, onClose, onDone, toast }) {
+  const { L } = useL();
+  const [a, setA] = useState(""); const [b, setB] = useState("");
+  const [stage, setStage] = useState(""); const [at, setAt] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function save(e) {
+    e.preventDefault();
+    if (!a || !b || a === b) return toast(L("দুটো আলাদা দল বাছুন", "Pick two different teams"), 2500);
+    setBusy(true);
+    try {
+      okr(await sb.from("lc_matches").insert({ tournament_id: t.id, team_a: a, team_b: b, stage: stage.trim() || null, scheduled_at: at ? new Date(at).toISOString() : null, settings: t.settings || {} }));
+      onDone();
+    } catch { toast(L("ম্যাচ যোগ করা গেল না", "Couldn't add the match"), 3000); setBusy(false); }
+  }
+  return (
+    <div className="veil" onClick={onClose}>
+      <form className="sheet" onClick={(e) => e.stopPropagation()} onSubmit={save}>
+        <div className="grab" />
+        <h3>{L("ম্যাচ যোগ করুন", "Add a match")}</h3>
+        {teams.length < 2 ? <p className="muted">{L("আগে \"দল\" ট্যাবে অন্তত দুটো দল যোগ করুন।", "Add at least two teams first.")}</p> : (
+          <>
+            <label className="field"><span>{L("প্রথম দল", "Team 1")}</span><select value={a} onChange={(e) => setA(e.target.value)}><option value="">—</option>{teams.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+            <label className="field"><span>{L("দ্বিতীয় দল", "Team 2")}</span><select value={b} onChange={(e) => setB(e.target.value)}><option value="">—</option>{teams.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+            <label className="field"><span>{L("পর্ব (ঐচ্ছিক)", "Stage (optional)")}</span><input value={stage} onChange={(e) => setStage(e.target.value)} placeholder={L("যেমন: গ্রুপ পর্ব, সেমিফাইনাল, ফাইনাল", "e.g. Group, Semi-final, Final")} maxLength={40} /></label>
+            <label className="field"><span>{L("তারিখ ও সময় (ঐচ্ছিক)", "Date & time (optional)")}</span><input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} /></label>
+            <button className="btn block" disabled={busy}>{busy ? "…" : L("যোগ করুন", "Add")}</button>
+          </>
+        )}
+      </form>
+    </div>
+  );
+}
+
+// ═════════ খেলোয়াড়ের পাতা (ক্যারিয়ার, দল ধরে ছাঁকনি) ═════════
+function PlayerPage({ id }) {
+  const { L, N } = useL();
+  const [p, setP] = useState(null);
+  const [ms, setMs] = useState(null);
+  const [balls, setBalls] = useState(null);
+  const [teamF, setTeamF] = useState("all");
+  useEffect(() => {
+    lc.players([id]).then(([x]) => setP(x || false)).catch(() => setP(false));
+    lc.rpc("lc_player_matches", { p_player: id }).then(async (r) => {
+      const ids = (r || []).map((m) => m.id);
+      const full = ids.length ? okr(await sb.from("lc_matches").select(M_SEL).in("id", ids)) : [];
+      setMs(full.sort((a, b) => new Date(b.created_at) - new Date(a.created_at)));
+      setBalls(await lc.ballsOf(ids));
+    }).catch(() => { setMs([]); setBalls([]); });
+  }, [id]);
+  const items = useMemo(() => ms && balls ? ms.filter((m) => m.status !== "scheduled").map((m) => ({ m, st: compute(m, balls.filter((b) => b.match_id === m.id)) })) : null, [ms, balls]);
+  if (p === null) return <Loading />;
+  if (!p) return <><Back /><div className="sec"><div className="card empty">{L("খেলোয়াড় পাওয়া যায়নি", "Player not found")}</div></div></>;
+  // খেলোয়াড় কোন ম্যাচে কোন দলের হয়ে
+  const teamOf = (m) => ((m.xi?.a || []).includes(id) ? m.a : m.b);
+  const teams = items ? [...new Map(items.map(({ m }) => teamOf(m)).filter(Boolean).map((t) => [t.id, t])).values()] : [];
+  const shown = items ? items.filter(({ m }) => teamF === "all" || teamOf(m)?.id === teamF) : null;
+  const s = shown ? playerStats(id, shown) : null;
+  const f1 = (x) => (x == null ? "–" : N(x.toFixed(1)));
+  const f2 = (x) => (x == null ? "–" : N(x.toFixed(2)));
+  return (
+    <>
+      <div className="lc-head"><Back /><div className="lc-head-t"><h1 className="lc-h1">{p.name}</h1>{p.user_id && <small className="lc-tag">{L("খেলা কখনে যুক্ত", "On Khela Kokhon")}</small>}</div></div>
+      {!items ? <Loading /> : (
+        <>
+          {teams.length > 1 && (
+            <div className="lc-chips sec">
+              <button className={"chip" + (teamF === "all" ? " on" : "")} onClick={() => setTeamF("all")}>{L("মোট", "All")}</button>
+              {teams.map((t) => <button key={t.id} className={"chip" + (teamF === t.id ? " on" : "")} onClick={() => setTeamF(t.id)}>{t.name}</button>)}
+            </div>
+          )}
+          <div className="sec">
+            <div className="card lc-stats">
+              <div className="lc-st-h">{L("ব্যাটিং", "Batting")} <small className="muted">· {N(s.matches)} {L("ম্যাচ", "matches")}</small></div>
+              <div className="lc-st-g">
+                {[[L("রান", "Runs"), N(s.bat.r)], [L("ইনিংস", "Inns"), N(s.bat.inns)], [L("গড়", "Avg"), f1(s.bat.avg)], [L("স্ট্রাইক রেট", "SR"), f1(s.bat.sr)],
+                  [L("সর্বোচ্চ", "HS"), `${N(s.bat.hs)}${s.bat.hsNo ? "*" : ""}`], [L("বল", "Balls"), N(s.bat.b)], [L("চার", "4s"), N(s.bat.f4)], [L("ছক্কা", "6s"), N(s.bat.f6)],
+                  [L("ডট বল", "Dots"), N(s.bat.dots)], ["৩০/৫০/১০০", `${N(s.bat.f30)}/${N(s.bat.f50)}/${N(s.bat.f100)}`], [L("অপরাজিত", "Not out"), N(s.bat.no)], [L("শূন্য", "Ducks"), N(s.bat.ducks)]]
+                  .map(([k, v]) => <div key={k}><b>{v}</b><small className="muted">{k}</small></div>)}
+              </div>
+            </div>
+            <div className="card lc-stats lc-mt">
+              <div className="lc-st-h">{L("বোলিং", "Bowling")}</div>
+              <div className="lc-st-g">
+                {[[L("উইকেট", "Wkts"), N(s.bowl.w)], [L("ওভার", "Overs"), N(`${Math.floor(s.bowl.legal / 6)}${s.bowl.legal % 6 ? "." + (s.bowl.legal % 6) : ""}`)], [L("ইকোনমি", "Econ"), f2(s.bowl.econ)], [L("গড়", "Avg"), f1(s.bowl.avg)],
+                  [L("সেরা", "Best"), s.bowl.best ? `${N(s.bowl.best.w)}/${N(s.bowl.best.r)}` : "–"], [L("মেডেন", "Maidens"), N(s.bowl.md)], [L("ডট বল", "Dots"), N(s.bowl.dots)], [L("ডট %", "Dot %"), s.bowl.dotPct == null ? "–" : N(Math.round(s.bowl.dotPct))],
+                  [L("ওয়াইড", "Wides"), N(s.bowl.wd)], [L("নো-বল", "No-balls"), N(s.bowl.nb)], [L("৩ উইকেট", "3W"), N(s.bowl.w3)], [L("৫ উইকেট", "5W"), N(s.bowl.w5)]]
+                  .map(([k, v]) => <div key={k}><b>{v}</b><small className="muted">{k}</small></div>)}
+              </div>
+            </div>
+            <div className="card lc-stats lc-mt">
+              <div className="lc-st-h">{L("ফিল্ডিং", "Fielding")}</div>
+              <div className="lc-st-g three">{[[L("ক্যাচ", "Catches"), s.field.ct], [L("রান আউট", "Run outs"), s.field.ro], [L("স্টাম্পিং", "Stumpings"), s.field.st]].map(([k, v]) => <div key={k}><b>{N(v)}</b><small className="muted">{k}</small></div>)}</div>
+            </div>
+          </div>
+          <div className="sec">
+            <div className="sec-h"><h2>{L("ম্যাচ", "Matches")}</h2></div>
+            {ms.length ? <div className="lc-list">{ms.filter((m) => teamF === "all" || teamOf(m)?.id === teamF).map((m) => <MatchCard key={m.id} m={m} />)}</div> : <div className="card empty">{L("এখনো কোনো ম্যাচ খেলেননি", "No matches yet")}</div>}
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+// ═════════ প্রোফাইলে: খেলোয়াড় হিসেবে যুক্ত হওয়া আর দলের কোড ═════════
+export function LocalProfileCard({ user, toast }) {
+  const { L } = useL();
+  const [mine, setMine] = useState(null);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = () => lc.mine().then(setMine).catch(() => setMine(false));
+  useEffect(() => { if (user && !DEMO) load(); }, [user?.id]);
+  if (!user || DEMO || mine === false) return null;
+  if (mine === null) return null;
+  const me = mine.player;
+  async function become() {
+    setBusy(true);
+    try { await lc.rpc("lc_me_player", { p_name: null }); await load(); toast(L("খেলোয়াড় হিসেবে যুক্ত হয়েছেন", "You're now a player")); } catch { toast(L("হলো না, আবার চেষ্টা করুন", "Try again"), 3000); }
+    setBusy(false);
+  }
+  async function join(e) {
+    e.preventDefault();
+    if (code.trim().length < 4) return;
+    setBusy(true);
+    const r = await lc.rpc("lc_join_team", { p_code: code }).catch(() => null);
+    setBusy(false);
+    if (r?.ok) { setCode(""); toast(L(`"${r.team.name}" দলে যোগ দিয়েছেন`, `Joined ${r.team.name}`)); load(); }
+    else toast(L("এই কোডে কোনো দল পাওয়া যায়নি", "No team with this code"), 3000);
+  }
+  return (
+    <div className="sec">
+      <div className="sec-h"><h2>{L("লোকাল ক্রিকেট", "Local cricket")}</h2><button className="link" onClick={() => lgo("/local")}>{L("খুলুন", "Open")} →</button></div>
+      <div className="card lc-pad">
+        {!me ? (
+          <>
+            <p className="lc-note">{L("পাড়া-মহল্লার ম্যাচ খেলেন? খেলোয়াড় হিসেবে যুক্ত হলে আপনার সব ম্যাচের রান, উইকেট আর ক্যাচ এক জায়গায় জমা থাকবে।", "Play local cricket? Join as a player to keep all your stats in one place.")}</p>
+            <button className="btn block" disabled={busy} onClick={become}>{L("খেলোয়াড় হিসেবে যুক্ত হোন", "Join as a player")}</button>
+          </>
+        ) : (
+          <>
+            <div className="lc-pl-r"><span>{L("খেলোয়াড় হিসেবে যুক্ত", "Joined as a player")}</span><button className="link" onClick={() => lgo(`/local/p/${me.id}`)}>{L("আমার পরিসংখ্যান", "My stats")} →</button></div>
+            {mine.my_teams?.length > 0 && <div className="lc-chips">{mine.my_teams.map((t) => <button key={t.id} className="chip" onClick={() => lgo(`/local/team/${t.id}`)}>{t.name}</button>)}</div>}
+            <form className="lc-inline" onSubmit={join}>
+              <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder={L("দলের কোড দিয়ে যোগ দিন", "Join a team with its code")} maxLength={8} autoCapitalize="characters" />
+              <button className="btn" disabled={busy}>{L("যোগ", "Join")}</button>
+            </form>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
