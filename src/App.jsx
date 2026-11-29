@@ -4737,6 +4737,8 @@ const GUIDES = {
   },
 };
 const HOW_WORDS = ["কীভাবে", "কিভাবে", "কী করে", "কি করে", "কেমনে", "নিয়ম", "কাজ করে", "করতে হয়", "শুরু করব", "খেলব", "খেলবো", "খেলা যায়", "খেলতে", "যোগ দেব", "যোগ দিব", "যোগ করব", "যোগ করবো", "খুলব", "খুলবো", "বানাব", "বানাবো", "করব", "করবো", "পাব", "পাবো", "রাখব", "রাখবো", "বদলাব", "বদলাবো", "কী", "কি", "how", "rules", "what is", "guide"];
+// জিজ্ঞেস করুন: প্রশ্নটা অ্যাপের কোনো গাইডের (কুইজ, প্রেডিকশন…) কি না; তখন ধাপে ধাপে গাইড কার্ডই ভালো
+const isGuideQuestion = (t) => Boolean(findGuide(norm(t)));
 function findGuide(q) {
   const how = has(q, HOW_WORDS);
   for (const [k, g] of Object.entries(GUIDES)) if (g.w.some((w) => q.includes(norm(w))) && (how || g.alone)) return k;
@@ -6681,4 +6683,4 @@ export default function App() {
 
 
 // আলাদা করা পাতাগুলোর (Ask, Admin, Quiz…) দরকারি জিনিস
-export { poss, coachName, whenText, BN_DAYS_SHORT, BN_MONTHS, BadgeGrid, BadgeIcon, CARD_FONT, CARD_W, CalIcon, Crest, DAILY_Q, DAILY_SEC, DEMO, DEMO_QUIZ_Q, DatedRows, EN_MONTHS, FavCtx, FbIcon, FlameIcon, Friends, GameSwitch, HELP_CHIPS, I, League, Leagues, LevelBadges, LevelIcon, Loading, Logo, MailIcon, MatchRow, MoonIcon, PlayIcon, Predict, Profile, QuizIcon, RES, RankBadge, ReplayIcon, S, SearchIcon, ShareIcon, SparkIcon, TargetIcon, Team, TrophyIcon, UserAvatar, UserIcon, UsersIcon, W, answer, badgeOf, clockLogo, compLabel, countdown, dailyCall, dayKey, dayLabel, everyMin, has, ls, lvParse, lvTier, num, ok, ord, pName, rpc, sb, shortName, store, stored, teamName, timeLabel, useBackClose, useDaily, useDailyProgress, useNav, useT, useWide, zone };
+export { poss, isGuideQuestion, getMatchesByIds, withLive, getStandings, coachName, whenText, BN_DAYS_SHORT, BN_MONTHS, BadgeGrid, BadgeIcon, CARD_FONT, CARD_W, CalIcon, Crest, DAILY_Q, DAILY_SEC, DEMO, DEMO_QUIZ_Q, DatedRows, EN_MONTHS, FavCtx, FbIcon, FlameIcon, Friends, GameSwitch, HELP_CHIPS, I, League, Leagues, LevelBadges, LevelIcon, Loading, Logo, MailIcon, MatchRow, MoonIcon, PlayIcon, Predict, Profile, QuizIcon, RES, RankBadge, ReplayIcon, S, SearchIcon, ShareIcon, SparkIcon, TargetIcon, Team, TrophyIcon, UserAvatar, UserIcon, UsersIcon, W, answer, badgeOf, clockLogo, compLabel, countdown, dailyCall, dayKey, dayLabel, everyMin, has, ls, lvParse, lvTier, num, ok, ord, pName, rpc, sb, shortName, store, stored, teamName, timeLabel, useBackClose, useDaily, useDailyProgress, useNav, useT, useWide, zone };

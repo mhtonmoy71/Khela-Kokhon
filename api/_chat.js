@@ -73,6 +73,8 @@ async function slimMatches(list) {
 const TOOLS = [
   { name: "find_team", description: "Find a club or national team by name and get its team_id. Use the usual English name (\"Real Madrid\", \"Manchester United\", \"Argentina\", \"Bashundhara Kings\"). Returns up to 6 candidates; pick the right one.",
     input_schema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] } },
+  { name: "team_overview", description: "One-call snapshot of a team: table position in each competition, last 3 results, next 2 fixtures (Bangladesh time), current coach. Use this first for general questions about a team (how are they doing, what's up with them).",
+    input_schema: { type: "object", properties: { team_id: { type: "integer" } }, required: ["team_id"] } },
   { name: "team_matches", description: "A team's next fixtures or latest results (Bangladesh time). kind \"next\" includes a match in progress.",
     input_schema: { type: "object", properties: { team_id: { type: "integer" }, kind: { type: "string", enum: ["next", "last"] }, count: { type: "integer", minimum: 1, maximum: 8 } }, required: ["team_id", "kind"] } },
   { name: "matches_on_day", description: "All matches on a day in Bangladesh time (yesterday's results, today's or tomorrow's fixtures). Optional competition_code filter.",
@@ -110,6 +112,16 @@ async function runTool(name, x, cards) {
       let rows = await get(`team_list?select=*&or=(name_en.ilike.${encodeURIComponent(like)},short_en.ilike.${encodeURIComponent(like)},name_bn.ilike.${encodeURIComponent(like)})&limit=12`);
       if (!rows.length) { const w = q.split(/\s+/).sort((a, b) => b.length - a.length)[0]; if (w?.length >= 4) rows = await get(`team_list?select=*&or=(name_en.ilike.${encodeURIComponent(`*${w}*`)},short_en.ilike.${encodeURIComponent(`*${w}*`)})&limit=12`); }
       return rows.slice(0, 6).map((t) => ({ team_id: t.id, name: tn(t), english: t.name_en, league: t.league || undefined }));
+    }
+    case "team_overview": {
+      const id = +x.team_id;
+      const [st, last, next, info] = await Promise.all([
+        runTool("team_standing", { team_id: id }, cards),
+        runTool("team_matches", { team_id: id, kind: "last", count: 3 }, cards),
+        runTool("team_matches", { team_id: id, kind: "next", count: 2 }, cards),
+        runTool("team_info", { team_id: id }, cards),
+      ]);
+      return { standings: st, last_results: last.matches, next_fixtures: next.matches, coach: info?.coach || null };
     }
     case "team_matches": {
       const id = +x.team_id, n = Math.min(8, Math.max(1, +x.count || 3)), now = new Date().toISOString();
@@ -220,7 +232,7 @@ async function runTool(name, x, cards) {
   }
 }
 
-const STATUS = { find_team: "দল খুঁজছি", team_matches: "ম্যাচ দেখছি", matches_on_day: "দিনের খেলা দেখছি", live_now: "লাইভ খেলা দেখছি", league_table: "টেবিল দেখছি", team_standing: "টেবিল দেখছি",
+const STATUS = { team_overview: "দলের হালচাল দেখছি", find_team: "দল খুঁজছি", team_matches: "ম্যাচ দেখছি", matches_on_day: "দিনের খেলা দেখছি", live_now: "লাইভ খেলা দেখছি", league_table: "টেবিল দেখছি", team_standing: "টেবিল দেখছি",
   team_info: "দলের তথ্য দেখছি", head_to_head: "মুখোমুখি লড়াই দেখছি", match_details: "ম্যাচের বিবরণ দেখছি", find_player: "খেলোয়াড় খুঁজছি", player_stats: "পরিসংখ্যান দেখছি", top_scorers: "গোলদাতার তালিকা দেখছি" };
 
 function systemPrompt(compList) {
@@ -235,7 +247,8 @@ How to answer
 Facts and tools
 - Anything about the current season, recent or upcoming matches, scores, times, tables, form, squads, coaches, player numbers: get it with the tools, and use only what the tools return. Never invent or guess a score, date, time, position, number, scorer or coach. Times from tools are already Bangladesh time; copy them.
 - Use find_team / find_player first to get ids (English names work best). If several candidates fit and it matters, ask which one.
-- You may chain tools (e.g. find_team → team_matches → match_details). Don't write text before or between tool calls; write the reply once you have what you need.
+- Be quick: ask for everything you need in as few turns as possible. When pieces of data don't depend on each other, request them in the same turn (parallel tool calls), e.g. find both teams at once. For general questions about a team, find_team then team_overview usually covers it. Don't write text before or between tool calls; write the reply once you have what you need.
+- The coach returned by tools is current (it already includes recent changes); don't say you lack coach news when a coach is listed.
 - Then call show_cards with the most useful match_ids and/or table, plus 2-3 short follow-up questions, and write your reply in the same turn.
 - Timeless football knowledge (rules like offside, how competitions work, settled history such as past World Cup winners) you may answer yourself, briefly and only when sure. For current status of players and coaches (club, captaincy, injuries, retirement), use tools or say you don't have it.
 - The app has no transfer news, injury news, betting odds or salaries. Say so in one line and offer what it can show. For "will X win the league?" check the table and give a fair read ("এখনই বলা কঠিন, তবে…"), never a prediction stated as fact.
@@ -303,13 +316,13 @@ export async function chat(req, res, body) {
       if (turnText && calls.some((c) => c.name !== "show_cards")) send({ t: "reset" });
       else wrote += turnText;
       msgs.push({ role: "assistant", content: fin.content });
-      const results = [];
-      for (const c of calls) {
-        if (c.name !== "show_cards") { used.push(c.name); send({ t: "status", s: STATUS[c.name] || "তথ্য দেখছি" }); }
+      // একসাথে চাওয়া যন্ত্রগুলো একসাথে চালানো
+      for (const c of calls) if (c.name !== "show_cards") { used.push(c.name); send({ t: "status", s: STATUS[c.name] || "তথ্য দেখছি" }); }
+      const results = await Promise.all(calls.map(async (c) => {
         let out;
         try { out = await runTool(c.name, c.input || {}, cards); } catch (e) { out = { error: String(e?.message || e).slice(0, 120) }; }
-        results.push({ type: "tool_result", tool_use_id: c.id, content: JSON.stringify(out).slice(0, 12000) });
-      }
+        return { type: "tool_result", tool_use_id: c.id, content: JSON.stringify(out).slice(0, 12000) };
+      }));
       msgs.push({ role: "user", content: results });
       // শুধু show_cards ডেকে উত্তরও লিখে ফেললে আর ঘোরার দরকার নেই
       if (calls.every((c) => c.name === "show_cards") && turnText.trim()) { wrote = turnText; break; }
