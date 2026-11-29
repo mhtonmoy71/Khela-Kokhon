@@ -61,7 +61,7 @@ function html(m, st, names, lang) {
       ${toss ? `<div style="font-size:13px;color:#5f726b;margin-top:2px">${toss}</div>` : ""}
       ${res ? `<div style="margin-top:12px;padding:10px 12px;background:#e1f5ec;border-radius:10px;font-weight:700;color:#00654a;font-size:15px">${esc(res)}</div>` : ""}
       ${inns}
-      <div style="margin-top:16px;font-size:11px;color:#8a9a94;text-align:center">${bn ? "খেলা কখন? অ্যাপে বল-বাই-বল স্কোর করা" : "Scored ball by ball on Khela Kokhon"} · khelakokhon.com/local/m/${esc(m.id)}</div>
+      <div style="margin-top:16px;font-size:11px;color:#8a9a94;text-align:center">${m.card ? (bn ? "অন্য অ্যাপের স্কোরকার্ড থেকে আনা" : "Imported scorecard") : bn ? "খেলা কখন? অ্যাপে বল-বাই-বল স্কোর করা" : "Scored ball by ball on Khela Kokhon"} · khelakokhon.com/local/m/${esc(m.id)}</div>
     </div>`;
 }
 
@@ -73,18 +73,28 @@ export async function downloadScorecard(m, st, names, lang = "bn") {
   document.body.appendChild(box);
   try {
     await document.fonts?.ready;
-    const canvas = await html2canvas(box.firstElementChild, { scale: 2, backgroundColor: "#ffffff", useCORS: true });
+    const root = box.firstElementChild, SC = 2;
+    // পাতা ভাঙার নিরাপদ জায়গা: প্রতিটা সারি/অংশের নিচের কিনারা (সারির মাঝখান দিয়ে যেন না কাটে)
+    const top0 = root.getBoundingClientRect().top;
+    const cuts = [...new Set([...root.querySelectorAll("tr, :scope > div, :scope > div > div")].map((el) => Math.round((el.getBoundingClientRect().bottom - top0) * SC)))].sort((x, y) => x - y);
+    const canvas = await html2canvas(root, { scale: SC, backgroundColor: "#ffffff", useCORS: true });
     const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
     const pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight();
     const imgH = (canvas.height * pw) / canvas.width;
-    // লম্বা হলে কয়েক পাতায় ভাগ
-    const pageCanvasH = Math.floor((canvas.width * ph) / pw);
-    for (let y = 0, page = 0; y < canvas.height; y += pageCanvasH, page++) {
+    // লম্বা হলে কয়েক পাতায় ভাগ; পরের পাতাগুলোয় ওপরে একটু ফাঁকা
+    const pageCanvasH = Math.floor((canvas.width * ph) / pw), PAD = 48;
+    for (let y = 0, page = 0; y < canvas.height - 2; page++) {
+      const room = pageCanvasH - (page ? PAD : 0);
+      let end = Math.min(canvas.height, y + room);
+      if (end < canvas.height) { const c = cuts.filter((v) => v > y + room * 0.5 && v <= end).pop(); if (c) end = c; }
       const part = document.createElement("canvas");
-      part.width = canvas.width; part.height = Math.min(pageCanvasH, canvas.height - y);
-      part.getContext("2d").drawImage(canvas, 0, y, canvas.width, part.height, 0, 0, canvas.width, part.height);
+      part.width = canvas.width; part.height = end - y + (page ? PAD : 0);
+      const g = part.getContext("2d");
+      g.fillStyle = "#ffffff"; g.fillRect(0, 0, part.width, part.height);
+      g.drawImage(canvas, 0, y, canvas.width, end - y, 0, page ? PAD : 0, canvas.width, end - y);
       if (page) pdf.addPage();
       pdf.addImage(part.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, pw, (part.height * pw) / canvas.width);
+      y = end;
     }
     void imgH;
     const fname = `${(m.a?.name || "A")}-vs-${(m.b?.name || "B")}-scorecard.pdf`.replace(/[\\/:*?"<>|\s]+/g, "-");
