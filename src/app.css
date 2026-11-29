@@ -2081,8 +2081,13 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .lc-season select option { color: #111; }
 .lc-season::after { content: ""; position: absolute; right: 13px; top: 50%; width: 7px; height: 7px; border-right: 2px solid #fff; border-bottom: 2px solid #fff; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
 .lc-season-tag { font-style: normal; font-size: 11px; font-weight: 700; color: var(--amber); background: color-mix(in srgb, var(--amber) 14%, transparent); border-radius: 8px; padding: 2px 7px; margin-left: 7px; vertical-align: middle; }
-.lc-type { display: inline-block; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; line-height: 1; padding: 4px 7px; border-radius: 6px; background: var(--greenDim); color: var(--green); white-space: nowrap; }
-.lc-type.fr { background: var(--card2); color: var(--muted); border: 1px solid var(--line); letter-spacing: 0; font-weight: 700; }
-.lc-board .lc-type { background: rgba(255,255,255,.16); color: #fff; border: 0; }
+.lc-type { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 800; letter-spacing: .05em; line-height: 1; padding: 4px 8px 4px 6px; border-radius: 999px; white-space: nowrap; color: #6b3d00;
+  background: linear-gradient(135deg, #ffe08a, #f7b733); box-shadow: 0 1px 0 rgba(255,255,255,.6) inset, 0 1px 3px rgba(199,120,0,.28); }
+.lc-type svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.lc-type.fr { color: #1d4f91; background: linear-gradient(135deg, #e3efff, #c9dcfb); box-shadow: 0 1px 0 rgba(255,255,255,.7) inset, 0 1px 3px rgba(40,90,170,.18); letter-spacing: 0; font-weight: 700; }
+[data-theme="dark"] .lc-type.fr { color: #cfe0ff; background: linear-gradient(135deg, #24406b, #1a2f52); box-shadow: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .lc-type.fr { color: #cfe0ff; background: linear-gradient(135deg, #24406b, #1a2f52); box-shadow: none; } }
+.lc-board .lc-type { box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.lc-board .lc-type.fr { color: #fff; background: rgba(255,255,255,.18); box-shadow: none; }
 .lc-mc-k { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .lc-mc-k .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

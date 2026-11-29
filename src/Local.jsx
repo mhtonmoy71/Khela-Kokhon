@@ -238,7 +238,14 @@ function NeedLogin({ goProfile, text }) {
 export const tourShort = (n) => { const w = (n || "").split(/\s+/).filter(Boolean); return w.length >= 3 ? w.map((x) => x[0]).join("").toUpperCase() : n; };
 function MatchTag({ m }) {
   const { L } = useL();
-  return <span className={"lc-type" + (m.tour ? "" : " fr")} title={m.tour?.name}>{m.tour ? tourShort(m.tour.name) : L("ফ্রেন্ডলি", "Friendly")}</span>;
+  return (
+    <span className={"lc-type" + (m.tour ? "" : " fr")} title={m.tour?.name}>
+      {m.tour
+        ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0V4Z" /><path d="M7 6H4.5a2.5 2.5 0 0 0 2.6 3M17 6h2.5a2.5 2.5 0 0 1-2.6 3M12 13v4M8.5 20h7M10 17h4" /></svg>
+        : <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2" /><path d="M3 19.5c.6-3.2 3-5 6-5s5.4 1.8 6 5" /><circle cx="16.8" cy="9" r="2.6" /><path d="M16.5 14.6c2.3.1 4 1.6 4.5 4.4" /></svg>}
+      {m.tour ? tourShort(m.tour.name) : L("ফ্রেন্ডলি", "Friendly")}
+    </span>
+  );
 }
 export function MatchCard({ m }) {
   const { L, N, lang } = useL();
