@@ -2005,7 +2005,7 @@ function MatchReport({ m, L, lang }) {
   useEffect(() => {
     if (!bn || DEMO || m?.status !== "FINISHED" || !L?.events) return;
     let alive = true;
-    fetch(`/api/extra?type=report&id=${m.id}`).then((x) => x.json()).then((d) => alive && d?.ok && d.paras?.length && setAi({ title: d.title, paras: d.paras })).catch(() => {});
+    fetch(`/api/extra?type=report&v=7&id=${m.id}`).then((x) => x.json()).then((d) => alive && d?.ok && d.paras?.length && setAi({ title: d.title, paras: d.paras })).catch(() => {});
     return () => { alive = false; };
   }, [m?.id, m?.status, bn, !!L?.events]);
   const r = ai || r0;
@@ -5159,7 +5159,7 @@ async function matchSummary(m, lang) {
   const pn = (n) => (bn ? bnPlayer(n, "bn") : n);
   if (m.status === "FINISHED") {
     if (bn && !DEMO) {
-      const ai = await fetch(`/api/extra?type=report&id=${m.id}`).then((x) => x.json()).catch(() => null);
+      const ai = await fetch(`/api/extra?type=report&v=7&id=${m.id}`).then((x) => x.json()).catch(() => null);
       if (ai?.ok && ai.paras?.length) return { text: ai.title + "\n\n" + ai.paras.join("\n\n") };
     }
     const r = matchReport(m, L, { lang, tn: (t) => teamName(t, lang), pn, comp: mComp(m, lang) });
