@@ -420,7 +420,7 @@ function AdminAsk({ call, fetchQ, toast }) {
     setBusy(false);
     if (!r.ok) return toast("বদলানো গেল না");
     setD({ ...d, off: r.off });
-    toast(r.off ? "AI বন্ধ, ৩০ সেকেন্ডের মধ্যে কার্যকর" : "AI চালু, ৩০ সেকেন্ডের মধ্যে কার্যকর");
+    toast(r.off ? "AI বন্ধ, ২ মিনিটের মধ্যে কার্যকর" : "AI চালু, ২ মিনিটের মধ্যে কার্যকর");
   };
   const tm = (t) => `${dayBn(new Date(t + 6 * 3600000).toISOString().slice(0, 10))}, ${clockBn(new Date(t).toISOString())}`;
   return (
