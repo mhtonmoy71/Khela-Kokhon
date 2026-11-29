@@ -4206,24 +4206,33 @@ const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // সাধারণ ইংরেজি শব্দ, দলের নাম হলেও প্রশ্নে অন্য অর্থে আসে
 const STOP = ["nice", "club", "real", "city", "united", "sport", "racing"];
 
-function findTeams(q, teams) {
-  // নামের যে শব্দগুলো শুধু একটা দলেরই আছে (বেতিস, সেল্টা, হটস্পার), সেগুলোও চেনে
-  const wordOwners = {};
+// দলের নামের তালিকা (নাম → দল) একবার বানিয়ে জমা: আগে প্রতি প্রশ্নে কয়েকবার ৯০০+ দলের সব শব্দ ঘেঁটে বানাত (~১.৫ সেকেন্ড)
+const aliasMemo = new WeakMap();
+function teamAliasList(teams) {
+  const have = aliasMemo.get(teams);
+  if (have) return have;
+  // নামের যে শব্দগুলো শুধু একটা দলেরই আছে (বেতিস, সেল্টা, হটস্পার), সেগুলোও চেনা
+  const wordOwners = new Map();
   for (const t of teams)
     for (const w of new Set(teamAliases(t).filter(Boolean).flatMap((x) => norm(x).split(" "))))
-      if (w.length >= 3 && !/^\d+$/.test(w)) (wordOwners[w] ||= new Set()).add(t.id);
+      if (w.length >= 3 && !/^\d+$/.test(w)) { if (!wordOwners.has(w)) wordOwners.set(w, new Set()); wordOwners.get(w).add(t.id); }
+  const uniq = new Map();   // দলের id → শুধু তারই শব্দ
+  for (const [w, ids] of wordOwners) if (ids.size === 1) { const id = [...ids][0]; if (!uniq.has(id)) uniq.set(id, []); uniq.get(id).push(w); }
   const aliases = [];
   for (const t of teams) {
-    const words = Object.entries(wordOwners).filter(([, ids]) => ids.size === 1 && ids.has(t.id)).map(([w]) => w);
-    const list = new Set([...teamAliases(t), ...(NICK[t.id] || [])].filter(Boolean).map(norm).concat(words));
-    for (const a of list) if (a.length >= 3 && !STOP.includes(a)) aliases.push([a, t.id]);
+    const list = new Set([...teamAliases(t), ...(NICK[t.id] || [])].filter(Boolean).map(norm).concat(uniq.get(t.id) || []));
+    for (const a of list) if (a.length >= 3 && !STOP.includes(a)) aliases.push([a, t.id, isBn(a) ? new RegExp("(^|\\s)" + esc(a)) : new RegExp("(^|[^a-z])" + esc(a) + "($|[^a-z])")]);
   }
   aliases.sort((x, y) => y[0].length - x[0].length);
+  aliasMemo.set(teams, aliases);
+  return aliases;
+}
+function findTeams(q, teams) {
+  const aliases = teamAliasList(teams);
   const taken = [];
   const found = [];
-  for (const [a, id] of aliases) {
+  for (const [a, id, re] of aliases) {
     // বাংলা: শব্দের শুরুতে মিললেই হবে (রিয়ালের, বার্সার); ইংরেজি: পুরো শব্দ
-    const re = isBn(a) ? new RegExp("(^|\\s)" + esc(a)) : new RegExp("(^|[^a-z])" + esc(a) + "($|[^a-z])");
     const m = re.exec(q);
     if (!m) continue;
     const start = m.index + m[1].length, end = start + a.length;
