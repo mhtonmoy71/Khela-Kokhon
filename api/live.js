@@ -1094,19 +1094,22 @@ async function ownLeagueTable(code, afGroups) {
 const ptok = (s) => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z ]+/g, " ").split(/\s+/).filter(Boolean);
 async function scorerPhotoIds(code, lid, se) {
   const rows = await sb(`scorers?select=player_id,player_name,team:teams(name_en,short_en)&competition_code=eq.${code}&order=goals.desc&limit=40`).catch(() => []);
-  const key = `afpmap:${code}`;
+  const key = `afpmap2:${code}`;
   const [c] = await sb(`api_cache?key=eq.${encodeURIComponent(key)}&select=data`).catch(() => []);
   const map = c?.data || {};
   const week = 7 * 86400000;
   const stale = (v) => v === undefined || (typeof v === "object" && v && Date.now() - (v.at || 0) > week);
   const need = rows.filter((r) => r.player_id < 10000000 && stale(map[r.player_id])).slice(0, 40);
   if (!need.length) return Object.fromEntries(Object.entries(map).filter(([, v]) => typeof v === "number" && v > 0));
-  await Promise.all(need.map(async (r) => {
+  const errs = [];
+  // একসাথে ৪টা করে (একসাথে অনেক অনুরোধে API-Football আটকে দেয়); ভুল হলে জমা নয়, পরের বার আবার
+  const one = async (r) => {
     const t = ptok(r.player_name);
     const q = [...t].sort((a, b) => b.length - a.length).find((w) => w.length >= 4) || null;
     let best = null, bs = 0;
     if (q) {
-      const list = await af(`/players?search=${encodeURIComponent(q)}&league=${lid}&season=${se}`).catch(() => []);
+      let list;
+      try { list = await af(`/players?search=${encodeURIComponent(q)}&league=${lid}&season=${se}`); } catch (e) { errs.push(String(e.message || e).slice(0, 80)); return; }
       for (const x of list) {
         const p = x.player || {};
         const pt = new Set([...ptok(p.name), ...ptok(p.firstname), ...ptok(p.lastname)]);
@@ -1117,9 +1120,12 @@ async function scorerPhotoIds(code, lid, se) {
       }
     }
     map[r.player_id] = best || { none: 1, at: Date.now() };
-  }));
+  };
+  for (let i = 0; i < need.length; i += 4) await Promise.all(need.slice(i, i + 4).map(one));
   await sb("api_cache?on_conflict=key", { method: "POST", body: { key, data: map, updated_at: new Date().toISOString() }, prefer: "resolution=merge-duplicates,return=minimal" }).catch(() => {});
-  return Object.fromEntries(Object.entries(map).filter(([, v]) => typeof v === "number" && v > 0));
+  const out = Object.fromEntries(Object.entries(map).filter(([, v]) => typeof v === "number" && v > 0));
+  if (errs.length) out._errors = errs.slice(0, 3);   // কিছু খোঁজ ব্যর্থ হলে (পরের বার আবার হবে)
+  return out;
 }
 
 async function leagueInfo(code, kind) {
