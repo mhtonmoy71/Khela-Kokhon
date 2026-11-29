@@ -514,6 +514,14 @@ const SB_URL = import.meta.env.VITE_SUPABASE_URL;
 const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 const DEMO = !SB_URL || !KEY;
 const sb = DEMO ? null : createClient(SB_URL, KEY);
+// পাসওয়ার্ড ভুলে গেলে: ইমেইলের লিংক খুলে এলে ঠিকানায় #...type=recovery থাকে (Supabase পরে মুছে দেয়, তাই শুরুতেই দেখে রাখা)।
+// লিংকের মেয়াদ শেষ বা আগেই ব্যবহার হয়ে থাকলে #error_code=otp_expired
+const RECOVERY_HASH = typeof location !== "undefined" ? location.hash : "";
+let recoveryMode = /type=recovery/.test(RECOVERY_HASH) ? "set" : /error_code=otp_expired/.test(RECOVERY_HASH) ? "expired" : null;
+const recoveryListeners = new Set();
+if (sb) sb.auth.onAuthStateChange((ev) => {
+  if (ev === "PASSWORD_RECOVERY") { recoveryMode = "set"; recoveryListeners.forEach((f) => f("set")); }
+});
 
 const MATCH_SELECT = "*, home:teams!matches_home_fk(*), away:teams!matches_away_fk(*), competition:competitions(*)";
 const ok = ({ data, error }) => {
@@ -730,6 +738,16 @@ async function signIn({ email, password }) {
 async function signInGoogle() {
   if (DEMO) return demoLogin({ id: "demo", email: "demo@gmail.com", user_metadata: { name: "ডেমো ইউজার" } });
   ok(await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: backTo() } }));
+}
+
+// ইমেইলে পাসওয়ার্ড বদলানোর লিংক; খুললে অ্যাপে ফিরে নতুন পাসওয়ার্ড দেওয়ার শিট (RecoverySheet)
+async function sendReset(email) {
+  if (DEMO) return;
+  ok(await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin }));
+}
+async function setNewPassword(password) {
+  if (DEMO) return;
+  ok(await sb.auth.updateUser({ password }));
 }
 
 async function signOut() {
@@ -3634,7 +3652,8 @@ function Onboarding({ initial, comps, needPhone, onDone, onCancel }) {
 
 // ════════════════ pages/Profile.jsx ════════════════
 function AuthForm() {
-  const { t } = useT();
+  const { t, lang } = useT();
+  const bn = lang === "bn";
   const [mode, setMode] = useState("signup");
   const [f, setF] = useState({ name: "", email: "", phone: "", password: "" });
   const [busy, setBusy] = useState(false);
@@ -3645,6 +3664,22 @@ function AuthForm() {
   async function submit(e) {
     e.preventDefault();
     setErr(""); setNote("");
+    if (mode === "forgot") {
+      const email = f.email.trim();
+      if (!email) return setErr(bn ? "ইমেইল দিন" : "Enter your email");
+      setBusy(true);
+      try {
+        await sendReset(email);
+        setNote(bn ? `${email}-এ একটা লিংক পাঠানো হয়েছে। সেটা খুলে নতুন পাসওয়ার্ড দিন। কয়েক মিনিটে না এলে স্প্যাম ফোল্ডারে দেখুন।` : `We sent a link to ${email}. Open it to set a new password. Check spam if it doesn't arrive in a few minutes.`);
+      } catch (e2) {
+        const m = e2?.message || "";
+        setErr(/rate|security purposes|seconds/i.test(m) || e2?.status === 429
+          ? (bn ? "একটু আগেই লিংক পাঠানো হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন" : "A link was sent recently. Please try again in a little while")
+          : /invalid.*email|email.*invalid/i.test(m) ? (bn ? "ইমেইল ঠিকানাটা ঠিক নেই" : "That email address isn't valid") : m || t("error"));
+      }
+      setBusy(false);
+      return;
+    }
     if (mode === "signup") {
       if (!f.name.trim()) return setErr("নাম দিন");
       if (f.password.length < 6) return setErr("পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে");
@@ -3657,16 +3692,33 @@ function AuthForm() {
       } else await signIn(f);
     } catch (e2) {
       const m = e2?.message || "";
-      setErr(/invalid login/i.test(m) ? "ইমেইল বা পাসওয়ার্ড ভুল" : /registered/i.test(m) ? "এই ইমেইলে আগেই অ্যাকাউন্ট আছে — লগইন করুন" : /confirm/i.test(m) ? "আগে ইমেইলের লিংকে ক্লিক করে অ্যাকাউন্ট চালু করুন" : m || t("error"));
+      setErr(/invalid login/i.test(m) ? (bn ? "ইমেইল বা পাসওয়ার্ড ভুল। পাসওয়ার্ড মনে না থাকলে নিচের \"পাসওয়ার্ড ভুলে গেছেন?\" চাপুন" : "Wrong email or password. Forgot it? Tap \"Forgot password?\"") : /registered/i.test(m) ? "এই ইমেইলে আগেই অ্যাকাউন্ট আছে — লগইন করুন" : /confirm/i.test(m) ? "আগে ইমেইলের লিংকে ক্লিক করে অ্যাকাউন্ট চালু করুন" : m || t("error"));
     }
     setBusy(false);
   }
 
+  const switchTo = (m) => { setMode(m); setErr(""); setNote(""); };
+  // মেয়াদ শেষের শিট থেকে: "নতুন লিংক নিন" → পাসওয়ার্ড ফেরতের ফর্ম, "লগইন করুন" → লগইন
+  useEffect(() => { const f = (e) => switchTo(e.detail); window.addEventListener("kk-auth", f); return () => window.removeEventListener("kk-auth", f); }, []);
+  if (mode === "forgot") return (
+    <div className="sec">
+      <h2 className="auth-h">{bn ? "পাসওয়ার্ড ভুলে গেছেন?" : "Forgot your password?"}</h2>
+      <p className="muted auth-p">{bn ? "অ্যাকাউন্টের ইমেইলটা দিন। সেখানে একটা লিংক যাবে, সেটা খুলে নতুন পাসওয়ার্ড দিতে পারবেন।" : "Enter your account email. We'll send a link to set a new password."}</p>
+      <form onSubmit={submit}>
+        <label className="field"><span>{t("email")}</span><input type="email" required value={f.email} onChange={up("email")} autoComplete="email" autoFocus /></label>
+        {err && <div className="err">{err}</div>}
+        {note && <div className="note">{note}</div>}
+        <button className="btn block" disabled={busy}>{busy ? "…" : note ? (bn ? "আবার পাঠান" : "Send again") : (bn ? "লিংক পাঠান" : "Send link")}</button>
+      </form>
+      <button type="button" className="link auth-back" onClick={() => switchTo("login")}>{bn ? "← লগইনে ফিরুন" : "← Back to log in"}</button>
+    </div>
+  );
+
   return (
     <div className="sec">
       <div className="seg" style={{ marginBottom: 16 }}>
-        <button className={mode === "signup" ? "on" : ""} onClick={() => setMode("signup")}>{t("signup")}</button>
-        <button className={mode === "login" ? "on" : ""} onClick={() => setMode("login")}>{t("login")}</button>
+        <button className={mode === "signup" ? "on" : ""} onClick={() => switchTo("signup")}>{t("signup")}</button>
+        <button className={mode === "login" ? "on" : ""} onClick={() => switchTo("login")}>{t("login")}</button>
       </div>
       <form onSubmit={submit}>
         {mode === "signup" && (
@@ -3674,6 +3726,7 @@ function AuthForm() {
         )}
         <label className="field"><span>{t("email")}</span><input type="email" required value={f.email} onChange={up("email")} autoComplete="email" /></label>
         <label className="field"><span>{t("password")}</span><input type="password" required value={f.password} onChange={up("password")} autoComplete={mode === "signup" ? "new-password" : "current-password"} /></label>
+        {mode === "login" && <button type="button" className="link auth-forgot" onClick={() => switchTo("forgot")}>{bn ? "পাসওয়ার্ড ভুলে গেছেন?" : "Forgot password?"}</button>}
         {err && <div className="err">{err}</div>}
         {note && <div className="note">{note}</div>}
         <button className="btn block" disabled={busy}>{busy ? "…" : t(mode === "signup" ? "signup" : "login")}</button>
@@ -3683,6 +3736,67 @@ function AuthForm() {
         <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
         {t("google")}
       </button>
+    </div>
+  );
+}
+
+// ইমেইলের লিংক খুলে এলে: নতুন পাসওয়ার্ড দেওয়া (তখন অ্যাপ নিজেই লগইন করে রাখে), বা মেয়াদ শেষের খবর
+function RecoverySheet({ toast, onLogin }) {
+  const { lang } = useT();
+  const bn = lang === "bn";
+  const [mode, setMode] = useState(recoveryMode);
+  const [p1, setP1] = useState("");
+  const [p2, setP2] = useState("");
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => { recoveryListeners.add(setMode); return () => { recoveryListeners.delete(setMode); }; }, []);
+  if (!mode) return null;
+  const close = () => {
+    recoveryMode = null; setMode(null);
+    if (/error/.test(location.hash)) history.replaceState(history.state, "", location.pathname + location.search);
+  };
+  async function save(e) {
+    e.preventDefault();
+    setErr("");
+    if (p1.length < 6) return setErr(bn ? "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে" : "Use at least 6 characters");
+    if (p1 !== p2) return setErr(bn ? "দুই ঘরের পাসওয়ার্ড মেলেনি" : "The passwords don't match");
+    setBusy(true);
+    try {
+      await setNewPassword(p1);
+      toast(bn ? "নতুন পাসওয়ার্ড সেভ হয়েছে" : "New password saved", 3000);
+      close();
+    } catch (e2) {
+      const m = e2?.message || "";
+      setErr(e2?.code === "same_password" || /different from the old/i.test(m) ? (bn ? "নতুন পাসওয়ার্ড আগেরটা থেকে আলাদা হতে হবে" : "Choose a password different from the old one")
+        : e2?.code === "weak_password" || /weak|at least/i.test(m) ? (bn ? "পাসওয়ার্ডটা আরেকটু শক্ত দিন" : "Please choose a stronger password")
+        : /session|jwt|expired|not authenticated/i.test(m) ? (bn ? "লিংকের মেয়াদ শেষ হয়ে গেছে। লগইন পাতা থেকে আবার লিংক চান" : "This link has expired. Request a new one from the log in page")
+        : m || (bn ? "সেভ করা গেল না, আবার চেষ্টা করুন" : "Couldn't save, please try again"));
+    }
+    setBusy(false);
+  }
+  return (
+    <div className="veil">
+      <div className="sheet recover" role="dialog" aria-modal="true">
+        <div className="grab" />
+        {mode === "expired" ? (<>
+          <h3>{bn ? "লিংকটা আর কাজ করছে না" : "This link no longer works"}</h3>
+          <p className="muted">{bn ? "ইমেইলের লিংক একবারই ব্যবহার করা যায়, আর কিছুক্ষণ পর মেয়াদ শেষ হয়ে যায়। পাসওয়ার্ড বদলাতে চাইলে নতুন লিংক নিন। অ্যাকাউন্ট আগেই চালু হয়ে থাকলে সরাসরি লগইন করুন।" : "Email links work once and expire after a while. To reset your password, get a new link. If your account is already active, just log in."}</p>
+          <button className="btn block" onClick={() => { close(); onLogin("forgot"); }}>{bn ? "নতুন লিংক নিন" : "Get a new link"}</button>
+          <button className="btn ghost block" onClick={() => { close(); onLogin("login"); }}>{bn ? "লগইন করুন" : "Log in"}</button>
+        </>) : (<>
+          <h3>{bn ? "নতুন পাসওয়ার্ড দিন" : "Set a new password"}</h3>
+          <p className="muted">{bn ? "এরপর থেকে এই পাসওয়ার্ড দিয়ে লগইন করবেন।" : "You'll use this password to log in from now on."}</p>
+          <form onSubmit={save}>
+            <label className="field"><span>{bn ? "নতুন পাসওয়ার্ড" : "New password"}</span><input type={show ? "text" : "password"} value={p1} onChange={(e) => setP1(e.target.value)} autoComplete="new-password" autoFocus /></label>
+            <label className="field"><span>{bn ? "আরেকবার লিখুন" : "Type it again"}</span><input type={show ? "text" : "password"} value={p2} onChange={(e) => setP2(e.target.value)} autoComplete="new-password" /></label>
+            <button type="button" className="link auth-forgot" onClick={() => setShow((v) => !v)}>{show ? (bn ? "লুকান" : "Hide") : (bn ? "পাসওয়ার্ড দেখান" : "Show password")}</button>
+            {err && <div className="err">{err}</div>}
+            <button className="btn block" disabled={busy}>{busy ? "…" : bn ? "সেভ করুন" : "Save"}</button>
+          </form>
+          <button className="btn ghost block" onClick={close}>{bn ? "পরে করব" : "Later"}</button>
+        </>)}
+      </div>
     </div>
   );
 }
@@ -6550,6 +6664,7 @@ export default function App() {
     if (!err) return;
     console.warn("auth error:", err);
     window.history.replaceState({}, "", "/profile"); setTab("profile");
+    if (recoveryMode === "expired") return;   // মেয়াদ শেষের লিংক: RecoverySheet নিজেই বুঝিয়ে বলে
     toast(lang === "bn" ? "লগইন হয়নি। একটু পরে আবার চেষ্টা করুন, অথবা ইমেইল দিয়ে লগইন করুন।" : "Login failed. Please try again later, or use email.", 6000);
   }, []);
   useEffect(() => { if (new URLSearchParams(window.location.search).has("ask")) { window.history.replaceState({}, "", "/ask"); setTab("ask"); } }, []);
@@ -6674,6 +6789,7 @@ export default function App() {
       {!onboarding && <Nav tab={tab} go={go} />}
       {searching && <SearchSheet comps={comps} teams={Object.values(teamsById)} onClose={closeSearch} />}
       <PushAsk ask={pushAsk} user={user} toast={toast} onClose={() => setPushAsk(null)} />
+      <RecoverySheet toast={toast} onLogin={(m) => { go("profile"); setTimeout(() => window.dispatchEvent(new CustomEvent("kk-auth", { detail: m })), 60); }} />
       {toastMsg && <div className="toast">{toastMsg}</div>}
     </FavCtx.Provider>
     </NavCtx.Provider>
