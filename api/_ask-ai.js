@@ -25,6 +25,7 @@ The engine understands questions like these (use the same style and wording, in 
 - "<দল>-এর পরের খেলা" / "<team> next match"
 - "<দল>-এর শেষ ম্যাচের ফল" / "<team> last result"
 - "<দল>-এর ম্যাচের সারাংশ" (full report of the team's latest or live match) / "<team> match summary"
+- "<দল> বনাম <দল> ম্যাচের সারাংশ" (report of the latest or live match between those two teams). Use this for "who scored", "what happened", "goals in that match" questions about a specific or the latest match ("রিয়ালের ম্যাচে কারা গোল করেছে" → "রিয়াল মাদ্রিদের ম্যাচের সারাংশ").
 - "<দল> টেবিলে কততম", "<লিগ> টেবিল", "<লিগ>-এর অবনমন অঞ্চল"
 - "<দল>-এর ফর্ম কেমন", "<দল>-এর পরিসংখ্যান", "<দল>-এর কোচ কে", "<দল>-এর স্টেডিয়াম", "<দল>-এর স্কোয়াড"
 - "<দল> বনাম <দল> হেড টু হেড", "<দল> বনাম <দল> পরের খেলা", "<দল> আর <দল> টেবিলে কে এগিয়ে"
@@ -247,6 +248,8 @@ const REPORT = `You are a sports reporter on the football desk of a leading Beng
 Rules:
 - Use ONLY the facts given (teams, score, goal minutes and scorers, assists, cards, missed penalties, possession, shots, best rating). Never add anything else: no injuries, quotes, table positions, history, form, weather, crowd, transfer talk, or reasons not in the facts. Never use or mention xG / এক্সজি.
 - Keep every number, minute, name and score exactly as given. Use Bengali digits.
+- "result_sentence" (who won, who lost, whose ground) is printed automatically right before your first paragraph. Don't repeat it; your first paragraph continues straight after it with the story of the match. Never contradict it: "winner" won, "loser" lost, "home_team_playing_at_its_own_ground" was at home; in a draw nobody won or lost.
+- Never name a stadium, city or venue; say "ঘরের মাঠে" / "প্রতিপক্ষের মাঠে" only as the facts show.
 - Headline: 5–11 words, vivid and specific (who won and the key moment), no colon-heavy or clickbait style, no question.
 - Body: 3–5 short paragraphs, 1–3 sentences each, about 90–170 words in total. Open with the result and its main story (comeback, late winner, big win, goalless stalemate…); then tell the goals in order as a story, not a list; then cards or missed penalties if any; end with one line on the match picture from the stats (possession, shots) or the best-rated player, if given.
 - Natural newspaper Bengali: active verbs, varied sentences, no bullet points, no emoji, no markdown. Avoid stiff words like "রয়েছে", "উল্লেখযোগ্য", "দলটি". Prothom Alo spelling.
@@ -275,6 +278,8 @@ export async function writeReport(facts) {
     const out = JSON.parse(r.content.find((b) => b.type === "text")?.text || "null");
     await track((d) => { d.reports = (d.reports || 0) + 1; d.tin += r.usage?.input_tokens || 0; d.tout += r.usage?.output_tokens || 0; });
     const paras = (Array.isArray(out?.paras) ? out.paras : []).map((p) => clip(p, 900)).filter(Boolean).slice(0, 6);
+    // মূল ফলের বাক্য কোড থেকে প্রথমে (AI-এর হাতে নয়, যাতে কে জিতল/হারল কখনো উল্টে না যায়)
+    if (facts.result_sentence && paras.length) paras[0] = `${facts.result_sentence} ${paras[0]}`;
     if (!out?.title || paras.length < 2 || /এক্সজি|\bxG\b/i.test(paras.join(" "))) return null;
     return { title: clip(out.title, 140), paras };
   } catch (e) {
