@@ -235,6 +235,8 @@ function NeedLogin({ goProfile, text }) {
 
 // ── ম্যাচের কার্ড (তালিকায়) ──
 // ম্যাচের ধরন: টুর্নামেন্টের ছোট নাম (Syndicate Premier League → SPL), নইলে ফ্রেন্ডলি
+// মৌসুমের নাম ভাষা অনুযায়ী অঙ্কে ("১" ইংরেজিতে "1", "2" বাংলায় "২"); শুধু অঙ্ক না হলে যেমন আছে
+const sn = (v, N) => { if (!v) return ""; const a = String(v).replace(/[০-৯]/g, (d) => "০১২৩৪৫৬৭৮৯".indexOf(d)); return /^\d+$/.test(a) ? N(+a) : v; };
 export const tourShort = (n) => { const w = (n || "").split(/\s+/).filter(Boolean); return w.length >= 3 ? w.map((x) => x[0]).join("").toUpperCase() : n; };
 function MatchTag({ m }) {
   const { L } = useL();
@@ -1083,7 +1085,7 @@ function TourPage({ id, user, toast }) {
           {(seasons.length > 1 || can || t.season) && (
             <label className="lc-season">
               <select value={t.id} onChange={(e) => (e.target.value === "__new" ? setNewSeason(true) : lgo(`/local/t/${e.target.value}`, true))}>
-                {(seasons.length ? seasons : [t]).map((x, k) => <option key={x.id} value={x.id}>{L(`মৌসুম ${x.season || N(k + 1)}`, `Season ${x.season || k + 1}`)}</option>)}
+                {(seasons.length ? seasons : [t]).map((x, k) => <option key={x.id} value={x.id}>{L(`মৌসুম ${sn(x.season, N) || N(k + 1)}`, `Season ${sn(x.season, N) || k + 1}`)}</option>)}
                 {can && <option value="__new">{L("+ নতুন মৌসুম খুলুন", "+ New season")}</option>}
               </select>
             </label>
@@ -1121,7 +1123,7 @@ function TourPage({ id, user, toast }) {
               <label className={"lc-scope-sel" + (scope !== "all" ? " on" : "")}>
                 <select value={scope === "all" ? "" : scope} onChange={(e) => setScope(e.target.value)}>
                   {scope === "all" && <option value="" disabled>{L("মৌসুম বাছুন", "Pick season")}</option>}
-                  {seasons.map((x, k) => <option key={x.id} value={x.id}>{L(`মৌসুম ${x.season || N(k + 1)}`, `Season ${x.season || k + 1}`)}</option>)}
+                  {seasons.map((x, k) => <option key={x.id} value={x.id}>{L(`মৌসুম ${sn(x.season, N) || N(k + 1)}`, `Season ${sn(x.season, N) || k + 1}`)}</option>)}
                 </select>
               </label>
             </div>
@@ -1420,7 +1422,7 @@ function TourList({ user, goProfile }) {
   const row = (t) => (
     <button key={t.id} className="card lc-tl" onClick={() => lgo(`/local/t/${t.id}`)}>
       <Pic kind="tour" id={t.id} name={t.name} size={44} />
-      <span className="lc-tl-t"><b>{t.name}{t.season ? <em className="lc-season-tag">{L(`মৌসুম ${t.season}`, `S${t.season}`)}</em> : null}</b><small className="muted">{[nSeasons(t) > 1 ? L(`${N(nSeasons(t))} মৌসুম`, `${nSeasons(t)} seasons`) : null, t.place, t.starts_on && new Date(t.starts_on).toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { day: "numeric", month: "short", year: "numeric" }), cnt[t.id]?.all ? L(`${N(cnt[t.id].all)}টি ম্যাচ`, `${cnt[t.id].all} matches`) : null].filter(Boolean).join(" · ")}</small></span>
+      <span className="lc-tl-t"><b>{t.name}{t.season ? <em className="lc-season-tag">{L(`মৌসুম ${sn(t.season, N)}`, `S${sn(t.season, N)}`)}</em> : null}</b><small className="muted">{[nSeasons(t) > 1 ? L(`${N(nSeasons(t))} মৌসুম`, `${nSeasons(t)} seasons`) : null, t.place, t.starts_on && new Date(t.starts_on).toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { day: "numeric", month: "short", year: "numeric" }), cnt[t.id]?.all ? L(`${N(cnt[t.id].all)}টি ম্যাচ`, `${cnt[t.id].all} matches`) : null].filter(Boolean).join(" · ")}</small></span>
       {cnt[t.id]?.live ? <span className="lc-live">{L("লাইভ", "LIVE")}</span> : <span className="muted">›</span>}
     </button>
   );
