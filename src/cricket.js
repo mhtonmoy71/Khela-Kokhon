@@ -20,10 +20,10 @@ export const DEF = { overs: 20, bpo: 6, players: 11, wd: 1, nb: 1, freeHit: true
 export const settingsOf = (m) => ({ ...DEF, ...(m?.settings || {}) });
 
 // বোলারের নামে যায় এমন আউট
-const BOWLER_W = new Set(["bowled", "caught", "lbw", "stumped", "hitwicket"]);
+const BOWLER_W = new Set(["bowled", "caught", "lbw", "stumped", "hitwicket", "fence"]);
 export const W_BN = {
   bowled: "বোল্ড", caught: "ক্যাচ", lbw: "এলবিডব্লিউ", stumped: "স্টাম্পড", runout: "রান আউট", hitwicket: "হিট উইকেট",
-  obstruct: "মাঠে বাধা", hittwice: "দুবার বল মারা", timedout: "টাইমড আউট", retiredout: "রিটায়ার্ড আউট",
+  obstruct: "মাঠে বাধা", fence: "সীমানার বাইরে মেরে আউট", hittwice: "দুবার বল মারা", timedout: "টাইমড আউট", retiredout: "রিটায়ার্ড আউট",
 };
 
 const other = (s) => (s === "a" ? "b" : "a");
@@ -78,6 +78,36 @@ const bowlerOf = (inn, id) => {
   return b;
 };
 
+// ── শুধু স্কোরকার্ড থেকে (বল ধরে হিসাব নেই): ব্যাটিং, বোলিং, অতিরিক্ত, উইকেট পতন, ফল ──
+// card = { inns: [{bat, runs, wkts, overs, extras:{wd,nb,b,lb,pen,other}, batters:[{id,r,b,f4,f6,out,retired,how}],
+//          bowlers:[{id,o,md,r,w,dots,f4,f6,wd,nb}], fow:[{r,w,over,id}]}], result: {winner, by, margin, tie, method} }
+const legalOf = (o, bpo) => { const [a, b] = String(o || "0").split("."); return (+a || 0) * bpo + (+b || 0); };
+function fromCard(m) {
+  const S = settingsOf(m);
+  const maxW = S.lastMan ? S.players : S.players - 1;
+  const inns = m.card.inns.map((c, k) => {
+    const legal = legalOf(c.overs, S.bpo);
+    const extras = { wd: 0, nb: 0, b: 0, lb: 0, pen: 0, ...(c.extras || {}) };
+    const batters = (c.batters || []).map((b, j) => ({ id: b.id, r: b.r || 0, b: b.b || 0, f4: b.f4 || 0, f6: b.f6 || 0, dots: b.dots || 0,
+      out: b.out || null, retired: !!b.retired, how: b.how || "", order: j + 1, sr: b.b ? ((b.r || 0) * 100) / b.b : 0 }));
+    const bowlers = (c.bowlers || []).map((b) => {
+      const l = legalOf(b.o, S.bpo);
+      return { id: b.id, legal: l, r: b.r || 0, w: b.w || 0, md: b.md || 0, dots: b.dots || 0, wd: b.wd || 0, nb: b.nb || 0, f4: b.f4 || 0, f6: b.f6 || 0,
+        oversTxt: oversTxt(l, S.bpo), econ: l ? ((b.r || 0) * S.bpo) / l : 0 };
+    });
+    return {
+      i: k + 1, bat: c.bat, runs: c.runs || 0, wkts: c.wkts || 0, legal, extras, batters, bowlers, fow: c.fow || [], parts: [], overs: [], overTot: [],
+      done: true, endReason: (c.wkts || 0) >= maxW ? "allout" : "overs", maxOv: S.overs || 0, maxW,
+      oversTxt: oversTxt(legal, S.bpo), rr: legal ? ((c.runs || 0) * S.bpo) / legal : 0,
+      extrasTotal: ["wd", "nb", "b", "lb", "pen", "other"].reduce((a, x) => a + (extras[x] || 0), 0),
+      f4: batters.reduce((a, b) => a + b.f4, 0), f6: batters.reduce((a, b) => a + b.f6, 0), dots: 0,
+    };
+  });
+  if (inns[1]) inns[1].target = inns[0].runs + 1;
+  const result = m.card.result || null;
+  return { S, inns, result, cur: { over: true, i: inns.length, result }, maxW, superOver: false, card: true };
+}
+
 // ── ডাকওয়ার্থ-লুইস (স্ট্যান্ডার্ড পদ্ধতির ধাঁচে) ──
 // বাকি ওভার u আর হারানো উইকেট w থাকলে দলের হাতে কত "সম্পদ" (৫০ ওভার, ১০ উইকেট = ১০০%)।
 // রূপ: Z(u,w) = F(w)·[1 − e^(−b·u/F(w))], স্বাভাবিক করা যাতে Z(50,0) = 100%। b আর F(w) এমনভাবে বাছা যে
@@ -98,6 +128,8 @@ const DL_G = 245;   // ৫০ ওভারে গড় রান (নিচে�
 // m: ম্যাচ (settings, toss, xi, team_a, team_b), events: [{seq, data}] বা data-র তালিকা
 // বাড়তি ঘটনা: {t:"rain", i, overs} (ইনিংসের ওভার কমানো) · {t:"end", i, reason:"rain"} (বৃষ্টিতে খেলা শেষ) · {t:"so"} (সুপার ওভার)
 export function compute(m, events) {
+  // পুরোনো ম্যাচ যার শুধু স্কোরকার্ড আছে (অন্য অ্যাপ থেকে আনা), বল নেই
+  if (m?.card?.inns?.length && !(events || []).length) return fromCard(m);
   const S = settingsOf(m);
   const evs = (events || []).map((e) => (e && e.data ? { ...e.data, seq: e.seq } : e)).filter(Boolean).sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
   const maxW0 = S.lastMan ? S.players : S.players - 1;
@@ -385,7 +417,7 @@ export function resultText(res, nm, lang = "bn") {
   if (res.tie) return lang === "bn" ? (res.by === "super" ? "সুপার ওভারও টাই" : res.dls ? "ম্যাচ টাই (ডাকওয়ার্থ-লুইস)" : "ম্যাচ টাই") : (res.by === "super" ? "Super over tied" : "Match tied");
   const w = nm(res.winner);
   if (res.by === "super") return lang === "bn" ? `সুপার ওভারে জিতেছে ${w}` : `${w} won the super over`;
-  const dl = res.dls ? (lang === "bn" ? " (ডাকওয়ার্থ-লুইস)" : " (DLS)") : "";
+  const dl = res.dls || res.method === "dls" ? (lang === "bn" ? " (ডাকওয়ার্থ-লুইস)" : " (DLS)") : res.method === "rr" ? (lang === "bn" ? " (রান রেট পদ্ধতিতে)" : " (run-rate method)") : "";
   if (res.by === "runs") return (lang === "bn" ? `${w} জিতেছে ${N(res.margin)} রানে` : `${w} won by ${res.margin} run${res.margin === 1 ? "" : "s"}`) + dl;
   const balls = res.balls ? (lang === "bn" ? ` (${N(res.balls)} বল বাকি থাকতে)` : ` (${res.balls} balls left)`) : "";
   return (lang === "bn" ? `${w} জিতেছে ${N(res.margin)} উইকেটে${balls}` : `${w} won by ${res.margin} wicket${res.margin === 1 ? "" : "s"}${balls}`) + dl;
