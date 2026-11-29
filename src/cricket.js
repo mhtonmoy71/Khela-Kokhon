@@ -587,6 +587,12 @@ export function rankings(items) {
     { key: "dots", group: "bowl", bn: "সবচেয়ে বেশি ডট বল", en: "Most dot balls", list: top(bowl, (x) => x.dots, (x) => ({ o: ov(x.legal), pct: x.legal ? (x.dots * 100) / x.legal : 0 })) },
     { key: "md", group: "bowl", bn: "সবচেয়ে বেশি মেডেন", en: "Most maidens", list: top(bowl, (x) => x.md, (x) => ({ o: ov(x.legal) })) },
     { key: "ct", group: "field", bn: "সবচেয়ে বেশি ক্যাচ", en: "Most catches", list: top(all, (x) => x.ct, (x) => ({ m: x.matches })) },
+    { key: "mat", group: "all", bn: "সবচেয়ে বেশি ম্যাচ", en: "Most matches", list: top(all, (x) => x.matches, (x) => ({ r: x.r, w: x.w })) },
+    { key: "f30", group: "bat", bn: "৩০+ রানের ইনিংস", en: "30+ scores", list: top(bat, (x) => x.f30 + x.f50 + x.f100, (x) => ({ inns: x.inns, r: x.r })) },
+    { key: "w3", group: "bowl", bn: "৩+ উইকেটের ইনিংস", en: "3+ wicket hauls", list: top(bowl, (x) => x.w3 + x.w5, (x) => ({ w: x.w, o: ov(x.legal) })) },
+    { key: "bsr", group: "bowl", bn: "সেরা বোলিং স্ট্রাইক রেট", en: "Best bowling strike rate", dec: 1, list: top(bowl.filter((x) => x.w >= 3), (x) => x.bsr, (x) => ({ w: x.w, o: ov(x.legal) }), 1), hint: { bn: "কত বল পরপর উইকেট · অন্তত ৩ উইকেট", en: "Balls per wicket · min 3 wickets" } },
+    { key: "st", group: "field", bn: "সবচেয়ে বেশি স্টাম্পিং", en: "Most stumpings", list: top(all, (x) => x.st, (x) => ({ m: x.matches })) },
+    { key: "ro", group: "field", bn: "সবচেয়ে বেশি রান আউট", en: "Most run outs", list: top(all, (x) => x.ro, (x) => ({ m: x.matches })) },
     { key: "dis", group: "field", bn: "সবচেয়ে বেশি আউটে ভূমিকা", en: "Most dismissals", list: top(all, (x) => x.ct + x.st + x.ro, (x) => ({ ct: x.ct, st: x.st, ro: x.ro })) },
   ];
   return { players: P, cats: cats.filter((c) => c.list.length) };
