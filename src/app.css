@@ -1784,3 +1784,21 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 @keyframes sportIn { from { opacity: 0; transform: translateX(14px); } }
 @keyframes sportIn2 { from { opacity: 0; transform: translateX(-10px); } }
 @media (prefers-reduced-motion: reduce) { .sf-in, .lc, .home-main { transition: none; animation: none; } }
+
+/* ক্রিকেটের মেনু আর পাতা */
+.nav button.nav-cr { animation: sportIn .3s ease-out; }
+.lc-head-btn { height: 36px; padding: 0 14px; font-size: 14px; align-self: center; }
+.lc-search { margin-bottom: 0; }
+.lc-tl { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; text-align: left; }
+.lc-tl-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lc-tl-t b { font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-tl-t small { font-size: 12.5px; margin-top: 2px; }
+.lc-badge.lg { width: 40px; height: 40px; border-radius: 12px; font-size: 18px; }
+.lc-big { display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px; text-align: left; }
+.lc-big span:last-child { display: flex; flex-direction: column; gap: 2px; }
+.lc-big b { font-size: 16px; }
+.lc-big-ic { width: 46px; height: 46px; flex: none; border-radius: 14px; background: var(--green); color: var(--onGreen); display: grid; place-items: center; font-size: 26px; font-weight: 700; }
+.lc-big-ic.t { background: var(--greenDim); color: var(--green); }
+.lc-big-ic svg { width: 24px; height: 24px; }
+.lc-mc-wrap { display: grid; gap: 6px; }
+.lc-mc-go { height: 38px; }

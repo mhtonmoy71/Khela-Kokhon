@@ -2504,6 +2504,7 @@ const SparkIcon = (p) => (
 const TrophyIcon = I(<><path d="M8 4h8v5a4 4 0 0 1-8 0z" /><path d="M16 5h3v2a3 3 0 0 1-3 3M8 5H5v2a3 3 0 0 0 3 3" /><path d="M12 13v4M8 21h8M9 17h6v4H9z" /></>);
 // ক্রিকেট: ব্যাট আর বল (নিচের মেনুতে ফুটবল ↔ ক্রিকেট বদলের জন্য)
 const CricketIcon = I(<><path d="M14.6 4.6 19.4 9.4 9.7 19.1a2.2 2.2 0 0 1-3.1 0l-1.7-1.7a2.2 2.2 0 0 1 0-3.1z" /><path d="m17 7 3.6-3.6" /><path d="m11.5 9.5 3 3" /><circle cx="6" cy="6" r="2.6" /></>);
+const ScoreIcon = I(<><rect x="5" y="4" width="14" height="17" rx="2.5" /><path d="M9 4V2.8h6V4" /><path d="M9 12.5h6M12 9.5v6" /></>);
 const BallIcon = I(<><circle cx="12" cy="12" r="9" /><path d="m12 7 4 3-1.5 4.5h-5L8 10z" /><path d="M12 3v4M21 10.5l-5-.5M18 19l-3.5-4.5M6 19l3.5-4.5M3 10.5l5-.5" /></>);
 const TargetIcon = I(<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></>);
 const UserIcon = I(<><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></>);
@@ -6501,16 +6502,29 @@ function SportFlip({ sport, hint }) {
   );
 }
 
+// ক্রিকেটে থাকলে নিচের মেনুর লিগ → টুর্নামেন্ট, গেম → স্কোর করুন
+const CR_TABS = {
+  leagues: { path: "/local/tournaments", bn: "টুর্নামেন্ট", en: "Tournaments", Icon: TrophyIcon, on: (p) => /^\/local\/(tournaments|t\/)/.test(p) },
+  predict: { path: "/local/score", bn: "স্কোর করুন", en: "Score", Icon: ScoreIcon, on: (p) => /^\/local\/(score|new)/.test(p) || /\/(score|start)$/.test(p) },
+};
+const crGo = (path) => { history.pushState({ inApp: 1 }, "", path); dispatchEvent(new PopStateEvent("popstate")); window.scrollTo(0, 0); };
+
 function DeskNav({ tab, go, sp }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const nav = useNav();
   const S = useSport(sp);
   return (
     <nav className="dnav">
       {TABS.map(({ id, Icon }) => (
+        sp.local && CR_TABS[id] ? (
+          <button key={id} className={CR_TABS[id].on(sp.path) ? "on" : ""} onClick={() => crGo(CR_TABS[id].path)}>
+            {(() => { const C = CR_TABS[id].Icon; return <C />; })()}{t(id) && (lang === "bn" ? CR_TABS[id].bn : CR_TABS[id].en)}
+          </button>
+        ) : (
         <button key={id} className={(id === "matches" ? sp.here : tab === id) ? "on" : ""} onClick={() => (id === "predict" ? nav.openGames() : id === "matches" ? S.click(go) : go(id))}>
           {id === "matches" && sp.on ? <SportFlip sport={sp.sport} /> : <Icon />}{id === "matches" && S.label ? S.label : t(id)}
         </button>
+        )
       ))}
     </nav>
   );
@@ -6538,6 +6552,10 @@ function Nav({ tab, go, sp }) {
         ) : id === "matches" && sp.on ? (
           <button key={id} className={sp.here ? "on" : ""} onClick={() => { setTip(false); S.click(go); }} aria-label={S.label}>
             <SportFlip sport={sp.sport} hint={sp.here} />{S.label}
+          </button>
+        ) : sp.local && CR_TABS[id] ? (
+          <button key={id} className={"nav-cr" + (CR_TABS[id].on(sp.path) ? " on" : "")} onClick={() => crGo(CR_TABS[id].path)}>
+            {(() => { const C = CR_TABS[id].Icon; return <C />; })()}{lang === "bn" ? CR_TABS[id].bn : CR_TABS[id].en}
           </button>
         ) : (
           <button key={id} className={tab === id && !(id === "matches" && sp.local) ? "on" : ""} onClick={() => (id === "predict" ? nav.openGames() : go(id))}>
@@ -6837,8 +6855,16 @@ export default function App() {
   const railPage = deskWide && !onboarding && !((!view && ["matches", "predict", "leagues", "ask"].includes(tab)) || view?.kind === "daily");
   // অ্যাডমিন: সাইটের মেনু ছাড়া আলাদা পাতা
   // ফুটবল ↔ ক্রিকেট (নিচের মেনু): লোকাল ক্রিকেটের পাতায় থাকলে ক্রিকেট
-  const sp = { on: localOn(user), sport: view?.kind === "local" ? "cricket" : "football", local: view?.kind === "local",
-    here: view?.kind === "local" || (!view && tab === "matches") };
+  // জিজ্ঞেস করুন আর প্রোফাইলে গেলে আগের খেলার মেনুই থাকে
+  const cricket = localOn(user) && (view?.kind === "local" || (!view && (tab === "ask" || tab === "profile") && stored("kk_sport", "football") === "cricket"));
+  const lpath = view?.kind === "local" ? view.path : "";
+  const sp = { on: localOn(user), sport: cricket ? "cricket" : "football", local: cricket, path: lpath,
+    // প্রথম বোতাম "চালু": ক্রিকেটের ম্যাচের পাতাগুলোয় (টুর্নামেন্ট আর স্কোর করুন-এর পাতা বাদে)
+    here: (view?.kind === "local" && !/^\/local\/(tournaments|t\/|score|new)/.test(lpath) && !/\/(score|start)$/.test(lpath)) || (!view && tab === "matches") };
+  useEffect(() => {
+    if (view?.kind === "local") store("kk_sport", "cricket");
+    else if (!view && (tab === "matches" || tab === "leagues" || tab === "predict")) store("kk_sport", "football");
+  }, [view?.kind, tab]);
   if (view?.kind === "admin") return (
     <LangCtx.Provider value="bn">
       <Suspense fallback={<Loading />}><AdminApp user={user} toast={toast} goProfile={() => go("profile")} onExit={() => go("matches")} /></Suspense>
@@ -6915,7 +6941,7 @@ export default function App() {
         </div>
 
         {/* ফুটার তথ্যের পাতাগুলোয়; গেম, কুইজ আর জিজ্ঞেস করুন-এ নয় (অ্যাপের মতো পরিষ্কার) */}
-        {!onboarding && view?.kind !== "quiz" && view?.kind !== "daily" && !(view?.kind === "local" && /\/(score|start)$|\/new/.test(view.path)) && !(!view && (tab === "ask" || tab === "predict")) && <Footer comps={comps} />}
+        {!onboarding && view?.kind !== "quiz" && view?.kind !== "daily" && view?.kind !== "local" && !(!view && (tab === "ask" || tab === "predict")) && <Footer comps={comps} />}
       </div>
 
       {!onboarding && <Nav tab={tab} go={go} sp={sp} />}
