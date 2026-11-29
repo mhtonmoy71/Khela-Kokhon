@@ -6637,6 +6637,7 @@ const DailyPage = lazyPick(() => import("./Quiz.jsx"), "DailyPage");
 const InfoPage = lazyPick(() => import("./Info.jsx"), "InfoPage");
 const LocalPage = lazyPick(() => import("./Local.jsx"), "LocalPage");
 const LocalProfileCard = lazyPick(() => import("./Local.jsx"), "LocalProfileCard");
+const ClaimSheet = lazyPick(() => import("./Local.jsx"), "ClaimSheet");
 
 export default function App() {
   // হোম ছাড়া অন্য পাতায় খুললেও স্প্ল্যাশ বেশিক্ষণ না থাকে
@@ -6852,6 +6853,15 @@ export default function App() {
   // ডেস্কটপে বাঁ পাশে লিগের তালিকা: হোম, প্রেডিকশন, দৈনিক চ্যালেঞ্জ, লিগ ট্যাব আর জিজ্ঞেস করুন বাদে
   const railPage = deskWide && !onboarding && !((!view && ["matches", "predict", "leagues", "ask"].includes(tab)) || view?.kind === "daily");
   // অ্যাডমিন: সাইটের মেনু ছাড়া আলাদা পাতা
+  // লোকাল ক্রিকেট: নাম লিখে যোগ করা খেলোয়াড়ের সাথে আমার নাম মিললে "আপনিই কি তিনি?" (সেশনে একবার দেখা)
+  const [claims, setClaims] = useState(null);
+  useEffect(() => {
+    if (!user || DEMO || !localOn(user)) { setClaims(null); return; }
+    const k = "kk_claim_seen:" + user.id;
+    try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch { /* ignore */ }
+    const t = setTimeout(() => sb.rpc("lc_claim_candidates").then(({ data }) => { if (Array.isArray(data) && data.length) setClaims(data); }).catch(() => {}), 2500);
+    return () => clearTimeout(t);
+  }, [user?.id]);
   // ফুটবল ↔ ক্রিকেট (নিচের মেনু): লোকাল ক্রিকেটের পাতায় থাকলে ক্রিকেট
   // জিজ্ঞেস করুন আর প্রোফাইলে গেলে আগের খেলার মেনুই থাকে
   const cricket = localOn(user) && (view?.kind === "local" || (!view && (tab === "ask" || tab === "profile") && stored("kk_sport", "football") === "cricket"));
@@ -6945,6 +6955,7 @@ export default function App() {
       {!onboarding && <Nav tab={tab} go={go} sp={sp} />}
       {searching && <SearchSheet comps={comps} teams={Object.values(teamsById)} onClose={closeSearch} />}
       <PushAsk ask={pushAsk} user={user} toast={toast} onClose={() => setPushAsk(null)} />
+      {claims && <Suspense fallback={null}><ClaimSheet list={claims} toast={toast} onClose={() => setClaims(null)} /></Suspense>}
       <RecoverySheet toast={toast} onLogin={(m) => { go("profile"); setTimeout(() => window.dispatchEvent(new CustomEvent("kk-auth", { detail: m })), 60); }} />
       {toastMsg && <div className="toast">{toastMsg}</div>}
     </FavCtx.Provider>
