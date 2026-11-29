@@ -262,26 +262,53 @@ Rules:
 Output JSON only: {"title": "...", "paras": ["...", "..."]}.`;
 const REPORT_SCHEMA = { type: "object", properties: { title: { type: "string" }, paras: { type: "array", items: { type: "string" } } }, required: ["title", "paras"], additionalProperties: false };
 
+// লেখা যাচাই: মাঠ/শহরের নাম, আর শিরোনামে বিজয়ী-পরাজিত উল্টো কি না (ভুল থাকলে কারণ ফেরত)
+const VENUE = /বার্নাব্যু|বের্নাব্যু|ন্যু ক্যাম্প|নৌ ক্যাম্প|ক্যাম্প ন্যু|ওল্ড ট্রাফোর্ড|আনফিল্ড|অ্যানফিল্ড|এমিরেটস|ইতিহাদ|স্ট্যামফোর্ড|সান সিরো|আলিয়াঞ্জ|পার্ক দে প্রিন্সেস|মেত্রোপলিতানো|সিগন্যাল ইদুনা|ওয়েম্বলি|স্টেডিয়াম|স্তাদিও|অ্যারেনায়|অ্যারেনাতে/;
+function reportProblem(out, facts) {
+  const all = [out.title, ...(out.paras || [])].join(" ");
+  const v = all.match(VENUE);
+  if (v) return `You named a venue ("${v[0]}"). Never name a stadium, city or venue.`;
+  if (/এক্সজি|\bxG\b/i.test(all)) return "You mentioned xG. Never mention xG.";
+  if (facts.winner && facts.loser) {
+    const forms = (n) => [...new Set([n, n.split(" ")[0]])].filter((x) => x.length >= 3);
+    const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const near = (names, word) => names.some((n) => new RegExp(`${esc(n)}[^,।]{0,14}${word}|${word}[^,।]{0,4}${esc(n)}`).test(out.title));
+    if (near(forms(facts.winner), "হার") || near(forms(facts.loser), "জয়")) return `Your headline has the result backwards. ${facts.winner} WON and ${facts.loser} LOST.`;
+  }
+  return null;
+}
+
 export async function writeReport(facts) {
   if (!process.env.ANTHROPIC_API_KEY || Date.now() < pausedUntil || await adminOff()) return null;
   try {
     const client = new Anthropic({ timeout: 20000, maxRetries: 1 });
-    const r = await client.messages.create({
-      model: MODEL,
-      max_tokens: 1500,
-      thinking: { type: "disabled" },
-      output_config: { effort: "low", format: { type: "json_schema", schema: REPORT_SCHEMA } },
-      system: REPORT,
-      messages: [{ role: "user", content: `<facts>\n${JSON.stringify(facts)}\n</facts>` }],
-    });
-    if (r.stop_reason !== "end_turn") return null;
-    const out = JSON.parse(r.content.find((b) => b.type === "text")?.text || "null");
-    await track((d) => { d.reports = (d.reports || 0) + 1; d.tin += r.usage?.input_tokens || 0; d.tout += r.usage?.output_tokens || 0; });
-    const paras = (Array.isArray(out?.paras) ? out.paras : []).map((p) => clip(p, 900)).filter(Boolean).slice(0, 6);
-    // মূল ফলের বাক্য কোড থেকে প্রথমে (AI-এর হাতে নয়, যাতে কে জিতল/হারল কখনো উল্টে না যায়)
-    if (facts.result_sentence && paras.length) paras[0] = `${facts.result_sentence} ${paras[0]}`;
-    if (!out?.title || paras.length < 2 || /এক্সজি|\bxG\b/i.test(paras.join(" "))) return null;
-    return { title: clip(out.title, 140), paras };
+    const messages = [{ role: "user", content: `<facts>\n${JSON.stringify(facts)}\n</facts>` }];
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const r = await client.messages.create({
+        model: MODEL,
+        max_tokens: 1500,
+        thinking: { type: "disabled" },
+        output_config: { effort: "low", format: { type: "json_schema", schema: REPORT_SCHEMA } },
+        system: REPORT,
+        messages,
+      });
+      later(track((d) => { d.reports = (d.reports || 0) + 1; d.tin += r.usage?.input_tokens || 0; d.tout += r.usage?.output_tokens || 0; }));
+      if (r.stop_reason !== "end_turn") return null;
+      const text = r.content.find((b) => b.type === "text")?.text || "null";
+      const out = JSON.parse(text);
+      const paras = (Array.isArray(out?.paras) ? out.paras : []).map((p) => clip(p, 900)).filter(Boolean).slice(0, 6);
+      if (!out?.title || paras.length < 2) return null;
+      const problem = reportProblem({ title: out.title, paras }, facts);
+      if (problem) {
+        // একবার কারণসহ আবার লিখতে বলা; তাতেও ভুল থাকলে ছাঁচের রিপোর্টই (null)
+        messages.push({ role: "assistant", content: text }, { role: "user", content: `${problem} Rewrite the whole report following every rule.` });
+        continue;
+      }
+      // মূল ফলের বাক্য কোড থেকে প্রথমে (AI-এর হাতে নয়, যাতে কে জিতল/হারল কখনো উল্টে না যায়)
+      if (facts.result_sentence) paras[0] = `${facts.result_sentence} ${paras[0]}`;
+      return { title: clip(out.title, 140), paras };
+    }
+    return null;
   } catch (e) {
     console.warn("ask-report", e?.status || "", e?.name || "", String(e?.message || "").slice(0, 160));
     pauseIf(e);
