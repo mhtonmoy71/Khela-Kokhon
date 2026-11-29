@@ -1,6 +1,6 @@
 // Ask.jsx: App.jsx থেকে আলাদা (দরকার হলে তখনই নামে)
 import { Fragment, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { poss, whenText, BN_MONTHS, Crest, DatedRows, EN_MONTHS, FavCtx, HELP_CHIPS, I, League, MailIcon, MatchRow, MoonIcon, QuizIcon, RES, SearchIcon, SparkIcon, TargetIcon, Team, TrophyIcon, UserIcon, UsersIcon, W, answer, compLabel, dayKey, num, pName, shortName, teamName, useNav, useT, zone } from "./App.jsx";
+import { poss, whenText, isGuideQuestion, getMatchesByIds, withLive, getStandings, BN_MONTHS, Crest, DatedRows, EN_MONTHS, FavCtx, HELP_CHIPS, I, League, MailIcon, MatchRow, MoonIcon, QuizIcon, RES, SearchIcon, SparkIcon, TargetIcon, Team, TrophyIcon, UserIcon, UsersIcon, W, answer, compLabel, dayKey, num, pName, shortName, teamName, useNav, useT, zone } from "./App.jsx";
 
 const EXAMPLES = {
   bn: ["রিয়ালের পরের খেলা কবে", "লা লিগায় এমবাপ্পে কয়টা গোল করেছে", "প্রিমিয়ার লিগের সর্বোচ্চ গোলদাতা", "বার্সার শেষ ম্যাচের ফল", "আজ কী খেলা"],
@@ -191,6 +191,72 @@ function AskPage({ teams, preds, onOpen, chat, setChat }) {
     } catch { return null; } finally { clearTimeout(timer); }
   }
 
+  // ── নতুন চ্যাট (Sonnet + যন্ত্র): উত্তর, অবস্থা আর কার্ড স্ট্রিমে আসে। চালু না থাকলে false (তখন আগের ব্যবস্থা) ──
+  const chatOff = useRef(false);
+  async function chatAsk(t, history) {
+    if (chatOff.current) return false;
+    const ac = new AbortController();
+    let timer = setTimeout(() => ac.abort(), 20000);
+    let r;
+    try { r = await fetch("/api/extra?type=chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: t, history }), signal: ac.signal }); }
+    catch { clearTimeout(timer); return false; }
+    if (!r.ok || !(r.headers.get("content-type") || "").includes("ndjson") || !r.body) {
+      clearTimeout(timer);
+      try { const d = await r.json(); if (d?.why === "off") chatOff.current = true; } catch { /* ignore */ }
+      return false;
+    }
+    const id = Date.now() + Math.random();
+    setChat((c) => [...c, { id, text: "", writing: true, status: lang === "bn" ? "প্রশ্নটা বুঝে নিচ্ছি" : "Thinking", matches: [] }]);
+    setBusy(false);
+    const upd = (fn) => setChat((c) => c.map((m) => (m.id === id ? { ...m, ...fn(m) } : m)));
+    const reader = r.body.getReader(), dec = new TextDecoder();
+    let buf = "", text = "", rang = false, got = false;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        clearTimeout(timer); timer = setTimeout(() => ac.abort(), 25000);
+        buf += dec.decode(value, { stream: true });
+        let nl;
+        while ((nl = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1);
+          if (!line) continue;
+          let ev; try { ev = JSON.parse(line); } catch { continue; }
+          if (ev.t === "status") upd(() => ({ status: ev.s }));
+          else if (ev.t === "reset") { text = ""; upd(() => ({ text: "" })); }
+          else if (ev.t === "text") {
+            text += ev.d; got = true; upd(() => ({ text }));
+            if (!rang && sound) { chime(); rang = true; }
+          } else if (ev.t === "cards") {
+            upd(() => ({ chips: ev.suggestions?.length ? ev.suggestions : undefined }));
+            (async () => {
+              const out = {};
+              if (ev.match_ids?.length) {
+                const ms = await withLive(await getMatchesByIds(ev.match_ids)).catch(() => []);
+                out.matches = ev.match_ids.map((mid) => ms.find((m) => m.id === mid)).filter(Boolean);
+              }
+              if (ev.table?.competition_code) {
+                const rows = await getStandings(ev.table.competition_code).catch(() => []);
+                if (rows.length) {
+                  const hl = ev.table.team_ids || [];
+                  const pos = rows.filter((x) => hl.includes(x.team_id)).map((x) => x.position);
+                  out.table = { code: ev.table.competition_code, hl, rows: pos.length ? rows.filter((x) => x.position === 1 || pos.some((p) => Math.abs(x.position - p) <= 2)) : rows.slice(0, 8), more: !pos.length };
+                }
+              }
+              upd(() => out);
+            })().catch(() => {});
+          } else if (ev.t === "error" && !got) { throw new Error("chat"); }
+        }
+      }
+    } catch {
+      if (!got) { setChat((c) => c.filter((m) => m.id !== id)); clearTimeout(timer); return false; }
+    }
+    clearTimeout(timer);
+    upd(() => ({ writing: false, status: undefined, text: text.trim() || (lang === "bn" ? "দুঃখিত, এখন উত্তর দিতে পারছি না। একটু পরে আবার চেষ্টা করুন।" : "Sorry, couldn't answer right now.") }));
+    if (!rang && sound) chime();
+    return true;
+  }
+
   // chip = পরামর্শের বোতাম: লেখা আগেই স্পষ্ট, তাই প্রশ্ন বোঝার ধাপ লাগে না (উত্তর লেখা আগের মতোই AI করে)
   async function ask(text, chip = false) {
     const t = text.trim();
@@ -199,6 +265,11 @@ function AskPage({ teams, preds, onOpen, chat, setChat }) {
     if (sound) wakeAudio();
     const history = chat.slice(-8).map((m) => (m.me ? { role: "user", text: m.me } : { role: "assistant", text: m.text || "" }));
     setChat((c) => [...c, { me: t }]);
+    // গাইডের প্রশ্ন ছাড়া সব প্রশ্ন আগে নতুন চ্যাটে; চ্যাট চালু না থাকলে বা ব্যর্থ হলে নিচের আগের ব্যবস্থা
+    if (!isGuideQuestion(t)) {
+      setStage("think");
+      if (await chatAsk(t, history)) { setBusy(false); return; }
+    }
     try {
       setStage(chip ? "data" : "think");
       const u = chip ? null : await understand(t);
@@ -256,7 +327,7 @@ function AskPage({ teams, preds, onOpen, chat, setChat }) {
             <div key={i} className="bubble me">{m.me}</div>
           ) : (
             <div key={i} className="bubble bot">
-              <div style={{ whiteSpace: "pre-line" }} className={m.writing ? "ask-writing" : undefined}>{m.text || (m.writing ? "…" : "")}</div>
+              <div style={{ whiteSpace: "pre-line" }} className={m.writing ? "ask-writing" : undefined}>{m.text || (m.writing ? (m.status || "…") : "")}</div>
               {m.players?.length > 0 && (
                 <div className="card" style={{ marginTop: 8 }}>
                   {m.players.map((x) => (
