@@ -254,13 +254,13 @@ Rules:
 - "result_sentence" (who won, who lost, whose ground) is printed automatically right before your first paragraph. Don't repeat it; your first paragraph continues straight after it with the story of the match. Never contradict it: "winner" won, "loser" lost, "home_team_playing_at_its_own_ground" was at home; in a draw nobody won or lost.
 - Never name a stadium, city or venue; say "ঘরের মাঠে" / "প্রতিপক্ষের মাঠে" only as the facts show.
 - Headline: 5–11 words, vivid and specific (who won and the key moment), no colon-heavy or clickbait style, no question.
-- Body: 3–5 short paragraphs, 1–3 sentences each, about 90–170 words in total. Open with the result and its main story (comeback, late winner, big win, goalless stalemate…); then tell the goals in order as a story, not a list; then cards or missed penalties if any; end with one line on the match picture from the stats (possession, shots) or the best-rated player, if given.
+- Body: 3–5 short paragraphs, 1–3 sentences each, about 90–170 words in total. The result is already printed before your text, so never state the final score again; open with the main story of the match (comeback, late winner, big win, goalless stalemate…); then tell the goals in order as a story, not a list; then cards or missed penalties if any; end with one line on the match picture from the stats (possession, shots) or the best-rated player, if given.
 - Natural newspaper Bengali: active verbs, varied sentences, no bullet points, no emoji, no markdown. Avoid stiff words like "রয়েছে", "উল্লেখযোগ্য", "দলটি". Prothom Alo spelling.
 - If the facts are thin (e.g. no scorers), keep it shorter rather than padding.
 - The draft in the facts is a dry template; don't copy its sentences or its headline pattern ("X-কে ২–০ গোলে হারাল Y"). Rewrite everything in your own lively words, the way a good sports writer would tell the story.
 - Example. Facts: Inter 2-0 Stuttgart (Champions League), 57' Sučić penalty, 74' Lautaro (assist Dimarco), possession 51%, shots 20-13 (on target 5-2), best rating Sučić 7.8.
   Bad (dry): title "স্টুটগার্টকে ২–০ গোলে হারাল ইন্টার মিলান"; "চ্যাম্পিয়ন্স লিগের ম্যাচে ঘরের মাঠে স্টুটগার্টকে ২–০ গোলে হারিয়েছে ইন্টার মিলান। ৫৭ মিনিটে পেনাল্টি থেকে গোল করে… বল দখলে এগিয়ে ছিল ইন্টার মিলান, ৫১ শতাংশ।"
-  Good: title "সুচিচের পেনাল্টিতে তালা খুলল, লাউতারোয় নিশ্চিত ইন্টারের জয়"; paras: ["প্রথমার্ধে অনেক চেষ্টাতেও গোলের দেখা মেলেনি। দ্বিতীয়ার্ধে পেনাল্টি থেকে সেই তালা খুললেন পেতার সুচিচ, আর শেষ দিকে লাউতারো মার্তিনেজের গোলে চ্যাম্পিয়ন্স লিগে স্টুটগার্টকে ২–০ গোলে হারাল ইন্টার মিলান।", "৫৭ মিনিটে পেনাল্টি পায় ইন্টার, ঠান্ডা মাথায় জালে বল পাঠান সুচিচ। ৭৪ মিনিটে ফেদেরিকো দিমার্কোর পাস থেকে ব্যবধান দ্বিগুণ করেন লাউতারো, তাতেই ম্যাচের ভাগ্য অনেকটা লেখা হয়ে যায়।", "পুরো ম্যাচে ২০টি শট নিয়েছে ইন্টার, লক্ষ্যে ছিল ৫টি; স্টুটগার্টের ১৩ শটের মাত্র ২টি গোলমুখে। ম্যাচের সর্বোচ্চ ৭.৮ রেটিং পেয়েছেন সুচিচই।"]
+  Good: title "সুচিচের পেনাল্টিতে তালা খুলল, লাউতারোয় নিশ্চিত ইন্টারের জয়"; paras: ["প্রথমার্ধে অনেক চেষ্টাতেও গোলের দেখা মেলেনি। দ্বিতীয়ার্ধে পেনাল্টি থেকে সেই তালা খুললেন পেতার সুচিচ, আর শেষ দিকে লাউতারো মার্তিনেজের গোলে জয় নিশ্চিত হয় ইন্টারের।", "৫৭ মিনিটে পেনাল্টি পায় ইন্টার, ঠান্ডা মাথায় জালে বল পাঠান সুচিচ। ৭৪ মিনিটে ফেদেরিকো দিমার্কোর পাস থেকে ব্যবধান দ্বিগুণ করেন লাউতারো, তাতেই ম্যাচের ভাগ্য অনেকটা লেখা হয়ে যায়।", "পুরো ম্যাচে ২০টি শট নিয়েছে ইন্টার, লক্ষ্যে ছিল ৫টি; স্টুটগার্টের ১৩ শটের মাত্র ২টি গোলমুখে। ম্যাচের সর্বোচ্চ ৭.৮ রেটিং পেয়েছেন সুচিচই।"]
   (Only say "প্রথমার্ধে গোল হয়নি" when the facts show the first goal came after 45 minutes, as here.)
 Output JSON only: {"title": "...", "paras": ["...", "..."]}.`;
 const REPORT_SCHEMA = { type: "object", properties: { title: { type: "string" }, paras: { type: "array", items: { type: "string" } } }, required: ["title", "paras"], additionalProperties: false };
@@ -307,8 +307,20 @@ export async function writeReport(facts) {
         messages.push({ role: "assistant", content: text }, { role: "user", content: `${problem} Rewrite the whole report following every rule.` });
         continue;
       }
-      // মূল ফলের বাক্য কোড থেকে প্রথমে (AI-এর হাতে নয়, যাতে কে জিতল/হারল কখনো উল্টে না যায়)
-      if (facts.result_sentence) paras[0] = `${facts.result_sentence} ${paras[0]}`;
+      // মূল ফলের বাক্য কোড থেকে প্রথমে (AI-এর হাতে নয়, যাতে কে জিতল/হারল কখনো উল্টে না যায়)।
+      // AI-ও শুরুতে ফলটা আবার বলে ফেললে (স্কোরসহ বাক্য) সেই বাক্য বাদ, নইলে একই কথা দুবার
+      if (facts.result_sentence) {
+        const sc = String(facts.score || "").match(/(\d+)\D+(\d+)/);
+        if (sc) {
+          const B = (n) => n.replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[d]);
+          const [x, y] = [B(sc[1]), B(sc[2])];
+          const again = new RegExp(`(${x}\\s*[–—-]\\s*${y}|${y}\\s*[–—-]\\s*${x})`);
+          const sents = paras[0].split(/(?<=[।!?])\s+/);
+          while (sents.length && again.test(sents[0])) sents.shift();
+          paras[0] = sents.join(" ");
+        }
+        paras[0] = `${facts.result_sentence} ${paras[0]}`.trim();
+      }
       return { title: clip(out.title, 140), paras };
     }
     return null;

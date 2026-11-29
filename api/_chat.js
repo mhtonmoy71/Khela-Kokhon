@@ -14,7 +14,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { waitUntil } from "@vercel/functions";
 import { clubBn } from "../src/clubsBn.js";
 import { bnPlayer, asciiLow } from "../src/playersBn.js";
-import { matchReport } from "../src/report.js";
+import { matchReport, cleanNames } from "../src/report.js";
 import { chatGate, track, pauseIf } from "./_ask-ai.js";
 import { getCoachFix } from "./_coachfix.js";
 
@@ -171,7 +171,8 @@ async function runTool(name, x, cards) {
       const id = +x.match_id;
       const [m] = await get(`matches?select=${MSEL},competition:competitions(name_bn,name_en)&id=eq.${id}`);
       if (!m) return { error: "match not found" };
-      const [L] = await get(`match_live?select=events,stats,players,lineups,elapsed,home_goals,away_goals&match_id=eq.${id}`);
+      const [L0] = await get(`match_live?select=events,stats,players,lineups,elapsed,home_goals,away_goals&match_id=eq.${id}`);
+      const L = cleanNames(L0);
       const [slim] = await slimMatches([m]);
       const ev = Array.isArray(L?.events) ? L.events : [];
       const side = (s) => (s === "h" ? slim.home : slim.away);
