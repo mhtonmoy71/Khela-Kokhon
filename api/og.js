@@ -4,6 +4,7 @@
 //  শিরোনাম আর বর্ণনা বাংলায় থাকে পাতার meta-তে (/api/page)।
 // ═══════════════════════════════════════════════════════════════
 import { ImageResponse } from "@vercel/og";
+import { TAGLINE } from "./_tagline.js";
 
 const SITE = "https://khelakokhon.com";
 // ছবি-ইঞ্জিনের নিয়ম: একাধিক সন্তান থাকলে div-এ display:flex লাগে, তাই সব div-এ ধরে নেওয়া
@@ -107,7 +108,7 @@ export default async function handler(req, res) {
           h("div", { style: { marginLeft: 16, fontSize: 34, fontWeight: 800, color: "#fff" } }, "Khela Kokhon")),
         h("div", { style: { fontSize: 30, fontWeight: 700, color: "rgba(255,255,255,.85)" } }, m?.competition?.name_en || "")),
       m ? h("div", { style: { flex: 1, display: "flex", alignItems: "center", justifyContent: "space-between" } }, team(m.home, hc), mid, team(m.away, ac))
-        : h("div", { style: { flex: 1, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 64, fontWeight: 800, color: "#fff" } }, tag ? h("img", { src: tag, width: 718, height: 98 }) : "Live Scores"),
+        : h("div", { style: { flex: 1, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 64, fontWeight: 800, color: "#fff" } }, h("img", { src: TAGLINE, width: 718, height: 98 })),
       h("div", { style: { display: "flex", justifyContent: "center", fontSize: 28, fontWeight: 700, color: "rgba(255,255,255,.75)" } }, "khelakokhon.com"));
     const img = new ImageResponse(el, { width: 1200, height: 630, fonts: f });
     const buf = Buffer.from(await img.arrayBuffer());
