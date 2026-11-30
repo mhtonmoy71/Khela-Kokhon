@@ -3,7 +3,7 @@
 //  স্কোর তোলা আর নতুন ম্যাচ খোলা: LocalScore.jsx · হিসাব: cricket.js · ডেটাবেস: supabase/local_cricket.sql
 //  ঠিকানা: /local · /local/m/<id> · /local/m/<id>/score · /local/new · /local/t/<id> · /local/team/<id> · /local/p/<id>
 // ═══════════════════════════════════════════════════════════════
-import { useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import { sb, DEMO, useT, Loading, TrophyIcon, UserAvatar, DateStrip, dayRangeUTC, dayKey } from "./App.jsx";
 import { compute, resultText, pointsTable, playerStats, rankings, W_BN, bnNum, settingsOf, followOnMargin, stageName } from "./cricket.js";
 import { play, fxOf, soundOn, setSound } from "./lcFx.js";
@@ -33,6 +33,15 @@ const bnify = (x) => {
   return o;
 };
 const okr = ({ data, error }) => { if (error) throw error; return bnify(data); };
+// আগে দেখা পাতার তথ্য মনে রাখা: ফিরে এলে সঙ্গে সঙ্গে দেখায়, পেছনে নতুন করে আনে (ফাঁকা লোডিং আসে না)
+const STICK = new Map();
+const STICK_DAY = { d: null };
+function useStick(key, init) {
+  const k = curLang() + ":" + key;
+  const [v, setV] = useState(() => (STICK.has(k) ? STICK.get(k) : init));
+  const set = useCallback((x) => setV((old) => { const nv = typeof x === "function" ? x(old) : x; STICK.set(k, nv); return nv; }), [k]);
+  return [v, set];
+}
 export const lc = {
   mine: () => sb.rpc("lc_mine").then(okr),
   onDay: (day) => {
@@ -45,7 +54,9 @@ export const lc = {
   recent: () => sb.from("lc_matches").select(M_SEL).eq("status", "done").eq("hidden", false).order("scheduled_at", { ascending: false, nullsFirst: false }).order("updated_at", { ascending: false }).limit(10).then(okr),
   match: (id) => sb.from("lc_matches").select(M_SEL).eq("id", id).maybeSingle().then(okr),
   balls: (id) => sb.from("lc_balls").select("seq,data").eq("match_id", id).order("seq").then(okr),
-  ballsOf: async (ids) => {
+  // ম্যাচ (বা id) ধরে বল; অন্য অ্যাপ থেকে আনা স্কোরকার্ডের ম্যাচে বল নেই, তাই সেগুলো চাওয়া হয় না
+  ballsOf: async (list) => {
+    const ids = (list || []).filter((x) => typeof x === "string" || !x.card).map((x) => (typeof x === "string" ? x : x.id));
     if (!ids.length) return [];
     const out = [];
     for (let i = 0; i < ids.length; i += 40) out.push(...okr(await sb.from("lc_balls").select("match_id,seq,data").in("match_id", ids.slice(i, i + 40)).order("seq").limit(20000)));
@@ -302,17 +313,17 @@ const when = (iso, lang) => new Date(iso).toLocaleString(lang === "bn" ? "bn-BD"
 function LocalHome({ user, goProfile, toast }) {
   const { L, N } = useL();
   const [day, setDay] = useState(() => dayKey(new Date()));
-  const [list, setList] = useState(null);
-  const [live, setLive] = useState(null);
+  const [list, setList] = useStick("home:list", null);
+  const [live, setLive] = useStick("home:live", null);
   const [liveOn, setLiveOn] = useState(false);
   const [err, setErr] = useState(null);
   const [code, setCode] = useState("");
   const [joinOpen, setJoinOpen] = useState(false);
-  const [recent, setRecent] = useState(null);
+  const [recent, setRecent] = useStick("home:recent", null);
   useEffect(() => { lc.recent().then(setRecent).catch(() => setRecent([])); }, []);
   useEffect(() => {
     let a = true;
-    setList(null);
+    if (day !== STICK_DAY.d) { setList(null); STICK_DAY.d = day; }
     const load = () => {
       lc.onDay(day).then((r) => a && setList(r)).catch((e) => { if (a) { setList([]); setErr(e); } });
       lc.live().then((r) => a && setLive(r)).catch(() => a && setLive([]));
@@ -441,9 +452,9 @@ function LcRow({ m, dated }) {
 // ═════════ ম্যাচের পাতা (দর্শক) ═════════
 function MatchView({ id, user, goProfile, toast }) {
   const { L, N, lang } = useL();
-  const [m, setM] = useState(null);
-  const [balls, setBalls] = useState(null);
-  const [names, setNames] = useState({});
+  const [m, setM] = useStick("m:" + id, null);
+  const [balls, setBalls] = useStick("m:balls:" + id, null);
+  const [names, setNames] = useStick("m:names:" + id, {});
   const [can, setCan] = useState(false);
   const [canAdmin, setCanAdmin] = useState(false);
   const [tab, setTab] = useState("sum");
@@ -870,9 +881,9 @@ export function AdminBox({ scope, id, toast, title }) {
 // ═════════ দলের পাতা ═════════
 function TeamPage({ id, user, goProfile, toast }) {
   const { L, N } = useL();
-  const [t, setT] = useState(null);
-  const [mem, setMem] = useState(null);
-  const [ms, setMs] = useState(null);
+  const [t, setT] = useStick("team:" + id, null);
+  const [mem, setMem] = useStick("team:mem:" + id, null);
+  const [ms, setMs] = useStick("team:ms:" + id, null);
   const [can, setCan] = useState(false);
   const [merge, setMerge] = useState(null);
   const [tab, setTab] = useState("stats");
@@ -882,10 +893,15 @@ function TeamPage({ id, user, goProfile, toast }) {
     lc.team(id).then((x) => { setT(x || false); setParent(null); if (x?.parent_id) lc.team(x.parent_id).then(setParent).catch(() => {}); }).catch(() => setT(false));
     lc.members(id).then(setMem).catch(() => setMem([]));
   };
-  const [kids, setKids] = useState([]);
+  const [kids, setKids] = useStick("team:kids:" + id, []);
   useEffect(() => {
-    load(); setMs(null);
-    lc.children(id).then(async (k) => { setKids(k); setMs(await lc.teamMatches([id, ...k.map((x) => x.id)]).catch(() => [])); });
+    load();
+    const own = lc.teamMatches([id]).catch(() => []);
+    lc.children(id).then(async (k) => {
+      setKids(k);
+      const [a, b] = await Promise.all([own, k.length ? lc.teamMatches(k.map((x) => x.id)).catch(() => []) : []]);
+      const seen = new Set(); setMs([...a, ...b].filter((m) => !seen.has(m.id) && seen.add(m.id)).sort((x, y) => new Date(y.scheduled_at || y.created_at) - new Date(x.scheduled_at || x.created_at)));
+    });
   }, [id]);
   useEffect(() => { if (user) lc.can("team", id, "admin").then(setCan); }, [id, user?.id]);
   if (t === null) return <Loading />;
@@ -1105,21 +1121,21 @@ function NewTour({ user, goProfile, toast }) {
 let PICKED_SEASON = null;   // ড্রপডাউন থেকে শেষ যে মৌসুম বাছা হয়েছে
 function TourPage({ id, user, toast }) {
   const { L, N } = useL();
-  const [t, setT] = useState(null);
-  const [teams, setTeams] = useState(null);
-  const [ms, setMs] = useState(null);
-  const [balls, setBalls] = useState(null);
-  const [names, setNames] = useState({});
+  const [t, setT] = useStick("t:" + id, null);
+  const [teams, setTeams] = useStick("t:teams:" + id, null);
+  const [ms, setMs] = useStick("t:ms:" + id, null);
+  const [balls, setBalls] = useStick("t:balls:" + id, null);
+  const [names, setNames] = useStick("t:names:" + id, {});
   const [can, setCan] = useState(false);
   const [tab, setTab] = useState("matches");
   const [adding, setAdding] = useState(false);
   const [fix, setFix] = useState(null);
-  const [seasons, setSeasons] = useState([]);
+  const [seasons, setSeasons] = useStick("t:seasons:" + id, []);
   const [newSeason, setNewSeason] = useState(false);
   const [rename, setRename] = useState(null);
   const [scope, setScope] = useState(id);     // পরিসংখ্যান: "all" (সব মৌসুম) বা কোনো মৌসুমের id
   const [other, setOther] = useState({});
-  const [allMs, setAllMs] = useState(null);    // সব মৌসুমের সব ম্যাচ      // অন্য মৌসুম/সব মৌসুমের হিসাব, scope ধরে জমা
+  const [allMs, setAllMs] = useStick("t:all:" + id, null);    // সব মৌসুমের সব ম্যাচ      // অন্য মৌসুম/সব মৌসুমের হিসাব, scope ধরে জমা
   const load = () => {
     lc.tour(id).then((x) => setT(x || false)).catch(() => setT(false));
     lc.tourTeams(id).then(setTeams).catch(() => setTeams([]));
@@ -1134,18 +1150,19 @@ function TourPage({ id, user, toast }) {
     if (seasons.length > 1 && seasons.some((x) => x.id === id) && PICKED_SEASON !== id) setScope("all");
   }, [id, seasons]);
   const allMode = scope === "all";
+  // সব মৌসুমের ম্যাচ: টুর্নামেন্ট পেলেই সিরিজ ধরে একবারে (মৌসুমের তালিকার অপেক্ষা না করে)
   useEffect(() => {
-    if (!allMode || allMs || !seasons.length) return;
-    sb.from("lc_matches").select(M_SEL).in("tournament_id", seasons.map((x) => x.id)).eq("hidden", false).order("scheduled_at", { ascending: true, nullsFirst: false })
-      .then(okr).then(setAllMs).catch(() => setAllMs([]));
-  }, [allMode, seasons.length]);
+    if (!t?.series) return;
+    sb.from("lc_matches").select(M_SEL.replace("tour:lc_tournaments(", "tour:lc_tournaments!inner(")).eq("tour.series", t.series).eq("hidden", false).order("scheduled_at", { ascending: true, nullsFirst: false })
+      .then(okr).then(setAllMs).catch(() => setAllMs((x) => x || []));
+  }, [t?.series]);
   // অন্য মৌসুম বা সব মৌসুম মিলিয়ে: সেই ম্যাচগুলো আর বল আনা
   useEffect(() => {
     if (tab !== "stats" || scope === id || other[scope] || !seasons.length) return;
     const ids = scope === "all" ? seasons.map((x) => x.id) : [scope];
     (async () => {
       const ms2 = okr(await sb.from("lc_matches").select(M_SEL).in("tournament_id", ids).in("status", ["done"]));
-      const bb = await lc.ballsOf(ms2.map((m) => m.id));
+      const bb = await lc.ballsOf(ms2);
       setOther((o) => ({ ...o, [scope]: ms2.map((m) => ({ m, st: compute(m, bb.filter((b) => b.match_id === m.id)) })) }));
       lc.players(ms2.flatMap((m) => [...(m.xi?.a || []), ...(m.xi?.b || [])])).then((ps) => setNames((x) => ({ ...x, ...nameMap(ps) })));
     })().catch(() => setOther((o) => ({ ...o, [scope]: [] })));
@@ -1154,7 +1171,7 @@ function TourPage({ id, user, toast }) {
   const done = (ms || []).filter((m) => m.status === "done" || m.status === "abandoned");
   useEffect(() => {
     if ((tab !== "table" && tab !== "stats") || !ms) return;
-    lc.ballsOf(done.map((m) => m.id)).then(setBalls).catch(() => setBalls([]));
+    lc.ballsOf(done).then(setBalls).catch(() => setBalls([]));
     lc.players(done.flatMap((m) => [...(m.xi?.a || []), ...(m.xi?.b || [])])).then((ps) => setNames((x) => ({ ...x, ...nameMap(ps) }))).catch(() => {});
   }, [tab, ms?.length, done.length]);
   const items = useMemo(() => balls ? done.map((m) => ({ m, st: compute(m, balls.filter((b) => b.match_id === m.id)) })) : null, [balls]);
@@ -1335,9 +1352,9 @@ function AddFixture({ t, teams, onClose, onDone, toast }) {
 // ═════════ খেলোয়াড়ের পাতা (ক্যারিয়ার, দল ধরে ছাঁকনি) ═════════
 function PlayerPage({ id, user, toast }) {
   const { L, N } = useL();
-  const [p, setP] = useState(null);
-  const [ms, setMs] = useState(null);
-  const [balls, setBalls] = useState(null);
+  const [p, setP] = useStick("p:" + id, null);
+  const [ms, setMs] = useStick("p:ms:" + id, null);
+  const [balls, setBalls] = useStick("p:balls:" + id, null);
   const [teamF, setTeamF] = useState("all");
   const [rename, setRename] = useState(null);
   useEffect(() => {
@@ -1346,7 +1363,7 @@ function PlayerPage({ id, user, toast }) {
       const ids = (r || []).map((m) => m.id);
       const full = ids.length ? okr(await sb.from("lc_matches").select(M_SEL).in("id", ids)) : [];
       setMs(full.sort((a, b) => new Date(b.created_at) - new Date(a.created_at)));
-      setBalls(await lc.ballsOf(ids));
+      setBalls(await lc.ballsOf(full));
     }).catch(() => { setMs([]); setBalls([]); });
   }, [id]);
   const items = useMemo(() => ms && balls ? ms.filter((m) => m.status !== "scheduled").map((m) => ({ m, st: compute(m, balls.filter((b) => b.match_id === m.id)) })) : null, [ms, balls]);
@@ -1507,8 +1524,8 @@ export function LocalProfileCard({ user, toast }) {
 // ═════════ সব টুর্নামেন্ট (ক্রিকেটের নিচের মেনু: টুর্নামেন্ট) ═════════
 function TourList({ user, goProfile }) {
   const { L, N, lang } = useL();
-  const [list, setList] = useState(null);
-  const [cnt, setCnt] = useState({});
+  const [list, setList] = useStick("tours:list", null);
+  const [cnt, setCnt] = useStick("tours:cnt", {});
   const [q, setQ] = useState("");
   const [kind, setKind] = useState(() => { try { return localStorage.getItem("kk_lc_tl") || "tour"; } catch { return "tour"; } });
   useEffect(() => {
@@ -1560,7 +1577,7 @@ function TourList({ user, goProfile }) {
 // ═════════ ক্লাব ও দল: বেশি ম্যাচ খেলা দল আগে; চাপলে দলের পাতা (পরিসংখ্যান) ═════════
 function ClubList() {
   const { L, N } = useL();
-  const [d, setD] = useState(null);
+  const [d, setD] = useStick("clubs", null);
   const [q, setQ] = useState("");
   useEffect(() => {
     Promise.all([
@@ -1847,7 +1864,7 @@ const TrophyBig = () => (
 );
 function Honours({ seasons }) {
   const { L, N, lang } = useL();
-  const [ms, setMs] = useState(null);
+  const [ms, setMs] = useStick("hon:" + seasons.map((x) => x.id).join(), null);
   const [names, setNames] = useState({});
   const ids = seasons.map((x) => x.id);
   useEffect(() => {
@@ -1912,12 +1929,12 @@ function Honours({ seasons }) {
 function TeamStats({ team, ms, fam }) {
   const { L, N } = useL();
   const [f, setF] = useState("all");          // all | fr (ফ্রেন্ডলি) | t:<series>
-  const [balls, setBalls] = useState(null);
-  const [names, setNames] = useState({});
+  const [balls, setBalls] = useStick("ts:balls:" + team.id, null);
+  const [names, setNames] = useStick("ts:names:" + team.id, {});
   const done = useMemo(() => (ms || []).filter((m) => m.status === "done"), [ms]);
   useEffect(() => {
     if (!ms) return;
-    lc.ballsOf(done.map((m) => m.id)).then(setBalls).catch(() => setBalls([]));
+    lc.ballsOf(done).then(setBalls).catch(() => setBalls([]));
     lc.players(done.flatMap((m) => [...(m.xi?.a || []), ...(m.xi?.b || [])])).then((ps) => setNames(nameMap(ps))).catch(() => {});
   }, [ms]);
   const ser = (m) => m.tour && (m.tour.series || m.tour.id);
@@ -2094,12 +2111,12 @@ export function Leaderboard({ items, names, only }) {
 // ═════════ সব লোকাল ক্রিকেটের সেরা (অ্যাপের সব শেষ হওয়া ম্যাচ মিলিয়ে) ═════════
 function StatsPage() {
   const { L } = useL();
-  const [items, setItems] = useState(null);
-  const [names, setNames] = useState({});
+  const [items, setItems] = useStick("stats:items", null);
+  const [names, setNames] = useStick("stats:names", {});
   useEffect(() => {
     (async () => {
       const ms = okr(await sb.from("lc_matches").select(M_SEL).eq("status", "done").eq("hidden", false).order("updated_at", { ascending: false }).limit(300));
-      const bb = await lc.ballsOf(ms.map((m) => m.id));
+      const bb = await lc.ballsOf(ms);
       setItems(ms.map((m) => ({ m, st: compute(m, bb.filter((b) => b.match_id === m.id)) })));
       lc.players(ms.flatMap((m) => [...(m.xi?.a || []), ...(m.xi?.b || [])])).then((ps) => setNames(nameMap(ps)));
     })().catch(() => setItems([]));
