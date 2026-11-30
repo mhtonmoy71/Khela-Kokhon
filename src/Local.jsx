@@ -299,7 +299,7 @@ function MatchTag({ m }) {
     </span>
   );
 }
-export function MatchCard({ m, inTour }) {
+export function MatchCard({ m, inTour, season }) {
   const { L, N, lang } = useL();
   const s = m.summary || {};
   const row = (side) => {
@@ -317,7 +317,7 @@ export function MatchCard({ m, inTour }) {
     <button className="card lc-mc" onClick={() => lgo(`/local/m/${m.id}`)}>
       <div className="lc-mc-top">
         {inTour
-          ? <span className="muted">{[stageName(m.stage, lang), m.scheduled_at && new Date(m.scheduled_at).toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka", day: "numeric", month: "short", year: "numeric" })].filter(Boolean).join(" · ")}</span>
+          ? <span className="lc-mc-k">{season && <span className="lc-type sn">{L(`মৌসুম ${season}`, `Season ${season}`)}</span>}<span className="muted">{[stageName(m.stage, lang), m.scheduled_at && new Date(m.scheduled_at).toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka", day: "numeric", month: "short", year: "numeric" })].filter(Boolean).join(" · ")}</span></span>
           : <span className="lc-mc-k"><MatchTag m={m} /><span className="muted">{[m.tour?.name, stageName(m.stage, lang)].filter(Boolean).join(" · ")}</span></span>}
         {st === "live" ? <span className="lc-live">{L("লাইভ", "LIVE")}</span> : st === "scheduled" ? <span className="muted">{m.scheduled_at ? when(m.scheduled_at, lang) : L("শুরু হয়নি", "Not started")}</span> : null}
       </div>
@@ -1403,7 +1403,7 @@ function TourPage({ id, user, toast }) {
       </div>
       {tab === "matches" && (
         <div className="sec">
-          {allMode ? (allMs === null || !seasons.length ? <Loading /> : seasons.slice().reverse().map((x) => { const list = allMs.filter((m) => m.tournament_id === x.id); return list.length ? <div key={x.id} className="lc-sgrp"><h3 className="lc-sgrp-h">{L(`মৌসুম ${sn(x.season, N) || ""}`, `Season ${sn(x.season, N) || ""}`)}<small className="muted">{L(`${N(list.length)}টি ম্যাচ`, `${list.length} matches`)}</small></h3><div className="lc-list">{list.map((m) => <MatchCard key={m.id} m={m} inTour />)}</div></div> : null; }))
+          {allMode ? (allMs === null || !seasons.length ? <Loading /> : <div className="lc-list">{seasons.slice().reverse().flatMap((x) => allMs.filter((m) => m.tournament_id === x.id).map((m) => <MatchCard key={m.id} m={m} inTour season={seasons.length > 1 ? sn(x.season, N) : null} />))}</div>)
             : ms === null ? <Loading /> : ms.length ? <div className="lc-list">{ms.map((m) => <MatchCard key={m.id} m={m} inTour />)}</div>
             : <div className="card empty">{can ? L("ওপরের \"ম্যাচ যোগ করুন\" দিয়ে সূচি বানান। আগে \"দল\" ট্যাবে দল যোগ করুন।", "Add teams first, then matches.") : L("এখনো কোনো ম্যাচ নেই", "No matches yet")}</div>}
         </div>
