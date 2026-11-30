@@ -12,7 +12,7 @@ export default defineConfig({
       manifest: {
         name: "খেলা কখন?",
         short_name: "খেলা কখন",
-        description: "Football Live Scores: স্কোর, প্রেডিকশন আর কুইজ, বাংলায়। সব ম্যাচ বাংলাদেশ সময়ে",
+        description: "ফুটবলের লাইভ স্কোর, প্রেডিকশন আর কুইজ; সাথে লোকাল ও বিশ্ববিদ্যালয়ের ক্রিকেট টুর্নামেন্টের বল ধরে লাইভ স্কোরিং, বাংলায়",
         id: "/",
         categories: ["sports"],
         lang: "bn",

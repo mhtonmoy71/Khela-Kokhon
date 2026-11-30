@@ -2456,6 +2456,7 @@ function Footer({ comps = [] }) {
       [bn ? "সব লিগ →" : "All leagues →", () => nav.go("leagues")]]],
     [bn ? "ফিচার" : "Features", [
       [bn ? "ম্যাচের সূচি" : "Fixtures", () => nav.go("matches")],
+      [bn ? "লোকাল ক্রিকেট" : "Local cricket", () => nav.openLocal("/local")],
       [bn ? "প্রেডিকশন" : "Predictions", () => nav.go("predict")],
       [bn ? "বন্ধুদের লিগ" : "Friends' leagues", () => nav.openFriends()],
       [bn ? "দৈনিক চ্যালেঞ্জ" : "Daily challenge", () => nav.openDaily()],
@@ -2469,7 +2470,7 @@ function Footer({ comps = [] }) {
         <div className="foot-about">
         <div className="foot-brand"><Logo size={36} /><b>খেলা কখন<span>?</span></b></div>
         <div className="foot-tag">{bn ? "ম্যাচের ঘড়ি আপনার হাতে" : "The match clock in your hands"}</div>
-        <p className="foot-desc">{bn ? "ইউরোপের ফুটবল থেকে দেশের মাঠ, সব ম্যাচের তথ্য এক প্ল্যাটফর্মে। সাথে আছে জ্ঞান ঝালিয়ে নেওয়ার কুইজ, দৈনিক চ্যালেঞ্জ আর প্রেডিকশন গেম।" : "From European football to the game at home, every match on one platform. Plus quizzes to sharpen your knowledge, a daily challenge and a prediction game."}</p>
+        <p className="foot-desc">{bn ? "ইউরোপের ফুটবল থেকে দেশের মাঠ, সব ম্যাচের তথ্য এক প্ল্যাটফর্মে। পাড়া আর বিশ্ববিদ্যালয়ের ক্রিকেট টুর্নামেন্টের বল ধরে লাইভ স্কোর। সাথে কুইজ, দৈনিক চ্যালেঞ্জ আর প্রেডিকশন গেম।" : "From European football to the game at home, every match on one platform. Ball-by-ball live scoring for local and university cricket tournaments. Plus quizzes, a daily challenge and a prediction game."}</p>
         <div className="foot-social">
           <a href="https://www.facebook.com/khelakokhon" target="_blank" rel="noopener noreferrer" aria-label="Facebook"><FbIcon /></a>
           <a href="mailto:khelakokhon@gmail.com" aria-label="Email"><MailIcon /></a>
@@ -6755,6 +6756,7 @@ export default function App() {
     // আইডি ১ কোটি+ = API-Football-এর খেলোয়াড় (যেকোনো লিগ)
     openPlayer: (id) => openView(`/player/${id}`, { kind: "player", id }),
     openPage: (id) => openView(PAGE_URL[id], { kind: "page", id }),
+    openLocal: (path) => openView(path, { kind: "local", path }),
     openMatch: (m) => openView(`/match/${m.id}`, { kind: "match", id: m.id, m: m.home ? m : undefined }),
     // কুইজ: /quiz (শুরুর পাতা) বা /quiz/কোড; replace = ইতিহাসে নতুন ধাপ না যোগ করে
     openFriends: () => { setPredTab((p) => ({ tab: "friends", league: null, key: p.key + 1 })); go("predict"); },
