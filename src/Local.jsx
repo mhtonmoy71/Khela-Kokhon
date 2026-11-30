@@ -1169,7 +1169,7 @@ function TourPage({ id, user, toast }) {
       {newSeason && <NewSeasonSheet t={t} n={seasons.length || 1} onClose={() => setNewSeason(false)} toast={toast} />}
       <div className="lc-actions"><button className="btn ghost" onClick={share}>{L("শেয়ার", "Share")}</button>{can && <button className="btn" onClick={() => setFix({})}>{L("ম্যাচ যোগ করুন", "Add match")}</button>}</div>
       <div className="mp-tabs afp-tabs" role="tablist">
-        {[["matches", L("ম্যাচ", "Matches")], !allMode && ["table", L("টেবিল", "Table")], ["stats", L("পরিসংখ্যান", "Stats")], !allMode && ["teams", L("দল", "Teams")]].filter(Boolean).map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}
+        {[["matches", L("ম্যাচ", "Matches")], !allMode && ["table", L("টেবিল", "Table")], ["stats", L("পরিসংখ্যান", "Stats")], !allMode && ["teams", L("দল", "Teams")], ["honours", L("রোল অব অনার", "Roll of honour")]].filter(Boolean).map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}
       </div>
       {tab === "matches" && (
         <div className="sec">
@@ -1206,6 +1206,7 @@ function TourPage({ id, user, toast }) {
           {(() => { const its = scope === id ? items : other[scope] || null; return <><Leaderboard key={scope} items={its} names={names} />{its?.length > 0 && <h2 className="lc-ts-h">{L("সামগ্রিক পরিসংখ্যান", "Tournament overview")}</h2>}<TourSummary items={its} names={names} /></>; })()}
         </div>
       )}
+      {tab === "honours" && <Honours seasons={seasons.length ? seasons : [t]} />}
       {tab === "teams" && (
         <div className="sec">
           {teams === null ? <Loading /> : (
@@ -1770,6 +1771,80 @@ function TourSummary({ items, names }) {
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+// ═════════ রোল অব অনার: প্রতি মৌসুমের চ্যাম্পিয়ন আর রানার্স আপ (ফাইনালের ফল থেকে) ═════════
+const FINAL_RE = /^(final|grand final|ফাইনাল|গ্র্যান্ড ফাইনাল)$/i;
+const TrophyBig = () => (
+  <svg viewBox="0 0 64 64" aria-hidden="true">
+    <defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff3b0" /><stop offset=".45" stopColor="#f7c948" /><stop offset="1" stopColor="#b7791f" /></linearGradient></defs>
+    <path d="M18 8h28v12c0 9-6 16-14 16S18 29 18 20V8Z" fill="url(#hg)" />
+    <path d="M18 12H9a8 8 0 0 0 9 10M46 12h9a8 8 0 0 1-9 10" fill="none" stroke="url(#hg)" strokeWidth="4" strokeLinecap="round" />
+    <path d="M28 36h8v8h-8zM20 50h24l-3-6H23z" fill="url(#hg)" /><rect x="17" y="50" width="30" height="7" rx="2" fill="url(#hg)" />
+    <path d="M27 14l2 4 4 .6-3 3 .7 4-3.7-2-3.6 2 .7-4-3-3 4-.6z" fill="#fff" opacity=".85" />
+  </svg>
+);
+function Honours({ seasons }) {
+  const { L, N, lang } = useL();
+  const [ms, setMs] = useState(null);
+  const [names, setNames] = useState({});
+  const ids = seasons.map((x) => x.id);
+  useEffect(() => {
+    sb.from("lc_matches").select(M_SEL).in("tournament_id", ids).eq("hidden", false).then(okr).then(async (r) => {
+      setMs(r);
+      const pot = r.map((m) => m.potm).filter(Boolean);
+      if (pot.length) lc.players(pot).then((ps) => setNames(nameMap(ps))).catch(() => {});
+    }).catch(() => setMs([]));
+  }, [ids.join()]);
+  if (!ms) return <div className="sec"><Loading /></div>;
+  const rows = seasons.map((x, k) => {
+    const fin = ms.filter((m) => m.tournament_id === x.id && FINAL_RE.test((m.stage || "").trim()) && m.status === "done").pop();
+    const w = fin?.summary?.res?.winner;
+    const champ = fin && w ? (w === "a" ? fin.a : fin.b) : null, runner = fin && w ? (w === "a" ? fin.b : fin.a) : null;
+    const res = fin?.summary?.res ? resultText(fin.summary.res, (sd) => (sd === "a" ? fin.a : fin.b)?.name || "", lang) : "";
+    const sc = (sd) => { const v = fin?.summary?.[sd]; return v ? `${N(v.r)}/${N(v.w)}` : ""; };
+    return { x, label: sn(x.season, N) || N(k + 1), fin, champ, runner, res, sc };
+  }).reverse();
+  const titles = {};
+  for (const r of rows) if (r.champ) (titles[r.champ.id] ||= { t: r.champ, n: 0 }).n++;
+  const tally = Object.values(titles).sort((a, b) => b.n - a.n);
+  return (
+    <div className="sec lc-hon">
+      <div className="lc-hon-hero">
+        <span className="lc-hon-trophy"><TrophyBig /></span>
+        <div><h2>{L("রোল অব অনার", "Roll of honour")}</h2><p>{L("প্রতি মৌসুমের চ্যাম্পিয়ন আর রানার্স আপ", "Champions and runners-up, season by season")}</p></div>
+      </div>
+      {tally.length > 0 && (
+        <div className="lc-hon-tally">{tally.map(({ t, n }) => (
+          <button key={t.id} onClick={() => lgo(`/local/team/${t.id}`)}><Pic kind="team" id={t.id} name={t.name} size={26} /><b>{t.name}</b><span>{Array.from({ length: n }).map((_, i) => <i key={i} />)}{N(n)}</span></button>
+        ))}</div>
+      )}
+      {rows.map((r) => (
+        <div key={r.x.id} className={"lc-hon-card" + (r.champ ? "" : " pending")}>
+          <div className="lc-hon-season"><small>{L("মৌসুম", "Season")}</small><b>{r.label}</b></div>
+          {r.champ ? (
+            <>
+              <button className="lc-hon-champ" onClick={() => lgo(`/local/team/${r.champ.id}`)}>
+                <span className="lc-hon-ring gold"><Pic kind="team" id={r.champ.id} name={r.champ.name} size={64} /><em><TrophyBig /></em></span>
+                <span className="lc-hon-t"><small>{L("চ্যাম্পিয়ন", "Champions")}</small><b>{r.champ.name}</b></span>
+              </button>
+              <button className="lc-hon-run" onClick={() => lgo(`/local/team/${r.runner.id}`)}>
+                <span className="lc-hon-ring silver"><Pic kind="team" id={r.runner.id} name={r.runner.name} size={40} /></span>
+                <span className="lc-hon-t"><small>{L("রানার্স আপ", "Runners-up")}</small><b>{r.runner.name}</b></span>
+              </button>
+              <button className="lc-hon-final" onClick={() => lgo(`/local/m/${r.fin.id}`)}>
+                <span>{L("ফাইনাল", "Final")} · {r.fin.a?.name} {r.sc("a")} {L("বনাম", "v")} {r.fin.b?.name} {r.sc("b")}</span>
+                <b>{r.res}</b>
+                {r.fin.potm && names[r.fin.potm] && <span>{L("ফাইনালের সেরা", "Player of the final")}: {names[r.fin.potm]}</span>}
+              </button>
+            </>
+          ) : (
+            <div className="lc-hon-wait"><b>{L("ফাইনাল এখনো হয়নি বা যোগ হয়নি", "Final not played or not added yet")}</b><span>{L("ফাইনাল শেষ হলে এখানে চ্যাম্পিয়ন উঠবে", "The champion appears here after the final")}</span></div>
+          )}
+        </div>
+      ))}
     </div>
   );
 }
