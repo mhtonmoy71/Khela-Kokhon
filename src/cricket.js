@@ -97,15 +97,17 @@ function fromCard(m) {
     });
     return {
       i: k + 1, bat: c.bat, runs: c.runs || 0, wkts: c.wkts || 0, legal, extras, batters, bowlers, fow: c.fow || [], parts: [], overs: [], overTot: [],
-      done: true, endReason: (c.wkts || 0) >= maxW ? "allout" : "overs", maxOv: S.overs || 0, maxW,
+      done: true, endReason: c.dec ? "dec" : (c.wkts || 0) >= maxW ? "allout" : "overs", maxOv: S.overs || 0, maxW,
       oversTxt: oversTxt(legal, S.bpo), rr: legal ? ((c.runs || 0) * S.bpo) / legal : 0,
       extrasTotal: ["wd", "nb", "b", "lb", "pen", "other"].reduce((a, x) => a + (extras[x] || 0), 0),
       f4: batters.reduce((a, b) => a + b.f4, 0), f6: batters.reduce((a, b) => a + b.f6, 0), dots: 0,
     };
   });
-  if (inns[1]) inns[1].target = inns[0].runs + 1;
+  const TEST = S.format === "test";
+  if (inns[1] && !TEST) inns[1].target = inns[0].runs + 1;
   const result = m.card.result || null;
-  return { S, inns, result, cur: { over: true, i: inns.length, result }, maxW, superOver: false, card: true };
+  const test = TEST ? { on: true, follow: false, draw: !!result?.draw, day: S.days || 1 } : null;
+  return { S, inns, result, cur: { over: true, i: inns.length, result, ...(TEST ? { test: true, day: test.day } : {}) }, maxW, superOver: false, card: true, test };
 }
 
 // ── ডাকওয়ার্থ-লুইস (স্ট্যান্ডার্ড পদ্ধতির ধাঁচে) ──
