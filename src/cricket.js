@@ -601,3 +601,8 @@ export function rankings(items) {
   ];
   return { players: P, cats: cats.filter((c) => c.list.length) };
 }
+
+// পর্বের নাম ভাষা অনুযায়ী (ডেটায় যেভাবেই লেখা থাকুক)
+const STAGES = [[/^group\s*\w?\s*(stage|match)?$|^গ্রুপ পর্ব$/i, "গ্রুপ পর্ব", "Group stage"], [/^quarter[- ]?final$|^কোয়ার্টার ফাইনাল$/i, "কোয়ার্টার ফাইনাল", "Quarter-final"],
+  [/^semi[- ]?final$|^সেমিফাইনাল$/i, "সেমিফাইনাল", "Semi-final"], [/^final$|^ফাইনাল$/i, "ফাইনাল", "Final"], [/^eliminator$|^এলিমিনেটর$/i, "এলিমিনেটর", "Eliminator"], [/^qualifier( \d)?$|^কোয়ালিফায়ার$/i, "কোয়ালিফায়ার", "Qualifier"]];
+export const stageName = (x, lang) => { const t = (x || "").trim(); const h = STAGES.find(([re]) => re.test(t)); return h ? (lang === "bn" ? h[1] : h[2]) : t; };
