@@ -646,7 +646,7 @@ function MatchStats({ m, st, nm }) {
     <div className="cx-lead">
       <div className="cx-lead-h">{title}</div>
       {list.map((x, i) => (
-        <button key={x.id} className={"cx-lead-r" + (i === 0 ? " top" : "")} onClick={() => lgo(`/local/p/${x.id}`)}>
+        <button key={x.id} className={"cx-lead-r" + (i === 0 ? " first" : "")} onClick={() => lgo(`/local/p/${x.id}`)}>
           <Pic kind="player" id={x.id} name={nm(x.id)} size={i === 0 ? 40 : 30} />
           <span className="cx-lead-n"><b>{nm(x.id)}</b><small>{[tm(x.sd)?.name, sub(x)].filter(Boolean).join(" · ")}</small></span>
           <span className="cx-lead-v">{val(x)}</span>
