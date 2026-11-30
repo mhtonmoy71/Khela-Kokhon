@@ -2335,5 +2335,7 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .lc-hero2.tour .lc-hero2-t { padding-right: 30px; }
 /* ছবির চারপাশের গোল ফ্রেম ছবির সাথে মেলানো (নিচে বাড়তি ফাঁক নয়) */
 .lc-potm-ph, .lc-pod-ph, .lc-hon-ring { display: inline-flex; line-height: 0; }
-.lc-potm-ph .lc-pic, .lc-pod-ph .lc-pic, .lc-hon-ring .lc-pic { display: block; box-sizing: border-box; }
+.lc-potm-ph .lc-pic, .lc-pod-ph .lc-pic, .lc-hon-ring .lc-pic { box-sizing: border-box; }
+.lc-potm-ph img.lc-pic, .lc-pod-ph img.lc-pic, .lc-hon-ring img.lc-pic { display: block; box-sizing: border-box; }
+.lc-potm-ph .lc-pic-fb, .lc-pod-ph .lc-pic-fb, .lc-hon-ring .lc-pic-fb { line-height: 1; }
 img.lc-pic { display: block; }
