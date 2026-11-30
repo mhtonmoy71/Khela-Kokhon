@@ -2172,3 +2172,6 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .lc-inn-h.open .lc-chev { transform: rotate(-135deg) translate(-2px, -2px); }
 .lc-imp-note { padding-left: 16px; padding-right: 16px; }
 .lc-type.ts { color: #fff; background: linear-gradient(135deg, #8b1e2d, #5c1020); box-shadow: 0 1px 3px rgba(92,16,32,.3); letter-spacing: .03em; }
+.lc-kids { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; margin-top: -4px; }
+.lc-kids .chip { font-size: 12.5px; padding: 5px 11px; }
+.lc-tm-inner { margin: 0; font-size: 12px; }
