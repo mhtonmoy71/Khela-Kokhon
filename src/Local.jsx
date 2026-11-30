@@ -1224,7 +1224,7 @@ function TourPage({ id, user, toast }) {
         <div className="sec">
           {!table ? <Loading /> : (
             <div className="card lc-tbl">
-              <div className="lc-tr th pt"><span>{L("দল", "Team")}</span><span>{L("ম্যা", "P")}</span><span>{L("জ", "W")}</span><span>{L("হা", "L")}</span><span>{L("পয়েন্ট", "Pts")}</span><span title={L("নেট রান রেট", "Net run rate")}>{L("এনআরআর", "NRR")}</span></div>
+              <div className="lc-tr th pt"><span>{L("দল", "Team")}</span><span>{L("ম্যাচ", "P")}</span><span>{L("জয়", "W")}</span><span>{L("হার", "L")}</span><span>{L("পয়েন্ট", "Pts")}</span><span title={L("নেট রান রেট", "Net run rate")}>{L("এনআরআর", "NRR")}</span></div>
               {table.map((r, k) => (
                 <div key={r.id} className="lc-tr pt"><span className="lc-pcell"><small className="muted lc-rk">{N(k + 1)}</small><Pic kind="team" id={r.id} name={shortT(tById[r.id]?.name)} size={24} /><button className="link lc-pn" title={tById[r.id]?.name} onClick={() => lgo(`/local/team/${r.id}`)}>{shortT(tById[r.id]?.name)}</button></span><span>{N(r.p)}</span><span>{N(r.w)}</span><span>{N(r.l)}</span><span><b>{N(r.pts)}</b></span><span>{N((r.nrr >= 0 ? "+" : "") + r.nrr.toFixed(2))}</span></div>
               ))}
@@ -1998,7 +1998,7 @@ function TeamStats({ team, ms, fam }) {
             <div className="lc-tm-pct"><span>{L("জয়ের হার", "Win rate")}</span><b>{N(pct)}%</b></div>
             <div className="lc-ts-track"><i style={{ width: `${pct}%` }} /></div>
             {rec.inner > 0 && <p className="muted lc-note lc-tm-inner">{L(`এর বাইরে ক্লাবের ভেতরের ${N(rec.inner)}টা ম্যাচ (দুই দলই ক্লাবের, যেমন এসপিএল), সেগুলো জয়-হারে ধরা হয়নি; খেলোয়াড়দের হিসাবে আছে।`, `Plus ${rec.inner} intra-club matches (not in W/L; included in player stats).`)}</p>}
-            <div className="lc-tm-form"><span className="muted">{L("শেষ ম্যাচগুলো", "Recent form")}</span>{rec.form.slice(-10).map((x, k) => <i key={k} className={"f-" + x}>{x === "W" ? L("জ", "W") : x === "L" ? L("হা", "L") : x === "T" ? L("টা", "T") : "–"}</i>)}</div>
+            <div className="lc-tm-form"><span className="muted">{L("শেষ ম্যাচগুলো", "Recent form")}</span>{rec.form.slice(-10).map((x, k) => <i key={k} className={"f-" + x} title={x === "W" ? L("জয়", "Won") : x === "L" ? L("হার", "Lost") : x === "T" ? L("টাই", "Tied") : L("ফল নেই", "No result")}>{x === "W" ? <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg> : x === "L" ? <svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" /></svg> : <svg viewBox="0 0 24 24"><path d="M7 12h10" /></svg>}</i>)}</div>
           </div>
           {rows.length > 0 && (
             <div className="card lc-ts-rec">
