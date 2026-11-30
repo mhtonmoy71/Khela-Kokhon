@@ -1178,7 +1178,7 @@ const TEAM_SHORT = {
   498: ["Sporting", "স্পোর্টিং"], 1899: ["AEK", "এইকে"],
 };
 // এক শব্দের লম্বা নাম (অলিম্পিয়াকোস) দুই লাইনে ভাঙে না, তাই একটু ছোট অক্ষরে
-const oneLong = (n) => !!n && !/\s/.test(n) && n.length > 9;
+const oneLong = (n) => !!n && n.split(/\s+/).some((w) => w.length > 9);
 const teamShort = (team, lang) => (team && TEAM_SHORT[team.id] ? TEAM_SHORT[team.id][lang === "bn" ? 1 : 0] : teamName(team, lang));
 // বাংলায় লিগ আঁ নয়, লিগ ওয়ান (ডেটাবেসের নাম যা-ই থাকুক)
 const COMP_BN_FIX = { FL1: "লিগ ওয়ান" };
