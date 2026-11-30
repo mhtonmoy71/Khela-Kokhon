@@ -620,16 +620,16 @@ function MatchStats({ m, st, nm }) {
     }
     for (const sd of ["a", "b"]) side[sd].bound = side[sd].f4 * 4 + side[sd].f6 * 6;
     const all = [...P.values()];
-    const top = (f, v, n = 3) => all.filter(f).sort((p, q) => v(q) - v(p)).slice(0, n);
+    const top = (f, v, n = 5) => all.filter(f).sort((p, q) => v(q) - v(p)).slice(0, n);
     return {
       side,
       runs: top((x) => x.b > 0 || x.r > 0, (x) => x.r * 1000 - x.b),
       wkts: top((x) => x.w > 0, (x) => x.w * 1000 - x.rc),
       six: top((x) => x.f6 > 0, (x) => x.f6 * 100 + x.r / 1000),
       four: top((x) => x.f4 > 0, (x) => x.f4 * 100 + x.r / 1000),
-      sr: top((x) => x.b >= 10, (x) => (x.r * 100) / x.b, 2),
-      eco: top((x) => x.legal >= 12, (x) => -(x.rc * 6) / x.legal, 2),
-      field: top((x) => x.ct > 0, (x) => x.ct, 2),
+      sr: top((x) => x.b >= 10, (x) => (x.r * 100) / x.b),
+      eco: top((x) => x.legal >= 12, (x) => -(x.rc * 6) / x.legal),
+      field: top((x) => x.ct > 0, (x) => x.ct),
     };
   }, [st]);
   const tm = (sd) => (sd === "a" ? m.a : m.b);
@@ -649,18 +649,17 @@ function MatchStats({ m, st, nm }) {
     [L("ক্যাচ/রান আউট/স্টাম্পিং", "Catches, run outs, stumpings"), A.ct, B.ct],
   ];
   const fmt = (v, d) => N(d ? v.toFixed(d) : v);
-  const Leader = ({ title, list, val, sub }) => list.length ? (
-    <div className="cx-lead">
-      <div className="cx-lead-h">{title}</div>
-      {list.map((x, i) => (
-        <button key={x.id} className={"cx-lead-r" + (i === 0 ? " first" : "")} onClick={() => lgo(`/local/p/${x.id}`)}>
-          <Pic kind="player" id={x.id} name={nm(x.id)} size={i === 0 ? 40 : 30} />
-          <span className="cx-lead-n"><b>{nm(x.id)}</b><small>{[tm(x.sd)?.name, sub(x)].filter(Boolean).join(" · ")}</small></span>
-          <span className="cx-lead-v">{val(x)}</span>
-        </button>
-      ))}
-    </div>
-  ) : null;
+  const CATS = [
+    { k: "runs", t: L("রান", "Runs"), list: S.runs, val: (x) => <>{N(x.r)}{x.out ? "" : "*"}<small> ({N(x.b)})</small></>, sub: (x) => L(`চার ${N(x.f4)} · ছক্কা ${N(x.f6)}`, `${x.f4}×4 · ${x.f6}×6`) },
+    { k: "wkts", t: L("উইকেট", "Wickets"), list: S.wkts, val: (x) => `${N(x.w)}/${N(x.rc)}`, sub: (x) => L(`${N(ov(x.legal))} ওভার`, `${ov(x.legal)} ov`) },
+    { k: "six", t: L("ছক্কা", "Sixes"), list: S.six, val: (x) => N(x.f6), sub: (x) => L(`${N(x.r)} রান`, `${x.r} runs`) },
+    { k: "four", t: L("চার", "Fours"), list: S.four, val: (x) => N(x.f4), sub: (x) => L(`${N(x.r)} রান`, `${x.r} runs`) },
+    { k: "sr", t: L("স্ট্রাইক রেট", "Strike rate"), hint: L("কমপক্ষে ১০ বল", "Min. 10 balls"), list: S.sr, val: (x) => N(((x.r * 100) / x.b).toFixed(1)), sub: (x) => L(`${N(x.r)} রান, ${N(x.b)} বল`, `${x.r} off ${x.b}`) },
+    { k: "eco", t: L("ইকোনমি", "Economy"), hint: L("কমপক্ষে ২ ওভার", "Min. 2 overs"), list: S.eco, val: (x) => N(((x.rc * 6) / x.legal).toFixed(2)), sub: (x) => L(`${N(ov(x.legal))} ওভারে ${N(x.rc)} রান`, `${x.rc} in ${ov(x.legal)} ov`) },
+    { k: "field", t: L("ফিল্ডিং", "Fielding"), list: S.field, val: (x) => N(x.ct), sub: () => L("ক্যাচ, রান আউট, স্টাম্পিং", "dismissals") },
+  ].filter((c) => c.list.length);
+  const [ck, setCk] = useStick("ms:k:" + m.id, "runs");
+  const cat = CATS.find((c) => c.k === ck) || CATS[0];
   return (
     <div className="sec cx">
       <div className="card cx-cmp">
@@ -680,15 +679,39 @@ function MatchStats({ m, st, nm }) {
         <div className="cx-foot muted">{L(`ওভার: ${N(ov(A.legal))} বনাম ${N(ov(B.legal))}`, `Overs: ${ov(A.legal)} v ${ov(B.legal)}`)}</div>
       </div>
       <h2 className="lc-ts-h">{L("সেরা পারফরম্যান্স", "Top performers")}</h2>
-      <div className="cx-grid">
-        <Leader title={L("সবচেয়ে বেশি রান", "Most runs")} list={S.runs} val={(x) => <>{N(x.r)}{x.out ? "" : "*"}<small> ({N(x.b)})</small></>} sub={(x) => L(`চার ${N(x.f4)} · ছক্কা ${N(x.f6)}`, `${x.f4}×4 · ${x.f6}×6`)} />
-        <Leader title={L("সবচেয়ে বেশি উইকেট", "Most wickets")} list={S.wkts} val={(x) => `${N(x.w)}/${N(x.rc)}`} sub={(x) => L(`${N(ov(x.legal))} ওভার`, `${ov(x.legal)} ov`)} />
-        <Leader title={L("সবচেয়ে বেশি ছক্কা", "Most sixes")} list={S.six} val={(x) => N(x.f6)} sub={(x) => L(`${N(x.r)} রান`, `${x.r} runs`)} />
-        <Leader title={L("সবচেয়ে বেশি চার", "Most fours")} list={S.four} val={(x) => N(x.f4)} sub={(x) => L(`${N(x.r)} রান`, `${x.r} runs`)} />
-        <Leader title={L("সেরা স্ট্রাইক রেট", "Best strike rate")} list={S.sr} val={(x) => N(((x.r * 100) / x.b).toFixed(1))} sub={(x) => L(`${N(x.r)} রান, ${N(x.b)} বল`, `${x.r} off ${x.b}`)} />
-        <Leader title={L("সেরা ইকোনমি", "Best economy")} list={S.eco} val={(x) => N(((x.rc * 6) / x.legal).toFixed(2))} sub={(x) => L(`${N(ov(x.legal))} ওভারে ${N(x.rc)} রান`, `${x.rc} in ${ov(x.legal)} ov`)} />
-        <Leader title={L("সেরা ফিল্ডার", "Best fielder")} list={S.field} val={(x) => N(x.ct)} sub={() => L("ক্যাচ/রান আউট/স্টাম্পিং", "dismissals")} />
-      </div>
+      {cat && (
+        <div className="lc-lb cx-lb">
+          <div className="lc-chips">{CATS.map((c) => <button key={c.k} className={"chip" + (c === cat ? " on" : "")} onClick={() => setCk(c.k)}>{c.t}</button>)}</div>
+          {cat.hint && <p className="muted lc-note lc-lb-hint">{cat.hint}</p>}
+          <div className="lc-lb-wrap">
+            <div className="lc-podium" key={cat.k}>
+              {[1, 0, 2].map((k) => {
+                const x = cat.list[k];
+                if (!x) return <div key={k} className="lc-pod empty" />;
+                return (
+                  <div key={k} role="button" tabIndex={0} className={"lc-pod p" + (k + 1)} onClick={() => lgo(`/local/p/${x.id}`)} style={{ animationDelay: `${[0.15, 0, 0.3][k]}s` }}>
+                    <span className={"lc-pod-ph " + MEDAL[k]}><Pic kind="player" id={x.id} name={nm(x.id)} size={k === 0 ? 76 : 60} /><i>{N(k + 1)}</i></span>
+                    <b className="lc-pod-n">{nm(x.id)}</b>
+                    <small className="lc-pod-t">{tm(x.sd)?.name || ""}</small>
+                    <span className="lc-pod-v">{cat.val(x)}</span>
+                    <span className={"lc-pod-base " + MEDAL[k]}>{N(k + 1)}</span>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="card lc-lb-list" key={"l" + cat.k}>
+              {cat.list.map((x, k) => (
+                <button key={x.id} className={"lc-lb-r" + (k < 3 ? " top " + MEDAL[k] : "")} onClick={() => lgo(`/local/p/${x.id}`)}>
+                  <span className="lc-lb-k">{N(k + 1)}</span>
+                  <Pic kind="player" id={x.id} name={nm(x.id)} size={36} />
+                  <span className="lc-lb-n"><b>{nm(x.id)}</b><small className="muted">{[tm(x.sd)?.name, cat.sub(x)].filter(Boolean).join(" · ")}</small></span>
+                  <span className="lc-lb-v">{cat.val(x)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
