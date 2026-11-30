@@ -36,9 +36,21 @@ const okr = ({ data, error }) => { if (error) throw error; return bnify(data); }
 // আগে দেখা পাতার তথ্য মনে রাখা: ফিরে এলে সঙ্গে সঙ্গে দেখায়, পেছনে নতুন করে আনে (ফাঁকা লোডিং আসে না)
 const STICK = new Map();
 const STICK_DAY = { d: null };
+// ভাষা বদলালে মনে রাখা তথ্যের নামগুলো সঙ্গে সঙ্গে অন্য ভাষায় (নতুন করে আনার অপেক্ষা নেই)
+const NM = new Map();   // খেলোয়াড় id → { en, bn }
+const relocal = (x, nameKeyed) => {
+  const bn = curLang() === "bn";
+  if (nameKeyed && x && typeof x === "object" && !Array.isArray(x)) return Object.fromEntries(Object.entries(x).map(([id, v]) => { const n = NM.get(id); return [id, n ? (bn && n.bn ? n.bn : n.en) : v]; }));
+  if (Array.isArray(x)) return x.map((y) => relocal(y));
+  if (!x || typeof x !== "object") return x;
+  const o = {};
+  for (const k in x) o[k] = x[k] && typeof x[k] === "object" ? relocal(x[k]) : x[k];
+  for (const k of ["name", "venue", "place"]) if (o[k + "_bn"]) o[k] = bn ? o[k + "_bn"] : o[k + "_en"] || o[k];
+  return o;
+};
 function useStick(key, init) {
-  const k = curLang() + ":" + key;
-  const [v, setV] = useState(() => (STICK.has(k) ? STICK.get(k) : init));
+  const k = key;
+  const [v, setV] = useState(() => (STICK.has(k) ? relocal(STICK.get(k), /names/.test(k)) : init));
   const set = useCallback((x) => setV((old) => { const nv = typeof x === "function" ? x(old) : x; STICK.set(k, nv); return nv; }), [k]);
   return [v, set];
 }
@@ -84,7 +96,7 @@ export const lc = {
   addMember: (tid, pid) => sb.from("lc_team_players").insert({ team_id: tid, player_id: pid }).then(okr),
   rpc: (fn, args) => sb.rpc(fn, args).then(okr),
 };
-export const nameMap = (list) => Object.fromEntries((list || []).map((p) => [p.id, p.name]));
+export const nameMap = (list) => Object.fromEntries((list || []).map((p) => { NM.set(p.id, { en: p.name_en || p.name, bn: p.name_bn || null }); return [p.id, p.name]; }));
 
 // ── ছবি: দলের লোগো, টুর্নামেন্টের লোগো, খেলোয়াড়ের ছবি ──
 // তালিকার সাথে না এনে আলাদা করে, একসাথে কয়েকটা (ফোনে জমা থাকে); ছবির কলাম না থাকলে চুপচাপ ছবি ছাড়াই চলে
