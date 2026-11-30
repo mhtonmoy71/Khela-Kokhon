@@ -240,12 +240,13 @@ const sn = (v, N) => { if (!v) return ""; const a = String(v).replace(/[০-৯]
 export const tourShort = (n) => { const w = (n || "").split(/\s+/).filter(Boolean); return w.length >= 3 ? w.map((x) => x[0]).join("").toUpperCase() : n; };
 function MatchTag({ m }) {
   const { L } = useL();
+  const test = !m.tour && m.settings?.format === "test";
   return (
-    <span className={"lc-type" + (m.tour ? "" : " fr")} title={m.tour?.name}>
+    <span className={"lc-type" + (m.tour ? "" : test ? " ts" : " fr")} title={m.tour?.name}>
       {m.tour
         ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0V4Z" /><path d="M7 6H4.5a2.5 2.5 0 0 0 2.6 3M17 6h2.5a2.5 2.5 0 0 1-2.6 3M12 13v4M8.5 20h7M10 17h4" /></svg>
         : <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2" /><path d="M3 19.5c.6-3.2 3-5 6-5s5.4 1.8 6 5" /><circle cx="16.8" cy="9" r="2.6" /><path d="M16.5 14.6c2.3.1 4 1.6 4.5 4.4" /></svg>}
-      {m.tour ? tourShort(m.tour.name) : L("ফ্রেন্ডলি", "Friendly")}
+      {m.tour ? tourShort(m.tour.name) : test ? L("টেস্ট", "Test") : L("ফ্রেন্ডলি", "Friendly")}
     </span>
   );
 }
@@ -515,7 +516,7 @@ function MatchView({ id, user, goProfile, toast }) {
           {(m.potm || (canAdmin && m.status === "done")) && <Potm m={m} st={st} nm={nm} canEdit={canAdmin && m.status === "done"} onSet={(pid) => setM({ ...m, potm: pid })} toast={toast} />}
           {tab === "sum" && <Summary m={m} st={st} nm={nm} />}
           {tab === "card" && <Scorecard m={m} st={st} nm={nm} />}
-          {tab === "card" && st.card && <p className="sec muted lc-note">{L(`এই ম্যাচ অন্য অ্যাপ থেকে আনা স্কোরকার্ড${m.card?.src ? ` (${m.card.src})` : ""}; বল ধরে হিসাব নেই। "হিসাবের বাইরে" রান মূল স্কোরকার্ডেও কোনো ব্যাটারের নামে ছিল না।`, "Imported scorecard; no ball-by-ball data.")}</p>}
+          {tab === "card" && st.card && <p className="sec muted lc-note lc-imp-note">{L(`এই ম্যাচ অন্য অ্যাপ থেকে আনা স্কোরকার্ড${m.card?.src ? ` (${m.card.src})` : ""}; বল ধরে হিসাব নেই। "হিসাবের বাইরে" রান মূল স্কোরকার্ডেও কোনো ব্যাটারের নামে ছিল না।`, "Imported scorecard; no ball-by-ball data.")}</p>}
           {tab === "balls" && <BallByBall st={st} m={m} />}
         </>
       )}
@@ -685,8 +686,9 @@ function Scorecard({ m, st, nm }) {
         const ex = inn.extras;
         return (
           <div key={k} className="card lc-inn">
-            <button className="lc-inn-h" onClick={() => setOpen(open === k ? -1 : k)}>
-              <b>{sideName(m, inn.bat)}</b><span>{N(inn.runs)}/{N(inn.wkts)} <small className="muted">({N(inn.oversTxt)} {L("ওভার", "ov")})</small></span>
+            <button className={"lc-inn-h" + (open === k ? " open" : "")} onClick={() => setOpen(open === k ? -1 : k)} aria-expanded={open === k}>
+              <span className="lc-inn-n"><b>{sideName(m, inn.bat)}</b><small className="muted">{[st.test ? L(`${["১ম", "২য়"][Math.ceil((k + 1) / 2) - 1] || ""} ইনিংস`, `${["1st", "2nd"][Math.ceil((k + 1) / 2) - 1] || ""} innings`) : null, open === k ? L("লুকান", "Hide") : L("পুরো স্কোর দেখুন", "View full scorecard")].filter(Boolean).join(" · ")}</small></span>
+              <span className="lc-inn-s">{N(inn.runs)}/{N(inn.wkts)}{inn.endReason === "dec" ? "d" : ""} <small className="muted">({N(inn.oversTxt)} {L("ওভার", "ov")})</small><i className="lc-chev" aria-hidden="true" /></span>
             </button>
             {open === k && (
               <>
