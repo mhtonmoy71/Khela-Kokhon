@@ -2227,3 +2227,4 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .lc-tm-form .muted { flex-basis: 100%; margin: 0 0 2px; }
 .lc-tr.pt { grid-template-columns: minmax(0, 1fr) 30px 26px 26px 44px 60px; gap: 4px; }
 .lc-tr.pt.th > span:last-child { text-align: right; }
+.lc-go i { font-style: normal; margin-left: 4px; opacity: .6; } .lc-mb { margin-bottom: 12px; }
