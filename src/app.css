@@ -2146,6 +2146,7 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .lc-row-st .lc-type svg { width: 10px; height: 10px; }
 .lc-type.fr { font-weight: 600; }
 .lc-mc-k .lc-type { font-size: 10px; padding: 3px 7px 3px 5px; }
+.lc-type.sn { color: var(--green); background: var(--greenDim); box-shadow: none; letter-spacing: 0; font-weight: 700; padding: 3px 8px; }
 /* দলের পরিসংখ্যান */
 .lc-tm-rec { padding: 14px; display: grid; gap: 10px; }
 .lc-tm-wl { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
