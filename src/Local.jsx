@@ -49,7 +49,8 @@ export const lc = {
   team: (id) => sb.from("lc_teams").select("*").eq("id", id).maybeSingle().then(okr),
   teamByCode: (code) => sb.from("lc_teams").select("*").eq("code", String(code).toUpperCase().trim()).maybeSingle().then(okr),
   members: (tid) => sb.from("lc_team_players").select("player:lc_players(id,name,user_id)").eq("team_id", tid).then(okr).then((r) => r.map((x) => x.player).filter(Boolean)),
-  teamMatches: (tid) => sb.from("lc_matches").select(M_SEL).or(`team_a.eq.${tid},team_b.eq.${tid}`).eq("hidden", false).order("scheduled_at", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).limit(500).then(okr),
+  children: (tid) => sb.from("lc_teams").select("id,name").eq("parent_id", tid).eq("hidden", false).then(okr).catch(() => []),
+  teamMatches: (tid) => sb.from("lc_matches").select(M_SEL).or([].concat(tid).map((x) => `team_a.eq.${x},team_b.eq.${x}`).join(",")).eq("hidden", false).order("scheduled_at", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).limit(500).then(okr),
   tours: () => sb.from("lc_tournaments").select("*").eq("hidden", false).order("created_at", { ascending: false }).limit(100).then(okr),
   tourCounts: (ids) => ids.length ? sb.from("lc_matches").select("tournament_id,status").in("tournament_id", ids).then(okr) : Promise.resolve([]),
   seasons: (t) => (t?.series ? sb.from("lc_tournaments").select("id,name,season,created_at").eq("series", t.series).order("created_at").then(okr) : Promise.resolve(t ? [t] : [])),
@@ -855,11 +856,16 @@ function TeamPage({ id, user, goProfile, toast }) {
   const [can, setCan] = useState(false);
   const [merge, setMerge] = useState(null);
   const [tab, setTab] = useState("stats");
+  const [parent, setParent] = useState(null);
   const load = () => {
-    lc.team(id).then((x) => setT(x || false)).catch(() => setT(false));
+    lc.team(id).then((x) => { setT(x || false); setParent(null); if (x?.parent_id) lc.team(x.parent_id).then(setParent).catch(() => {}); }).catch(() => setT(false));
     lc.members(id).then(setMem).catch(() => setMem([]));
   };
-  useEffect(() => { load(); lc.teamMatches(id).then(setMs).catch(() => setMs([])); }, [id]);
+  const [kids, setKids] = useState([]);
+  useEffect(() => {
+    load(); setMs(null);
+    lc.children(id).then(async (k) => { setKids(k); setMs(await lc.teamMatches([id, ...k.map((x) => x.id)]).catch(() => [])); });
+  }, [id]);
   useEffect(() => { if (user) lc.can("team", id, "admin").then(setCan); }, [id, user?.id]);
   if (t === null) return <Loading />;
   if (!t) return <><Back /><div className="sec"><div className="card empty">{L("দলটি পাওয়া যায়নি", "Team not found")}</div></div></>;
@@ -908,7 +914,9 @@ function TeamPage({ id, user, goProfile, toast }) {
       <div className="mp-tabs afp-tabs" role="tablist">
         {[["stats", L("পরিসংখ্যান", "Stats")], ["matches", L("ম্যাচ", "Matches")], ["players", L("খেলোয়াড়", "Players")]].map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}
       </div>
-      {tab === "stats" && <TeamStats team={t} ms={ms} />}
+      {kids.length > 0 && <div className="sec lc-kids"><span className="muted">{L("এই ক্লাবের দল", "Teams in this club")}</span>{kids.map((k) => <button key={k.id} className="chip" onClick={() => lgo(`/local/team/${k.id}`)}>{k.name}</button>)}</div>}
+      {parent && <div className="sec lc-kids"><span className="muted">{L("ক্লাব", "Club")}</span><button className="chip" onClick={() => lgo(`/local/team/${parent.id}`)}>{parent.name}</button></div>}
+      {tab === "stats" && <TeamStats team={t} ms={ms} fam={[id, ...kids.map((x) => x.id)]} />}
       {tab === "players" && <div className="sec">
         {mem === null ? <Loading /> : (
           <div className="card">
@@ -1767,7 +1775,7 @@ function TourSummary({ items, names }) {
 }
 
 // ═════════ দলের পরিসংখ্যান: দলের রেকর্ড আর এই দলের হয়ে খেলোয়াড়দের র‍্যাংকিং ═════════
-function TeamStats({ team, ms }) {
+function TeamStats({ team, ms, fam }) {
   const { L, N } = useL();
   const [f, setF] = useState("all");          // all | fr (ফ্রেন্ডলি) | t:<series>
   const [balls, setBalls] = useState(null);
@@ -1783,12 +1791,17 @@ function TeamStats({ team, ms }) {
   const inF = (m) => f === "all" || (f === "fr" ? !m.tour : "t:" + ser(m) === f);
   const items = useMemo(() => (balls ? done.filter(inF).map((m) => ({ m, st: compute(m, balls.filter((b) => b.match_id === m.id)) })) : null), [balls, f]);
   // এই দলের হয়ে যাঁরা খেলেছেন
-  const only = useMemo(() => new Set((items || []).flatMap(({ m }) => m.xi?.[m.team_a === team.id ? "a" : "b"] || [])), [items]);
+  // ক্লাব আর তার দলগুলো একসাথে: যে দিক(গুলো) পরিবারের, সেই খেলোয়াড়েরা
+  const F = useMemo(() => new Set(fam || [team.id]), [fam?.join(), team.id]);
+  const sidesOf = (m) => ["a", "b"].filter((sd) => F.has(sd === "a" ? m.team_a : m.team_b));
+  const only = useMemo(() => new Set((items || []).flatMap(({ m }) => sidesOf(m).flatMap((sd) => m.xi?.[sd] || []))), [items, F]);
   const rec = useMemo(() => {
     if (!items) return null;
-    const o = { p: 0, w: 0, l: 0, t: 0, nr: 0, form: [], high: null, low: null, winR: null, winW: null };
+    const o = { inner: 0, p: 0, w: 0, l: 0, t: 0, nr: 0, form: [], high: null, low: null, winR: null, winW: null };
     for (const { m, st } of [...items].sort((a, b) => new Date(a.m.scheduled_at || a.m.created_at) - new Date(b.m.scheduled_at || b.m.created_at))) {
-      const me = m.team_a === team.id ? "a" : "b", opp = me === "a" ? m.b : m.a;
+      const mine = sidesOf(m);
+      if (mine.length === 2) { o.inner++; continue; }   // ক্লাবের ভেতরের ম্যাচ (দুই দলই ক্লাবের): জয়-হারে ধরা হয় না
+      const me = mine[0] || (m.team_a === team.id ? "a" : "b"), opp = me === "a" ? m.b : m.a;
       const res = st.result;
       o.p++;
       if (res?.tie) { o.t++; o.form.push("T"); }
@@ -1822,7 +1835,7 @@ function TeamStats({ team, ms }) {
   return (
     <div className="sec">
       {chips.length > 1 && <div className="lc-chips lc-mb">{chips.map(([k, l]) => <button key={k} className={"chip" + (f === k ? " on" : "")} onClick={() => setF(k)}>{l}</button>)}</div>}
-      {rec && rec.p > 0 && (
+      {rec && rec.p + rec.inner > 0 && (
         <div className="lc-ts">
           <div className="card lc-tm-rec">
             <div className="lc-tm-wl">
@@ -1833,6 +1846,7 @@ function TeamStats({ team, ms }) {
             </div>
             <div className="lc-tm-pct"><span>{L("জয়ের হার", "Win rate")}</span><b>{N(pct)}%</b></div>
             <div className="lc-ts-track"><i style={{ width: `${pct}%` }} /></div>
+            {rec.inner > 0 && <p className="muted lc-note lc-tm-inner">{L(`এর বাইরে ক্লাবের ভেতরের ${N(rec.inner)}টা ম্যাচ (দুই দলই ক্লাবের, যেমন এসপিএল), সেগুলো জয়-হারে ধরা হয়নি; খেলোয়াড়দের হিসাবে আছে।`, `Plus ${rec.inner} intra-club matches (not in W/L; included in player stats).`)}</p>}
             <div className="lc-tm-form"><span className="muted">{L("শেষ ম্যাচগুলো", "Recent form")}</span>{rec.form.slice(-10).map((x, k) => <i key={k} className={"f-" + x}>{x === "W" ? L("জ", "W") : x === "L" ? L("হা", "L") : x === "T" ? L("টা", "T") : "–"}</i>)}</div>
           </div>
           {rows.length > 0 && (
