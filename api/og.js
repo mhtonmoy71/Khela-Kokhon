@@ -84,7 +84,7 @@ export default async function handler(req, res) {
       if (t) return await entityCard(res, { name: t.short_en || t.name_en, img: t.crest, sub: "Next match · Results · Squad" });
     }
     const m = id > 0 ? await getMatch(id) : null;
-    const [f, hc, ac, logo] = await Promise.all([fonts(), dataUri(m?.home?.crest), dataUri(m?.away?.crest), dataUri(SITE + "/icon-192x192.png")]);
+    const [f, hc, ac, logo, tag] = await Promise.all([fonts(), dataUri(m?.home?.crest), dataUri(m?.away?.crest), dataUri(SITE + "/icon-192x192.png"), m ? null : dataUri(SITE + "/og-tagline.png")]);
     const played = m && ["IN_PLAY", "PAUSED", "FINISHED"].includes(m.status) && m.home_score != null;
     const status = !m ? "" : m.status === "FINISHED" ? "FULL TIME" : m.status === "PAUSED" ? "HALF TIME" : m.status === "IN_PLAY" ? "LIVE" : "";
     const w = m ? when(m.utc_date) : null;
