@@ -5,7 +5,7 @@
 // ═══════════════════════════════════════════════════════════════
 import { useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import { sb, DEMO, useT, Loading, TrophyIcon, UserAvatar, DateStrip, dayRangeUTC, dayKey } from "./App.jsx";
-import { compute, resultText, pointsTable, playerStats, rankings, W_BN, bnNum, settingsOf, followOnMargin } from "./cricket.js";
+import { compute, resultText, pointsTable, playerStats, rankings, W_BN, bnNum, settingsOf, followOnMargin, stageName } from "./cricket.js";
 import { play, fxOf, soundOn, setSound } from "./lcFx.js";
 
 const NewMatch = lazy(() => import("./LocalScore.jsx").then((m) => ({ default: m.NewMatch })));
@@ -269,8 +269,8 @@ export function MatchCard({ m, inTour }) {
     <button className="card lc-mc" onClick={() => lgo(`/local/m/${m.id}`)}>
       <div className="lc-mc-top">
         {inTour
-          ? <span className="muted">{[m.stage, m.scheduled_at && new Date(m.scheduled_at).toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka", day: "numeric", month: "short", year: "numeric" })].filter(Boolean).join(" · ")}</span>
-          : <span className="lc-mc-k"><MatchTag m={m} /><span className="muted">{[m.tour?.name, m.stage].filter(Boolean).join(" · ")}</span></span>}
+          ? <span className="muted">{[stageName(m.stage, lang), m.scheduled_at && new Date(m.scheduled_at).toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka", day: "numeric", month: "short", year: "numeric" })].filter(Boolean).join(" · ")}</span>
+          : <span className="lc-mc-k"><MatchTag m={m} /><span className="muted">{[m.tour?.name, stageName(m.stage, lang)].filter(Boolean).join(" · ")}</span></span>}
         {st === "live" ? <span className="lc-live">{L("লাইভ", "LIVE")}</span> : st === "scheduled" ? <span className="muted">{m.scheduled_at ? when(m.scheduled_at, lang) : L("শুরু হয়নি", "Not started")}</span> : null}
       </div>
       {row("a")}{row("b")}
@@ -413,7 +413,7 @@ function LcRow({ m, dated }) {
           : m.status === "done" ? (dated && m.scheduled_at ? <span className="lc-done">{new Date(m.scheduled_at).toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka", day: "numeric", month: "short" })}</span> : <span className="lc-done">{L("শেষ", "FT")}</span>)
           : m.status === "abandoned" ? <span className="lc-done">{L("পরিত্যক্ত", "ABD")}</span>
           : <span className="muted">{m.scheduled_at ? new Date(m.scheduled_at).toLocaleTimeString(lang === "bn" ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka", hour: "numeric", minute: "2-digit" }) : ""}</span>}
-        {dated ? <MatchTag m={m} /> : m.stage && <small className="muted">{m.stage}</small>}
+        {dated ? <MatchTag m={m} /> : m.stage && <small className="muted">{stageName(m.stage, lang)}</small>}
       </span>
       <span className="lc-row-b">{team("a")}{team("b")}{res && <span className="lc-row-r">{res}</span>}</span>
     </button>
@@ -479,7 +479,7 @@ function MatchView({ id, user, goProfile, toast }) {
           {m.status === "live" ? <span className="lc-pill live">{L("লাইভ", "LIVE")}</span> : m.status === "done" ? <span className="lc-pill">{L("ফল", "RESULT")}</span> : m.status === "abandoned" ? <span className="lc-pill">{L("পরিত্যক্ত", "ABANDONED")}</span> : <span className="lc-pill">{L("আসছে", "UPCOMING")}</span>}
           <MatchTag m={m} />
           {st?.test && m.status === "live" && <span className="lc-pill">{L(`দিন ${N(st.test.day)}`, `DAY ${st.test.day}`)}</span>}
-          <span>{[m.stage, m.venue, st?.test ? L(`${N(st.S.days || 1)} দিনের টেস্ট`, `${st.S.days || 1}-day match`) : st?.S?.overs ? L(`${N(st.S.overs)} ওভার`, `${st.S.overs} overs`) : null].filter(Boolean).join(" · ")}</span>
+          <span>{[stageName(m.stage, lang), m.venue, st?.test ? L(`${N(st.S.days || 1)} দিনের টেস্ট`, `${st.S.days || 1}-day match`) : st?.S?.overs ? L(`${N(st.S.overs)} ওভার`, `${st.S.overs} overs`) : null].filter(Boolean).join(" · ")}</span>
         </div>
         {["a", "b"].map((s) => {
           const inns = (st?.inns || []).filter((x) => x.bat === s && (st.test || x.i <= 2));
@@ -634,7 +634,7 @@ function Summary({ m, st, nm }) {
         </div>
       )}
       <div className="lc-tbl lc-tbl-live">
-        <div className="lc-tr th"><span>{L("ব্যাটিং", "Batting")}</span><span>R</span><span>B</span><span>4s</span><span>6s</span><span>SR</span></div>
+        <div className="lc-tr th"><span>{L("ব্যাটিং", "Batting")}</span><span>{L("রান", "R")}</span><span>{L("বল", "B")}</span><span>{L("৪", "4s")}</span><span>{L("৬", "6s")}</span><span>{L("স্ট্রা. রে.", "SR")}</span></div>
         {batIds.map((id) => {
           const b = inn.batters.find((x) => x.id === id) || { r: 0, b: 0, f4: 0, f6: 0, sr: 0 };
           return (
@@ -644,7 +644,7 @@ function Summary({ m, st, nm }) {
             </div>
           );
         })}
-        <div className="lc-tr th b7"><span>{L("বোলিং", "Bowling")}</span><span>O</span><span>M</span><span>R</span><span>W</span><span></span><span>ECON</span></div>
+        <div className="lc-tr th b7"><span>{L("বোলিং", "Bowling")}</span><span title="ওভার">{L("ও", "O")}</span><span title="মেডেন">{L("মে", "M")}</span><span title="রান">{L("রা", "R")}</span><span title="উইকেট">{L("উই", "W")}</span><span></span><span title="ইকোনমি">{L("ইকো", "Econ")}</span></div>
         {bowlIds.map((id) => {
           const b = inn.bowlers.find((x) => x.id === id);
           if (!b) return null;
@@ -696,23 +696,23 @@ function Scorecard({ m, st, nm }) {
             {open === k && (
               <>
                 <div className="lc-tbl">
-                  <div className="lc-tr th"><span>{L("ব্যাটার", "Batter")}</span><span>R</span><span>B</span><span>4</span><span>6</span><span>SR</span></div>
+                  <div className="lc-tr th"><span>{L("ব্যাটার", "Batter")}</span><span>{L("রান", "R")}</span><span>{L("বল", "B")}</span><span>{L("৪", "4s")}</span><span>{L("৬", "6s")}</span><span>{L("স্ট্রা. রে.", "SR")}</span></div>
                   {inn.batters.map((b) => (
                     <div key={b.id} className="lc-tr">
                       <span><button className="link lc-pn" onClick={() => lgo(`/local/p/${b.id}`)}>{nm(b.id)}</button><small className="muted">{b.retired && !b.out ? L("রিটায়ার্ড হার্ট", "retired hurt") : outText(b.out, nm, lang)}</small></span>
                       <span><b>{N(b.r)}</b></span><span>{N(b.b)}</span><span>{N(b.f4)}</span><span>{N(b.f6)}</span><span>{N(b.sr.toFixed(1))}</span>
                     </div>
                   ))}
-                  <div className="lc-tr ex"><span>{L("অতিরিক্ত", "Extras")} <small className="muted">(wd {N(ex.wd)}, nb {N(ex.nb)}, b {N(ex.b)}, lb {N(ex.lb)}{ex.pen ? `, p ${N(ex.pen)}` : ""}{ex.other ? L(`, হিসাবের বাইরে ${N(ex.other)}`, `, unattributed ${ex.other}`) : ""})</small></span><span><b>{N(inn.extrasTotal)}</b></span></div>
+                  <div className="lc-tr ex"><span>{L("অতিরিক্ত", "Extras")} <small className="muted">{L(`ওয়াইড ${N(ex.wd)}, নো-বল ${N(ex.nb)}, বাই ${N(ex.b)}, লেগ বাই ${N(ex.lb)}${ex.pen ? `, পেনাল্টি ${N(ex.pen)}` : ""}`, `wd ${ex.wd}, nb ${ex.nb}, b ${ex.b}, lb ${ex.lb}${ex.pen ? `, p ${ex.pen}` : ""}`)}{ex.other ? L(`, হিসাবের বাইরে ${N(ex.other)}`, `, unattributed ${ex.other}`) : ""})</small></span><span><b>{N(inn.extrasTotal)}</b></span></div>
                   <div className="lc-tr tot"><span>{L("মোট", "Total")}</span><span><b>{N(inn.runs)}/{N(inn.wkts)}</b></span><span className="muted">({N(inn.oversTxt)})</span></div>
                   {dnb.length > 0 && <div className="lc-dnb muted">{L("ব্যাট করেননি", "Did not bat")}: {dnb.map(nm).join(", ")}</div>}
                   {inn.fow.length > 0 && <div className="lc-dnb muted">{L("উইকেট পতন", "Fall of wickets")}: {inn.fow.map((f) => `${N(f.r)}/${N(f.w)} (${nm(f.id)}, ${N(f.over)})`).join(", ")}</div>}
                 </div>
                 <div className="lc-tbl">
-                  <div className="lc-tr th b7"><span>{L("বোলার", "Bowler")}</span><span>O</span><span>M</span><span>R</span><span>W</span><span>{L("ডট", "Dot")}</span><span>Econ</span></div>
+                  <div className="lc-tr th b7"><span>{L("বোলার", "Bowler")}</span><span title="ওভার">{L("ও", "O")}</span><span title="মেডেন">{L("মে", "M")}</span><span title="রান">{L("রা", "R")}</span><span title="উইকেট">{L("উই", "W")}</span><span>{L("ডট", "Dot")}</span><span title="ইকোনমি">{L("ইকো", "Econ")}</span></div>
                   {inn.bowlers.map((b) => (
                     <div key={b.id} className="lc-tr b7">
-                      <span><button className="link lc-pn" onClick={() => lgo(`/local/p/${b.id}`)}>{nm(b.id)}</button>{b.wd || b.nb ? <small className="muted">{b.wd ? `${N(b.wd)}wd ` : ""}{b.nb ? `${N(b.nb)}nb` : ""}</small> : null}</span>
+                      <span><button className="link lc-pn" onClick={() => lgo(`/local/p/${b.id}`)}>{nm(b.id)}</button>{b.wd || b.nb ? <small className="muted">{[b.wd ? L(`ওয়াইড ${N(b.wd)}`, `${b.wd}wd`) : "", b.nb ? L(`নো-বল ${N(b.nb)}`, `${b.nb}nb`) : ""].filter(Boolean).join(" · ")}</small> : null}</span>
                       <span>{N(b.oversTxt)}</span><span>{N(b.md)}</span><span>{N(b.r)}</span><span><b>{N(b.w)}</b></span><span>{N(b.dots)}</span><span>{N(b.econ.toFixed(1))}</span>
                     </div>
                   ))}
@@ -1184,7 +1184,7 @@ function TourPage({ id, user, toast }) {
         <div className="sec">
           {!table ? <Loading /> : (
             <div className="card lc-tbl">
-              <div className="lc-tr th pt"><span>{L("দল", "Team")}</span><span>{L("ম্যা", "P")}</span><span>{L("জ", "W")}</span><span>{L("হা", "L")}</span><span>{L("পয়েন্ট", "Pts")}</span><span>NRR</span></div>
+              <div className="lc-tr th pt"><span>{L("দল", "Team")}</span><span>{L("ম্যা", "P")}</span><span>{L("জ", "W")}</span><span>{L("হা", "L")}</span><span>{L("পয়েন্ট", "Pts")}</span><span title={L("নেট রান রেট", "Net run rate")}>{L("এনআরআর", "NRR")}</span></div>
               {table.map((r, k) => (
                 <div key={r.id} className="lc-tr pt"><span className="lc-pcell"><small className="muted lc-rk">{N(k + 1)}</small><Pic kind="team" id={r.id} name={shortT(tById[r.id]?.name)} size={24} /><button className="link lc-pn" title={tById[r.id]?.name} onClick={() => lgo(`/local/team/${r.id}`)}>{shortT(tById[r.id]?.name)}</button></span><span>{N(r.p)}</span><span>{N(r.w)}</span><span>{N(r.l)}</span><span><b>{N(r.pts)}</b></span><span>{N((r.nrr >= 0 ? "+" : "") + r.nrr.toFixed(2))}</span></div>
               ))}

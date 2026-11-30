@@ -3,7 +3,7 @@
 //  বাংলা যুক্তাক্ষর ঠিক রাখতে স্কোরকার্ড আগে ব্রাউজারে আঁকা (HTML), তারপর ছবি করে A4 পাতায় (html2canvas + jsPDF)।
 //  শুধু PDF চাইলে এই ফাইল আর লাইব্রেরি দুটো নামে, অন্যদের অ্যাপ ভারী হয় না।
 // ═══════════════════════════════════════════════════════════════
-import { resultText, bnNum, W_BN } from "./cricket.js";
+import { resultText, bnNum, W_BN, stageName } from "./cricket.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
@@ -36,14 +36,14 @@ function html(m, st, names, lang) {
           <b>${side(inn.bat)}</b><b>${N(inn.runs)}/${N(inn.wkts)} <span style="font-weight:400;font-size:13px">(${N(inn.oversTxt)} ${bn ? "ওভার" : "ov"})</span></b>
         </div>
         <table style="width:100%;border-collapse:collapse">
-          <tr><th style="${th};text-align:left">${bn ? "ব্যাটার" : "Batter"}</th><th style="${th}">R</th><th style="${th}">B</th><th style="${th}">4</th><th style="${th}">6</th><th style="${th}">SR</th></tr>
+          <tr><th style="${th};text-align:left">${bn ? "ব্যাটার" : "Batter"}</th><th style="${th}">${bn ? "রান" : "R"}</th><th style="${th}">${bn ? "বল" : "B"}</th><th style="${th}">${bn ? "৪" : "4s"}</th><th style="${th}">${bn ? "৬" : "6s"}</th><th style="${th}">${bn ? "স্ট্রাইক রেট" : "SR"}</th></tr>
           ${bat}
-          <tr><td style="${tdl}">${bn ? "অতিরিক্ত" : "Extras"} <span style="color:#5f726b;font-size:11.5px">(wd ${N(ex.wd)}, nb ${N(ex.nb)}, b ${N(ex.b)}, lb ${N(ex.lb)}${ex.pen ? `, p ${N(ex.pen)}` : ""})</span></td><td style="${td}"><b>${N(inn.extrasTotal)}</b></td><td colspan="4" style="${td}"></td></tr>
+          <tr><td style="${tdl}">${bn ? "অতিরিক্ত" : "Extras"} <span style="color:#5f726b;font-size:11.5px">(${bn ? `ওয়াইড ${N(ex.wd)}, নো-বল ${N(ex.nb)}, বাই ${N(ex.b)}, লেগ বাই ${N(ex.lb)}${ex.pen ? `, পেনাল্টি ${N(ex.pen)}` : ""}` : `wd ${N(ex.wd)}, nb ${N(ex.nb)}, b ${N(ex.b)}, lb ${N(ex.lb)}${ex.pen ? `, p ${N(ex.pen)}` : ""}`})</span></td><td style="${td}"><b>${N(inn.extrasTotal)}</b></td><td colspan="4" style="${td}"></td></tr>
           <tr><td style="${tdl}"><b>${bn ? "মোট" : "Total"}</b></td><td style="${td}" colspan="5"><b>${N(inn.runs)}/${N(inn.wkts)}</b> (${N(inn.oversTxt)} ${bn ? "ওভার" : "ov"}, ${bn ? "রান রেট" : "RR"} ${N(inn.rr.toFixed(2))})</td></tr>
         </table>
         ${fow ? `<div style="padding:8px 12px;font-size:12px;color:#334">${bn ? "উইকেট পতন" : "Fall of wickets"}: ${fow}</div>` : ""}
         <table style="width:100%;border-collapse:collapse;margin-top:4px">
-          <tr><th style="${th};text-align:left">${bn ? "বোলার" : "Bowler"}</th><th style="${th}">O</th><th style="${th}">M</th><th style="${th}">R</th><th style="${th}">W</th><th style="${th}">${bn ? "ডট" : "Dot"}</th><th style="${th}">Econ</th></tr>
+          <tr><th style="${th};text-align:left">${bn ? "বোলার" : "Bowler"}</th><th style="${th}">${bn ? "ওভার" : "O"}</th><th style="${th}">${bn ? "মেডেন" : "M"}</th><th style="${th}">${bn ? "রান" : "R"}</th><th style="${th}">${bn ? "উইকেট" : "W"}</th><th style="${th}">${bn ? "ডট" : "Dot"}</th><th style="${th}">${bn ? "ইকোনমি" : "Econ"}</th></tr>
           ${bowl}
         </table>
       </div>`;
