@@ -527,7 +527,7 @@ export function rankings(items) {
   };
   for (const { m, st } of items) {
     if (m.potm) g(m.potm).potm++;
-    for (const side of ["a", "b"]) for (const id of m.xi?.[side] || []) { const x = g(id); x.matches++; x.team = side === "a" ? m.a || x.team : m.b || x.team; }
+    for (const side of ["a", "b"]) for (const id of m.xi?.[side] || []) { const x = g(id); x.matches++; const tm = side === "a" ? m.a : m.b; if (tm?.id) { x.tc ||= {}; const e = (x.tc[tm.id] ||= { t: tm, n: 0 }); e.n++; if (!x.team || e.n > (x.tc[x.team.id]?.n || 0)) x.team = tm; } }
     for (const inn of st.inns) {
       for (const b of inn.batters) {
         if (!(b.b > 0 || b.out || b.r > 0)) continue;

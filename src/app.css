@@ -2215,3 +2215,8 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .lc-hon-wait { display: flex; flex-direction: column; gap: 3px; padding: 6px 70px 6px 2px; }
 .lc-hon-wait b { font-size: 15px; }
 .lc-hon-wait span { font-size: 12.5px; color: #c7cfcb; }
+/* খুঁটিনাটি পরিমার্জন */
+.lc-mc-row { align-items: center; }
+.lc-mc-row b { min-width: 0; }
+.lc-tl-pct.zero { color: var(--muted); background: var(--card2); }
+.lc-stage-q { margin: -4px 0 4px; }
