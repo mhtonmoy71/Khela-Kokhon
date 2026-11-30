@@ -1470,6 +1470,7 @@ function TourList({ user, goProfile }) {
   const [list, setList] = useState(null);
   const [cnt, setCnt] = useState({});
   const [q, setQ] = useState("");
+  const [kind, setKind] = useState(() => { try { return localStorage.getItem("kk_lc_tl") || "tour"; } catch { return "tour"; } });
   useEffect(() => {
     lc.tours().then(async (r) => {
       setList(r);
@@ -1497,8 +1498,10 @@ function TourList({ user, goProfile }) {
   );
   return (
     <>
-      <div className="lc-head"><div className="lc-head-t"><h1 className="lc-h1">{L("টুর্নামেন্ট", "Tournaments")}</h1></div>
-        <button className="btn lc-head-btn" onClick={() => (user ? lgo("/local/new-tournament") : goProfile())}>+ {L("নতুন", "New")}</button></div>
+      <div className="lc-head"><div className="lc-head-t"><h1 className="lc-h1">{kind === "club" ? L("ক্লাব ও দল", "Clubs & teams") : L("টুর্নামেন্ট", "Tournaments")}</h1></div>
+        {kind === "tour" && <button className="btn lc-head-btn" onClick={() => (user ? lgo("/local/new-tournament") : goProfile())}>+ {L("নতুন", "New")}</button>}</div>
+      <div className="sec"><div className="lc-seg3 two">{[["tour", L("টুর্নামেন্ট", "Tournaments")], ["club", L("ক্লাব ও দল", "Clubs & teams")]].map(([k2, l]) => <button key={k2} className={kind === k2 ? "on" : ""} onClick={() => { setKind(k2); try { localStorage.setItem("kk_lc_tl", k2); } catch { /* ignore */ } }}>{l}</button>)}</div></div>
+      {kind === "club" ? <ClubList /> : <>
       <div className="sec"><button className="card lc-rank-cta" onClick={() => lgo("/local/stats")}><TrophyIcon /><span><b>{L("র‍্যাংকিং", "Rankings")}</b><small className="muted">{L("সব ম্যাচ মিলিয়ে সেরা ব্যাটার, বোলার, ফিল্ডার", "Best batters, bowlers, fielders")}</small></span><i>›</i></button></div>
       <div className="sec"><label className="field lc-search"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("নাম, জায়গা বা কোড দিয়ে খুঁজুন", "Search by name, place or code")} /></label></div>
       {list === null ? <Loading /> : !shown.length ? (
@@ -1509,6 +1512,47 @@ function TourList({ user, goProfile }) {
           {rest.length > 0 && <div className="sec">{live.length > 0 && <div className="sec-h"><h2>{L("সব টুর্নামেন্ট", "All tournaments")}</h2></div>}<div className="lc-list">{rest.map(row)}</div></div>}
         </>
       )}
+      </>}
+    </>
+  );
+}
+
+// ═════════ ক্লাব ও দল: বেশি ম্যাচ খেলা দল আগে; চাপলে দলের পাতা (পরিসংখ্যান) ═════════
+function ClubList() {
+  const { L, N } = useL();
+  const [d, setD] = useState(null);
+  const [q, setQ] = useState("");
+  useEffect(() => {
+    Promise.all([
+      sb.from("lc_teams").select("id,name,place").eq("hidden", false).limit(3000).then(okr),
+      sb.from("lc_matches").select("team_a,team_b,status,summary,tournament_id").eq("hidden", false).eq("status", "done").limit(10000).then(okr),
+    ]).then(([teams, ms]) => {
+      const st = {};
+      for (const m of ms) for (const [id, side] of [[m.team_a, "a"], [m.team_b, "b"]]) {
+        const x = (st[id] ||= { p: 0, w: 0, l: 0, fr: 0 });
+        x.p++; if (!m.tournament_id) x.fr++;
+        const w = m.summary?.res?.winner;
+        if (w === side) x.w++; else if (w) x.l++;
+      }
+      setD(teams.map((t) => ({ ...t, ...(st[t.id] || { p: 0, w: 0, l: 0, fr: 0 }) })).sort((a, b) => b.p - a.p || a.name.localeCompare(b.name)));
+    }).catch(() => setD([]));
+  }, []);
+  const k = q.trim().toLowerCase();
+  const shown = (d || []).filter((t) => !k || t.name.toLowerCase().includes(k) || (t.place || "").toLowerCase().includes(k));
+  return (
+    <>
+      <div className="sec"><label className="field lc-search"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("ক্লাব বা দলের নাম খুঁজুন", "Search clubs or teams")} /></label></div>
+      <div className="sec">
+        {d === null ? <Loading /> : !shown.length ? <div className="card empty">{L("কোনো দল পাওয়া যায়নি", "No team found")}</div> : (
+          <div className="lc-list">{shown.map((t) => (
+            <button key={t.id} className="card lc-tl" onClick={() => lgo(`/local/team/${t.id}`)}>
+              <Pic kind="team" id={t.id} name={t.name} size={44} />
+              <span className="lc-tl-t"><b>{t.name}</b><small className="muted">{[t.place, t.p ? L(`${N(t.p)} ম্যাচ`, `${t.p} matches`) : L("এখনো ম্যাচ নেই", "No matches yet"), t.p ? L(`জয় ${N(t.w)} · হার ${N(t.l)}`, `W ${t.w} · L ${t.l}`) : null].filter(Boolean).join(" · ")}</small></span>
+              {t.p > 0 && <span className="lc-tl-pct">{N(Math.round((t.w * 100) / Math.max(1, t.w + t.l)))}%</span>}
+            </button>
+          ))}</div>
+        )}
+      </div>
     </>
   );
 }
