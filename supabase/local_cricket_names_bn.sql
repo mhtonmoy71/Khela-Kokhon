@@ -3,3 +3,4 @@
 alter table lc_teams add column if not exists name_bn text;
 alter table lc_players add column if not exists name_bn text;
 alter table lc_tournaments add column if not exists name_bn text;
+alter table lc_matches add column if not exists venue_bn text;
