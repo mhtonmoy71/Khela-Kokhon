@@ -2333,3 +2333,7 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .lc-hero-share { position: absolute; top: 12px; right: 12px; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.16); color: #fff; z-index: 2; }
 .lc-hero-share svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .lc-hero2.tour .lc-hero2-t { padding-right: 30px; }
+/* ছবির চারপাশের গোল ফ্রেম ছবির সাথে মেলানো (নিচে বাড়তি ফাঁক নয়) */
+.lc-potm-ph, .lc-pod-ph, .lc-hon-ring { display: inline-flex; line-height: 0; }
+.lc-potm-ph .lc-pic, .lc-pod-ph .lc-pic, .lc-hon-ring .lc-pic { display: block; box-sizing: border-box; }
+img.lc-pic { display: block; }
