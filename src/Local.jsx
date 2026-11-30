@@ -469,7 +469,7 @@ function MatchView({ id, user, goProfile, toast }) {
   const [names, setNames] = useStick("m:names:" + id, {});
   const [can, setCan] = useState(false);
   const [canAdmin, setCanAdmin] = useState(false);
-  const [tab, setTab] = useState("sum");
+  const [tab, setTab] = useStick("m:tab:" + id, "sum");
   const [fx, fire] = useFx();
   const lastSeq = useRef(null);
   useEffect(() => {
@@ -826,7 +826,7 @@ export function outText(o, nm, lang) {
 
 function Scorecard({ m, st, nm }) {
   const { L, N, lang } = useL();
-  const [k, setK] = useState(0);
+  const [k, setK] = useStick("sc:k:" + m.id, 0);
   const xi = (side) => m.xi?.[side] || [];
   const inn = st.inns[Math.min(k, st.inns.length - 1)];
   if (!inn) return null;
@@ -1041,7 +1041,7 @@ function TeamPage({ id, user, goProfile, toast }) {
   const [ms, setMs] = useStick("team:ms:" + id, null);
   const [can, setCan] = useState(false);
   const [merge, setMerge] = useState(null);
-  const [tab, setTab] = useState("stats");
+  const [tab, setTab] = useStick("team:tab:" + id, "stats");
   const [parent, setParent] = useState(null);
   const [rename, setRename] = useState(null);
   const load = () => {
@@ -1282,13 +1282,13 @@ function TourPage({ id, user, toast }) {
   const [balls, setBalls] = useStick("t:balls:" + id, null);
   const [names, setNames] = useStick("t:names:" + id, {});
   const [can, setCan] = useState(false);
-  const [tab, setTab] = useState("matches");
+  const [tab, setTab] = useStick("t:tab:" + id, "matches");
   const [adding, setAdding] = useState(false);
   const [fix, setFix] = useState(null);
   const [seasons, setSeasons] = useStick("t:seasons:" + id, []);
   const [newSeason, setNewSeason] = useState(false);
   const [rename, setRename] = useState(null);
-  const [scope, setScope] = useState(() => (PICKED_SEASON === id ? id : "all"));     // পরিসংখ্যান: "all" (সব মৌসুম) বা কোনো মৌসুমের id
+  const [scope, setScope] = useStick("t:scope:" + id, PICKED_SEASON === id ? id : "all");     // পরিসংখ্যান: "all" (সব মৌসুম) বা কোনো মৌসুমের id
   const [other, setOther] = useState({});
   const [allMs, setAllMs] = useStick("t:all:" + id, null);    // সব মৌসুমের সব ম্যাচ      // অন্য মৌসুম/সব মৌসুমের হিসাব, scope ধরে জমা
   const load = () => {
@@ -1301,7 +1301,8 @@ function TourPage({ id, user, toast }) {
   useEffect(() => { if (t) lc.seasons(t).then(setSeasons).catch(() => setSeasons([t])); }, [t?.id, t?.series]);
   // একাধিক মৌসুম থাকলে শুরুতে "সব মৌসুম"; ড্রপডাউন থেকে কোনো মৌসুম বাছলে সেটাই
   // শুরুতে "সব মৌসুম" (ড্রপডাউনে বাছা মৌসুম হলে সেটা); একটাই মৌসুম হলে সেই মৌসুম
-  useEffect(() => { setScope(PICKED_SEASON === id ? id : "all"); }, [id]);
+  // ড্রপডাউন থেকে এই মৌসুম বাছা হলে সেটাই (ভাষা বদলে পাতা নতুন করে খুললেও আগের বাছাই থাকে)
+  useEffect(() => { if (PICKED_SEASON === id) setScope(id); }, [id]);
   useEffect(() => {
     if (seasons.length === 1 && seasons[0].id === id) setScope(id);
   }, [id, seasons]);
@@ -1354,7 +1355,7 @@ function TourPage({ id, user, toast }) {
         <div className="lc-hero2-t"><h1>{t.name}{can && <button className="lc-name-e" onClick={() => setRename({ kind: "tour", id: t.id, series: t.series, en: t.name_en || t.name, bn: t.name_bn || "" })}>{L("নাম বদলান", "Edit name")}</button>}</h1>
           {(seasons.length > 1 || can || t.season) && (
             <label className="lc-season">
-              <select value={allMode ? "__all" : t.id} onChange={(e) => { const v = e.target.value; if (v === "__new") setNewSeason(true); else if (v === "__all") { setScope("all"); if (tab === "table" || tab === "teams") setTab("matches"); } else { PICKED_SEASON = v; if (v === t.id) setScope(t.id); else lgo(`/local/t/${v}`, true); } }}>
+              <select value={allMode ? "__all" : t.id} onChange={(e) => { const v = e.target.value; if (v === "__new") setNewSeason(true); else if (v === "__all") { PICKED_SEASON = null; setScope("all"); if (tab === "table" || tab === "teams") setTab("matches"); } else { PICKED_SEASON = v; if (v === t.id) setScope(t.id); else lgo(`/local/t/${v}`, true); } }}>
                 {(seasons.length > 1 || allMode) && <option value="__all">{L("সব মৌসুম", "All seasons")}</option>}
                 {(seasons.length ? seasons : [t]).map((x, k) => <option key={x.id} value={x.id}>{L(`মৌসুম ${sn(x.season, N) || N(k + 1)}`, `Season ${sn(x.season, N) || k + 1}`)}</option>)}
                 {can && <option value="__new">{L("+ নতুন মৌসুম খুলুন", "+ New season")}</option>}
@@ -1511,7 +1512,7 @@ function PlayerPage({ id, user, toast }) {
   const [p, setP] = useStick("p:" + id, null);
   const [ms, setMs] = useStick("p:ms:" + id, null);
   const [balls, setBalls] = useStick("p:balls:" + id, null);
-  const [teamF, setTeamF] = useState("all");
+  const [teamF, setTeamF] = useStick("p:f:" + id, "all");
   const [rename, setRename] = useState(null);
   useEffect(() => {
     lc.players([id]).then(([x]) => setP(x || false)).catch(() => setP(false));
@@ -2084,7 +2085,7 @@ function Honours({ seasons }) {
 // ═════════ দলের পরিসংখ্যান: দলের রেকর্ড আর এই দলের হয়ে খেলোয়াড়দের র‍্যাংকিং ═════════
 function TeamStats({ team, ms, fam }) {
   const { L, N } = useL();
-  const [f, setF] = useState("all");          // all | fr (ফ্রেন্ডলি) | t:<series>
+  const [f, setF] = useStick("ts:f:" + team.id, "all");          // all | fr (ফ্রেন্ডলি) | t:<series>
   const [balls, setBalls] = useStick("ts:balls:" + team.id, null);
   const [names, setNames] = useStick("ts:names:" + team.id, {});
   const done = useMemo(() => (ms || []).filter((m) => m.status === "done"), [ms]);
@@ -2187,8 +2188,8 @@ export function Leaderboard({ items, names, only }) {
     if (!only) return r;
     return { players: r.players, cats: r.cats.map((c) => ({ ...c, list: c.list.filter((x) => only.has(x.id)) })).filter((c) => c.list.length) };
   }, [items, only]);
-  const [grp, setGrp] = useState("all");
-  const [key, setKey] = useState(null);
+  const [grp, setGrp] = useStick("lb:g:" + location.pathname, "all");
+  const [key, setKey] = useStick("lb:k:" + location.pathname, null);
   const ids = R ? [...R.players.keys()] : [];
   useImgs("player", ids);
   if (!R) return <Loading />;
