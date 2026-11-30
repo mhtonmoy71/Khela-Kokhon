@@ -42,7 +42,7 @@ const relocal = (x, nameKeyed) => {
   const bn = curLang() === "bn";
   if (nameKeyed && x && typeof x === "object" && !Array.isArray(x)) return Object.fromEntries(Object.entries(x).map(([id, v]) => { const n = NM.get(id); return [id, n ? (bn && n.bn ? n.bn : n.en) : v]; }));
   if (Array.isArray(x)) return x.map((y) => relocal(y));
-  if (!x || typeof x !== "object") return x;
+  if (!x || typeof x !== "object" || Object.getPrototypeOf(x) !== Object.prototype) return x;
   const o = {};
   for (const k in x) o[k] = x[k] && typeof x[k] === "object" ? relocal(x[k]) : x[k];
   for (const k of ["name", "venue", "place"]) if (o[k + "_bn"]) o[k] = bn ? o[k + "_bn"] : o[k + "_en"] || o[k];
@@ -52,6 +52,13 @@ function useStick(key, init) {
   const k = key;
   const [v, setV] = useState(() => (STICK.has(k) ? relocal(STICK.get(k), /names/.test(k)) : init));
   const set = useCallback((x) => setV((old) => { const nv = typeof x === "function" ? x(old) : x; STICK.set(k, nv); return nv; }), [k]);
+  // ভাষা বদলালে পাতা নতুন করে না খুলে জায়গাতেই নাম বদলানো
+  const { lang } = useT();
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    setV((old) => { const nv = relocal(old, /names/.test(k)); STICK.set(k, nv); return nv; });
+  }, [lang]);
   return [v, set];
 }
 export const lc = {
@@ -1289,7 +1296,7 @@ function TourPage({ id, user, toast }) {
   const [newSeason, setNewSeason] = useState(false);
   const [rename, setRename] = useState(null);
   const [scope, setScope] = useStick("t:scope:" + id, PICKED_SEASON === id ? id : "all");     // পরিসংখ্যান: "all" (সব মৌসুম) বা কোনো মৌসুমের id
-  const [other, setOther] = useState({});
+  const [other, setOther] = useStick("t:other:" + id, {});
   const [allMs, setAllMs] = useStick("t:all:" + id, null);    // সব মৌসুমের সব ম্যাচ      // অন্য মৌসুম/সব মৌসুমের হিসাব, scope ধরে জমা
   const load = () => {
     lc.tour(id).then((x) => setT(x || false)).catch(() => setT(false));
@@ -2022,7 +2029,7 @@ const TrophyBig = () => (
 function Honours({ seasons }) {
   const { L, N, lang } = useL();
   const [ms, setMs] = useStick("hon:" + seasons.map((x) => x.id).join(), null);
-  const [names, setNames] = useState({});
+  const [names, setNames] = useStick("hon:names:" + seasons.map((x) => x.id).join(), {});
   const ids = seasons.map((x) => x.id);
   useEffect(() => {
     sb.from("lc_matches").select(M_SEL).in("tournament_id", ids).eq("hidden", false).then(okr).then(async (r) => {

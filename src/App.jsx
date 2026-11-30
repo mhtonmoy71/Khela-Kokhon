@@ -6967,7 +6967,7 @@ export default function App() {
         ) : view?.kind === "quiz" ? (
           <Suspense fallback={<Loading />}><QuizPage code={view.code} user={user} goProfile={() => go("profile")} toast={toast} /></Suspense>
         ) : view?.kind === "local" ? (
-          <Suspense fallback={<Loading />}><LocalPage key={view.path + ":" + lang} user={user} goProfile={() => go("profile")} toast={toast} /></Suspense>
+          <Suspense fallback={<Loading />}><LocalPage key={view.path} user={user} goProfile={() => go("profile")} toast={toast} /></Suspense>
         ) : view?.kind === "player" ? (
           <PlayerAny key={view.id} id={view.id} comps={comps} teamsById={teamsById} />
         ) : view?.kind === "match" ? (
