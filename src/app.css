@@ -2292,7 +2292,8 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .sc-tabs { grid-auto-columns: minmax(132px, 1fr); }
 .sc-tabs button small { white-space: nowrap; }
 /* ═══ ম্যাচের পরিসংখ্যান ═══ */
-.cx { display: grid; gap: 12px; }
+.cx { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.cx-lb { min-width: 0; }
 .cx-cmp { padding: 14px 16px; }
 .cx-teams { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .cx-teams span { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
