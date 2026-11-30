@@ -2220,3 +2220,4 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .lc-mc-row b { min-width: 0; }
 .lc-tl-pct.zero { color: var(--muted); background: var(--card2); }
 .lc-stage-q { margin: -4px 0 4px; }
+.lc-name-e { display: inline-block; margin-left: 8px; vertical-align: middle; font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,.16); color: inherit; opacity: .85; }
