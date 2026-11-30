@@ -29,7 +29,7 @@ const bnify = (x) => {
   if (!x || typeof x !== "object") return x;
   const o = {};
   for (const k in x) o[k] = x[k] && typeof x[k] === "object" ? bnify(x[k]) : x[k];
-  if (typeof o.name === "string" && o.name_bn) { o.name_en = o.name; if (curLang() === "bn") o.name = o.name_bn; }
+  for (const k of ["name", "venue", "place"]) if (typeof o[k] === "string" && o[k + "_bn"]) { o[k + "_en"] = o[k]; if (curLang() === "bn") o[k] = o[k + "_bn"]; }
   return o;
 };
 const okr = ({ data, error }) => { if (error) throw error; return bnify(data); };
