@@ -251,7 +251,7 @@ function MatchTag({ m }) {
     </span>
   );
 }
-export function MatchCard({ m }) {
+export function MatchCard({ m, inTour }) {
   const { L, N, lang } = useL();
   const s = m.summary || {};
   const row = (side) => {
@@ -268,7 +268,9 @@ export function MatchCard({ m }) {
   return (
     <button className="card lc-mc" onClick={() => lgo(`/local/m/${m.id}`)}>
       <div className="lc-mc-top">
-        <span className="lc-mc-k"><MatchTag m={m} /><span className="muted">{[m.tour?.name, m.stage].filter(Boolean).join(" · ")}</span></span>
+        {inTour
+          ? <span className="muted">{[m.stage, m.scheduled_at && new Date(m.scheduled_at).toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka", day: "numeric", month: "short", year: "numeric" })].filter(Boolean).join(" · ")}</span>
+          : <span className="lc-mc-k"><MatchTag m={m} /><span className="muted">{[m.tour?.name, m.stage].filter(Boolean).join(" · ")}</span></span>}
         {st === "live" ? <span className="lc-live">{L("লাইভ", "LIVE")}</span> : st === "scheduled" ? <span className="muted">{m.scheduled_at ? when(m.scheduled_at, lang) : L("শুরু হয়নি", "Not started")}</span> : null}
       </div>
       {row("a")}{row("b")}
@@ -1173,8 +1175,8 @@ function TourPage({ id, user, toast }) {
       </div>
       {tab === "matches" && (
         <div className="sec">
-          {allMode ? (allMs === null ? <Loading /> : seasons.slice().reverse().map((x) => { const list = allMs.filter((m) => m.tournament_id === x.id); return list.length ? <div key={x.id} className="lc-sgrp"><h3 className="lc-sgrp-h">{L(`মৌসুম ${sn(x.season, N) || ""}`, `Season ${sn(x.season, N) || ""}`)}<small className="muted">{L(`${N(list.length)}টি ম্যাচ`, `${list.length} matches`)}</small></h3><div className="lc-list">{list.map((m) => <MatchCard key={m.id} m={m} />)}</div></div> : null; }))
-            : ms === null ? <Loading /> : ms.length ? <div className="lc-list">{ms.map((m) => <MatchCard key={m.id} m={m} />)}</div>
+          {allMode ? (allMs === null ? <Loading /> : seasons.slice().reverse().map((x) => { const list = allMs.filter((m) => m.tournament_id === x.id); return list.length ? <div key={x.id} className="lc-sgrp"><h3 className="lc-sgrp-h">{L(`মৌসুম ${sn(x.season, N) || ""}`, `Season ${sn(x.season, N) || ""}`)}<small className="muted">{L(`${N(list.length)}টি ম্যাচ`, `${list.length} matches`)}</small></h3><div className="lc-list">{list.map((m) => <MatchCard key={m.id} m={m} inTour />)}</div></div> : null; }))
+            : ms === null ? <Loading /> : ms.length ? <div className="lc-list">{ms.map((m) => <MatchCard key={m.id} m={m} inTour />)}</div>
             : <div className="card empty">{can ? L("ওপরের \"ম্যাচ যোগ করুন\" দিয়ে সূচি বানান। আগে \"দল\" ট্যাবে দল যোগ করুন।", "Add teams first, then matches.") : L("এখনো কোনো ম্যাচ নেই", "No matches yet")}</div>}
         </div>
       )}
@@ -1296,6 +1298,8 @@ function AddFixture({ t, teams, onClose, onDone, toast }) {
             <label className="field"><span>{L("প্রথম দল", "Team 1")}</span><select value={a} onChange={(e) => setA(e.target.value)}><option value="">—</option>{teams.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
             <label className="field"><span>{L("দ্বিতীয় দল", "Team 2")}</span><select value={b} onChange={(e) => setB(e.target.value)}><option value="">—</option>{teams.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
             <label className="field"><span>{L("পর্ব (ঐচ্ছিক)", "Stage (optional)")}</span><input value={stage} onChange={(e) => setStage(e.target.value)} placeholder={L("যেমন: গ্রুপ পর্ব, সেমিফাইনাল, ফাইনাল", "e.g. Group, Semi-final, Final")} maxLength={40} /></label>
+            <div className="lc-chips lc-stage-q">{[L("গ্রুপ পর্ব", "Group"), L("কোয়ার্টার ফাইনাল", "Quarter-final"), L("সেমিফাইনাল", "Semi-final"), L("ফাইনাল", "Final")].map((x) => <button type="button" key={x} className={"chip" + (stage === x ? " on" : "")} onClick={() => setStage(stage === x ? "" : x)}>{x}</button>)}</div>
+            <p className="muted lc-note">{L("\"ফাইনাল\" লিখলে সেই ম্যাচের ফল থেকে রোল অব অনারে চ্যাম্পিয়ন আর রানার্স আপ উঠবে; সেমিফাইনাল-ফাইনাল পয়েন্ট টেবিলে গোনা হয় না।", "A \"Final\" fills the roll of honour; knockouts aren't counted in the table.")}</p>
             <label className="field"><span>{L("তারিখ ও সময় (ঐচ্ছিক)", "Date & time (optional)")}</span><input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} /></label>
             <button className="btn block" disabled={busy}>{busy ? "…" : L("যোগ করুন", "Add")}</button>
           </>
@@ -1559,7 +1563,7 @@ function ClubList() {
             <button key={t.id} className="card lc-tl" onClick={() => lgo(`/local/team/${t.id}`)}>
               <Pic kind="team" id={t.id} name={t.name} size={44} />
               <span className="lc-tl-t"><b>{t.name}</b><small className="muted">{[t.place, t.p ? L(`${N(t.p)} ম্যাচ`, `${t.p} matches`) : L("এখনো ম্যাচ নেই", "No matches yet"), t.p ? L(`জয় ${N(t.w)} · হার ${N(t.l)}`, `W ${t.w} · L ${t.l}`) : null].filter(Boolean).join(" · ")}</small></span>
-              {t.p > 0 && <span className="lc-tl-pct">{N(Math.round((t.w * 100) / Math.max(1, t.w + t.l)))}%</span>}
+              {t.p > 0 && <span className={"lc-tl-pct" + (t.w ? "" : " zero")}>{N(Math.round((t.w * 100) / Math.max(1, t.w + t.l)))}%</span>}
             </button>
           ))}</div>
         )}
@@ -1776,7 +1780,8 @@ function TourSummary({ items, names }) {
 }
 
 // ═════════ রোল অব অনার: প্রতি মৌসুমের চ্যাম্পিয়ন আর রানার্স আপ (ফাইনালের ফল থেকে) ═════════
-const FINAL_RE = /^(final|grand final|ফাইনাল|গ্র্যান্ড ফাইনাল)$/i;
+// "ফাইনাল", "Final", "Grand Final", "ফাইনাল ম্যাচ"… কিন্তু সেমি/কোয়ার্টার ফাইনাল নয়
+const FINAL_RE = { test: (x) => /final|ফাইনাল/i.test(x) && !/semi|quarter|pre|সেমি|কোয়ার্টার|প্রি/i.test(x) };
 const TrophyBig = () => (
   <svg viewBox="0 0 64 64" aria-hidden="true">
     <defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff3b0" /><stop offset=".45" stopColor="#f7c948" /><stop offset="1" stopColor="#b7791f" /></linearGradient></defs>
