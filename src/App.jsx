@@ -6718,7 +6718,16 @@ export default function App() {
   // ── ট্যাব আর ফোনের ব্যাক বাটন ──
   // "খেলা কখন?" লেখায় চাপলে একদম শুরুর পাতা: আজকের ম্যাচ, সব ফিল্টার আগের মতো, উপরে
   const [homeKey, setHomeKey] = useState(0);
-  const goHome = () => { setSheet(null); setSearching(false); setHomeKey((k) => k + 1); go("matches"); };
+  // লোগোতে চাপলে যে খেলায় আছেন তার হোমে: ক্রিকেটে থাকলে ক্রিকেটের হোম, নইলে ফুটবলের
+  const goHome = () => {
+    setSheet(null); setSearching(false);
+    const onCricket = location.pathname.startsWith("/local") || (location.pathname === "/" && stored("kk_sport", "football") === "cricket");
+    if (onCricket) {
+      if (location.pathname !== "/local") { history.pushState({ inApp: 1 }, "", "/local"); dispatchEvent(new PopStateEvent("popstate")); }
+      window.scrollTo(0, 0); return;
+    }
+    setHomeKey((k) => k + 1); go("matches");
+  };
   const go = (id) => {
     const p = TABS.find((x) => x.id === id).path;
     if (window.location.pathname !== p) window.history.pushState({}, "", p);
