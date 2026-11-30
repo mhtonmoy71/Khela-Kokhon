@@ -56,7 +56,7 @@ const addLd = (html, ld) => html.replace("</head>", `<script type="application/l
 // ── /faq: প্রশ্নোত্তর, গুগলের FAQPage তথ্যসহ ──
 function faqPage(html) {
   const list = FAQ.bn;
-  html = setMeta(html, { title: "প্রশ্নোত্তর · খেলা কখন?", desc: "খেলা কখন? নিয়ে সাধারণ প্রশ্নের উত্তর: কোন লিগ, বাংলাদেশ সময়, লাইভ স্কোর, প্রেডিকশন গেম, কুইজ, নোটিফিকেশন আর অ্যাপ।", image: `${SITE}/api/og`, url: `${SITE}/faq` });
+  html = setMeta(html, { title: "প্রশ্নোত্তর · খেলা কখন?", desc: "খেলা কখন? নিয়ে সাধারণ প্রশ্নের উত্তর: কোন লিগ, বাংলাদেশ সময়, লাইভ স্কোর, প্রেডিকশন গেম, কুইজ, নোটিফিকেশন, লোকাল ক্রিকেট স্কোরিং ও টুর্নামেন্ট আর অ্যাপ।", image: `${SITE}/api/og`, url: `${SITE}/faq` });
   html = setRoot(html, `<main><h1>প্রশ্নোত্তর</h1>${list.map(([q, a]) => `<h2>${esc(q)}</h2><p>${esc(a)}</p>`).join("")}</main>`);
   return addLd(html, { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: list.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) });
 }
@@ -70,7 +70,7 @@ async function sitemap(res) {
   ]);
   const u = (loc, freq, pri) => `<url><loc>${SITE}${loc}</loc><changefreq>${freq}</changefreq><priority>${pri}</priority></url>`;
   const urls = [
-    u("/", "always", "1.0"), u("/leagues", "daily", "0.8"), u("/quiz/daily", "daily", "0.6"), u("/predict", "daily", "0.6"), u("/ask", "weekly", "0.5"), u("/faq", "monthly", "0.5"), u("/bangladesh", "daily", "0.9"),
+    u("/", "always", "1.0"), u("/leagues", "daily", "0.8"), u("/quiz/daily", "daily", "0.6"), u("/predict", "daily", "0.6"), u("/ask", "weekly", "0.5"), u("/faq", "monthly", "0.5"), u("/bangladesh", "daily", "0.9"), u("/local", "daily", "0.6"), u("/local/tournaments", "weekly", "0.5"),
     u("/about", "monthly", "0.4"), u("/how-it-works", "monthly", "0.4"), u("/founder", "monthly", "0.3"), u("/contact", "yearly", "0.3"), u("/privacy", "yearly", "0.2"),
     ...comps.map((c) => (c.code === "BAN" ? u("/bangladesh", "daily", "0.9") : u(`/league/${c.code}`, "hourly", "0.9"))),
     ...teams.map((t) => u(`/team/${t.id}`, "daily", "0.6")),

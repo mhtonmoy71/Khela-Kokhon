@@ -1,6 +1,6 @@
 # খেলা কখন? (Khela Kokhon)
 
-> Khela Kokhon (khelakokhon.com) is a free, Bangla-language football platform for fans in Bangladesh. It shows live scores, fixtures, standings, lineups, player ratings and match stats, with all kick-off times in Bangladesh time (GMT+6). It also has a score prediction game with leaderboards, private leagues with friends, a daily football quiz and push notifications for favourite teams. It can be installed as an app from the browser.
+> Khela Kokhon (khelakokhon.com) is a free, Bangla-language sports platform for fans in Bangladesh. For football it shows live scores, fixtures, standings, lineups, player ratings and match stats, with all kick-off times in Bangladesh time (GMT+6). It also has a score prediction game with leaderboards, private leagues with friends, a daily football quiz and push notifications for favourite teams. It also has a local cricket section: free ball-by-ball scoring for neighbourhood, office, school, college and university (inter-department, inter-hall) matches, with a live link for viewers, full scorecards and PDF export, tournaments with points tables and net run rate, stats leaders, player of the match, a season-by-season roll of honour, club pages and individual player careers. It can be installed as an app from the browser and is also available as an Android app.
 
 Founded by Mahbub Hasan Tonmoy (মাহবুব হাসান তন্ময়). Contact: khelakokhon@gmail.com · https://www.facebook.com/khelakokhon
 
@@ -16,6 +16,8 @@ Competitions covered: UEFA Champions League, Premier League, La Liga, Bundesliga
 - [Bangladesh Football League](https://khelakokhon.com/league/BPL)
 - [Prediction game](https://khelakokhon.com/predict)
 - [Daily football quiz](https://khelakokhon.com/quiz/daily)
+- [Local cricket: live scores and recent results](https://khelakokhon.com/local)
+- [Local cricket tournaments and clubs](https://khelakokhon.com/local/tournaments)
 
 ## About
 
@@ -30,4 +32,7 @@ Competitions covered: UEFA Champions League, Premier League, La Liga, Bundesliga
 - Match page: https://khelakokhon.com/match/{id} (score, events, lineups, stats; Bangla match report after full time)
 - League page: https://khelakokhon.com/league/{code}
 - Team page: https://khelakokhon.com/team/{id}
+- Local cricket match: https://khelakokhon.com/local/m/{id} (live score, full scorecard, match stats)
+- Local cricket tournament: https://khelakokhon.com/local/t/{id} (matches, table, stats, teams, roll of honour)
+- Local cricket team or club: https://khelakokhon.com/local/team/{id}
 - Sitemap: https://khelakokhon.com/sitemap.xml
