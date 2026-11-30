@@ -132,7 +132,7 @@ export function NewMatch({ user, goProfile, toast }) {
   const [xi, setXi] = useState({ a: [], b: [] });
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (user) lc.mine().then((r) => setMine([...new Map([...(r?.teams || []), ...(r?.my_teams || [])].map((t) => [t.id, t])).values()])).catch(() => {}); }, [user?.id]);
-  if (!user) return <><Head title={L("নতুন ম্যাচ", "New match")} /><div className="sec"><div className="card lc-need"><button className="btn block" onClick={goProfile}>{L("আগে লগইন করুন", "Log in first")}</button></div></div></>;
+  if (!user) return <><Head title={L("নতুন ম্যাচ", "New match")} /><div className="sec"><div className="card lc-need"><p className="muted lc-note">{L("ম্যাচ খুলে বল-বাই-বল স্কোর তুলতে লগইন করুন। খেলা কখনের সাধারণ অ্যাকাউন্টই যথেষ্ট।", "Log in to create a match and score it ball by ball.")}</p><button className="btn block" onClick={goProfile}>{L("লগইন / রেজিস্ট্রেশন", "Log in / Sign up")}</button></div></div></>;
   const S = settingsOf({ settings: rules });
   const pseudo = { a, b };
   const steps = [L("দল", "Teams"), L("নিয়ম", "Rules"), L("টস", "Toss"), L("একাদশ", "Playing XI")];

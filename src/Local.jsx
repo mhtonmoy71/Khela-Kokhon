@@ -385,9 +385,9 @@ function LocalHome({ user, goProfile, toast }) {
       <div className="sec">
         <div className="sec-h"><h2>{liveOn ? L("এখন চলছে", "Live now") : dayTitle(day, L, N)}</h2></div>
         {shown === null ? <div className="card"><div className="spin" /></div> : shown.length ? <TourGroups list={shown} /> : (
-          <div className="card empty">
-            {liveOn ? L("এই মুহূর্তে কোনো লোকাল ম্যাচ চলছে না", "No local match is live right now") : L("এই দিনে কোনো লোকাল ম্যাচ নেই", "No local matches on this day")}
-            {!liveOn && <div className="lc-empty-acts"><button className="btn ghost" onClick={() => (user ? lgo("/local/new") : goProfile())}>{L("ম্যাচ শুরু করুন", "Start a match")}</button></div>}
+          <div className="lc-none">
+            <span>{liveOn ? L("এই মুহূর্তে কোনো ম্যাচ চলছে না", "No match is live right now") : L("এই দিনে কোনো ম্যাচ নেই", "No matches on this day")}</span>
+            {!liveOn && <button className="link" onClick={() => (user ? lgo("/local/new") : goProfile())}>{L("ম্যাচ শুরু করুন ›", "Start a match ›")}</button>}
           </div>
         )}
       </div>
@@ -1358,6 +1358,7 @@ function TourPage({ id, user, toast }) {
     <>
       <div className="lc-topbar"><Back /><span className="lc-topbar-t">{L("টুর্নামেন্ট", "Tournament")}</span></div>
       <div className="lc-hero2 tour">
+        <button className="lc-hero-share" onClick={share} aria-label={L("শেয়ার", "Share")}><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></svg></button>
         {can ? <PicEdit kind="tour" id={t.id} name={t.name} size={84} toast={toast} /> : <Pic kind="tour" id={t.id} name={t.name} size={84} />}
         <div className="lc-hero2-t"><h1>{t.name}{can && <button className="lc-name-e" onClick={() => setRename({ kind: "tour", id: t.id, series: t.series, en: t.name_en || t.name, bn: t.name_bn || "" })}>{L("নাম বদলান", "Edit name")}</button>}</h1>
           {(seasons.length > 1 || can || t.season) && (
@@ -1373,7 +1374,7 @@ function TourPage({ id, user, toast }) {
       </div>
       {rename && <RenameSheet r={rename} onClose={() => setRename(null)} onDone={() => { setRename(null); load(); }} toast={toast} />}
       {newSeason && <NewSeasonSheet t={t} n={seasons.length || 1} onClose={() => setNewSeason(false)} toast={toast} />}
-      <div className="lc-actions"><button className="btn ghost" onClick={share}>{L("শেয়ার", "Share")}</button>{can && <button className="btn" onClick={() => setFix({})}>{L("ম্যাচ যোগ করুন", "Add match")}</button>}</div>
+      {can && <div className="lc-actions"><button className="btn" onClick={() => setFix({})}>{L("+ ম্যাচ যোগ করুন", "+ Add match")}</button></div>}
       <div className="mp-tabs afp-tabs" role="tablist">
         {[["matches", L("ম্যাচ", "Matches")], !allMode && ["table", L("টেবিল", "Table")], ["stats", L("পরিসংখ্যান", "Stats")], !allMode && ["teams", L("দল", "Teams")], ["honours", L("রোল অব অনার", "Roll of honour")]].filter(Boolean).map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}
       </div>
@@ -1581,7 +1582,7 @@ function PlayerPage({ id, user, toast }) {
                 {[[L("রান", "Runs"), N(s.bat.r)], [L("ইনিংস", "Inns"), N(s.bat.inns)], [L("গড়", "Avg"), f1(s.bat.avg)], [L("স্ট্রাইক রেট", "SR"), f1(s.bat.sr)],
                   [L("সর্বোচ্চ", "HS"), `${N(s.bat.hs)}${s.bat.hsNo ? "*" : ""}`], [L("বল", "Balls"), N(s.bat.b)], [L("চার", "4s"), N(s.bat.f4)], [L("ছক্কা", "6s"), N(s.bat.f6)],
                   [L("ডট বল", "Dots"), N(s.bat.dots)], [L("৩০/৫০/১০০", "30/50/100"), `${N(s.bat.f30)}/${N(s.bat.f50)}/${N(s.bat.f100)}`], [L("অপরাজিত", "Not out"), N(s.bat.no)], [L("শূন্য", "Ducks"), N(s.bat.ducks)]]
-                  .map(([k, v]) => <div key={k}><b>{v}</b><small className="muted">{k}</small></div>)}
+                  .filter(([k]) => !(k === L("ডট বল", "Dots") && !s.bat.dots)).map(([k, v]) => <div key={k}><b>{v}</b><small className="muted">{k}</small></div>)}
               </div>
             </div>
             {form && form.bat.length > 0 && (
@@ -1765,11 +1766,11 @@ function ClubList() {
       <div className="sec"><label className="field lc-search"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("ক্লাব বা দলের নাম খুঁজুন", "Search clubs or teams")} /></label></div>
       <div className="sec">
         {d === null ? <Loading /> : !shown.length ? <div className="card empty">{L("কোনো দল পাওয়া যায়নি", "No team found")}</div> : (
-          <div className="lc-list">{shown.map((t) => (
-            <button key={t.id} className="card lc-tl" onClick={() => lgo(`/local/team/${t.id}`)}>
+          <div className="card lc-rows">{shown.map((t) => (
+            <button key={t.id} className="lc-tl lc-tl-r" onClick={() => lgo(`/local/team/${t.id}`)}>
               <Pic kind="team" id={t.id} name={t.name} size={44} />
               <span className="lc-tl-t"><b>{t.name}</b><small className="muted">{[t.place, t.p ? L(`${N(t.p)} ম্যাচ`, `${t.p} matches`) : L("এখনো ম্যাচ নেই", "No matches yet"), t.p ? L(`জয় ${N(t.w)} · হার ${N(t.l)}`, `W ${t.w} · L ${t.l}`) : null].filter(Boolean).join(" · ")}</small></span>
-              {t.p > 0 && <span className={"lc-tl-pct" + (t.w ? "" : " zero")}>{N(Math.round((t.w * 100) / Math.max(1, t.w + t.l)))}%</span>}
+              {t.p >= 3 && <span className={"lc-tl-pct" + (t.w ? "" : " zero")}>{N(Math.round((t.w * 100) / Math.max(1, t.w + t.l)))}%</span>}
             </button>
           ))}</div>
         )}
