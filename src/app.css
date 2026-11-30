@@ -2291,3 +2291,33 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .sc-part-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #00875a, #19b37d); }
 .sc-tabs { grid-auto-columns: minmax(132px, 1fr); }
 .sc-tabs button small { white-space: nowrap; }
+/* ═══ ম্যাচের পরিসংখ্যান ═══ */
+.cx { display: grid; gap: 12px; }
+.cx-cmp { padding: 14px 16px; }
+.cx-teams { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.cx-teams span { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.cx-teams b { font-size: 13.5px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cx-row { padding: 9px 0; border-top: 1px solid var(--line); }
+.cx-vals { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; gap: 6px; }
+.cx-vals span { text-align: center; font-size: 12.5px; color: var(--muted); }
+.cx-vals b { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--muted); }
+.cx-vals b:last-child { text-align: right; }
+.cx-vals b.win { color: var(--text); }
+.cx-bar { display: flex; gap: 3px; height: 6px; margin-top: 6px; }
+.cx-bar i { display: block; height: 100%; border-radius: 99px; min-width: 3px; transition: width .5s ease; }
+.cx-bar i.a { background: linear-gradient(90deg, #00875a, #19b37d); }
+.cx-bar i.b { background: linear-gradient(90deg, #f7c948, #e0a526); }
+.cx-foot { font-size: 12px; text-align: center; padding-top: 8px; border-top: 1px solid var(--line); }
+.cx-grid { display: grid; gap: 10px; }
+.cx-lead { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.cx-lead-h { padding: 10px 14px 6px; font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .02em; }
+.cx-lead-r { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; padding: 8px 14px; text-align: left; border-top: 1px solid var(--line); }
+.cx-lead-r.top { background: linear-gradient(90deg, var(--greenDim), transparent 70%); }
+.cx-lead-n { display: flex; flex-direction: column; min-width: 0; }
+.cx-lead-n b { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cx-lead-r.top .cx-lead-n b { font-size: 15px; }
+.cx-lead-n small { font-size: 12px; color: var(--muted); }
+.cx-lead-v { font-size: 16px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.cx-lead-v small { font-size: 12px; font-weight: 500; color: var(--muted); }
+.cx-lead-r.top .cx-lead-v { font-size: 19px; color: var(--green); }
+@media (min-width: 640px) { .cx-grid { grid-template-columns: 1fr 1fr; } }

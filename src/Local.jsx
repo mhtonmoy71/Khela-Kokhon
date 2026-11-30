@@ -565,13 +565,14 @@ function MatchView({ id, user, goProfile, toast }) {
       {m.status !== "scheduled" && st && (
         <>
           <div className="mp-tabs afp-tabs" role="tablist">
-            {[["sum", m.status === "live" ? L("লাইভ", "Live") : L("সংক্ষেপ", "Summary")], ["card", L("স্কোরকার্ড", "Scorecard")], ...(st.card ? [] : [["balls", L("ওভার ধরে", "Overs")]])].map(([k, l]) => (
+            {[["sum", m.status === "live" ? L("লাইভ", "Live") : L("সংক্ষেপ", "Summary")], ["card", L("স্কোরকার্ড", "Scorecard")], ["stats", L("পরিসংখ্যান", "Stats")], ...(st.card ? [] : [["balls", L("ওভার ধরে", "Overs")]])].map(([k, l]) => (
               <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>
             ))}
           </div>
           {(m.potm || (canAdmin && m.status === "done")) && <Potm m={m} st={st} nm={nm} canEdit={canAdmin && m.status === "done"} onSet={(pid) => setM({ ...m, potm: pid })} toast={toast} />}
           {tab === "sum" && <Summary m={m} st={st} nm={nm} />}
           {tab === "card" && <Scorecard m={m} st={st} nm={nm} />}
+          {tab === "stats" && <MatchStats m={m} st={st} nm={nm} />}
           {tab === "card" && st.card && <p className="sec muted lc-note lc-imp-note">{L(`এই ম্যাচ অন্য অ্যাপ থেকে আনা স্কোরকার্ড${m.card?.src ? ` (${m.card.src})` : ""}; বল ধরে হিসাব নেই। "হিসাবের বাইরে" রান মূল স্কোরকার্ডেও কোনো ব্যাটারের নামে ছিল না।`, "Imported scorecard; no ball-by-ball data.")}</p>}
           {tab === "balls" && <BallByBall st={st} m={m} />}
         </>
@@ -590,6 +591,98 @@ function MatchView({ id, user, goProfile, toast }) {
       )}
       {!user && m.status !== "done" && <div className="sec"><p className="muted lc-note">{L("স্কোরার হলে লগইন করুন।", "Scorer? Log in.")} <button className="link" onClick={goProfile}>{L("লগইন", "Log in")}</button></p></div>}
     </>
+  );
+}
+
+// ═════════ ম্যাচের পরিসংখ্যান: দুই দলের তুলনা আর সেরা পারফরম্যান্স ═════════
+function MatchStats({ m, st, nm }) {
+  const { L, N } = useL();
+  const S = useMemo(() => {
+    const side = { a: { r: 0, w: 0, legal: 0, f4: 0, f6: 0, dots: 0, ex: 0, bound: 0, hi: 0, ct: 0 }, b: { r: 0, w: 0, legal: 0, f4: 0, f6: 0, dots: 0, ex: 0, bound: 0, hi: 0, ct: 0 } };
+    const P = new Map();
+    const g = (id, sd) => { if (!P.has(id)) P.set(id, { id, sd, r: 0, b: 0, f4: 0, f6: 0, out: 0, w: 0, rc: 0, legal: 0, ct: 0, dots: 0 }); return P.get(id); };
+    for (const inn of st.inns) {
+      const bat = inn.bat, bowl = bat === "a" ? "b" : "a", A = side[bat];
+      A.r += inn.runs; A.w += inn.wkts; A.legal += inn.legal || 0; side[bowl].ex += inn.extrasTotal || 0;
+      for (const b of inn.batters) {
+        A.f4 += b.f4 || 0; A.f6 += b.f6 || 0; A.dots += b.dots || 0; A.hi = Math.max(A.hi, b.r);
+        const x = g(b.id, bat); x.r += b.r; x.b += b.b; x.f4 += b.f4 || 0; x.f6 += b.f6 || 0; if (b.out) x.out++;
+        if (b.out?.f && ["caught", "stumped", "runout"].includes(b.out.k)) { g(b.out.f, bowl).ct++; side[bowl].ct++; }
+      }
+      for (const w of inn.bowlers) { const x = g(w.id, bowl); x.w += w.w; x.rc += w.r; x.legal += w.legal; x.dots += w.dots || 0; }
+    }
+    for (const sd of ["a", "b"]) side[sd].bound = side[sd].f4 * 4 + side[sd].f6 * 6;
+    const all = [...P.values()];
+    const top = (f, v, n = 3) => all.filter(f).sort((p, q) => v(q) - v(p)).slice(0, n);
+    return {
+      side,
+      runs: top((x) => x.b > 0 || x.r > 0, (x) => x.r * 1000 - x.b),
+      wkts: top((x) => x.w > 0, (x) => x.w * 1000 - x.rc),
+      six: top((x) => x.f6 > 0, (x) => x.f6 * 100 + x.r / 1000),
+      four: top((x) => x.f4 > 0, (x) => x.f4 * 100 + x.r / 1000),
+      sr: top((x) => x.b >= 10, (x) => (x.r * 100) / x.b, 2),
+      eco: top((x) => x.legal >= 12, (x) => -(x.rc * 6) / x.legal, 2),
+      field: top((x) => x.ct > 0, (x) => x.ct, 2),
+    };
+  }, [st]);
+  const tm = (sd) => (sd === "a" ? m.a : m.b);
+  const A = S.side.a, B = S.side.b;
+  const rr = (x) => (x.legal ? (x.r * 6) / x.legal : 0);
+  const ov = (l) => `${Math.floor(l / 6)}${l % 6 ? "." + (l % 6) : ""}`;
+  const rows = [
+    [L("রান", "Runs"), A.r, B.r],
+    [L("রান রেট", "Run rate"), rr(A), rr(B), 2],
+    [L("উইকেট হারিয়েছে", "Wickets lost"), A.w, B.w, 0, true],
+    [L("চার", "Fours"), A.f4, B.f4],
+    [L("ছক্কা", "Sixes"), A.f6, B.f6],
+    [L("বাউন্ডারি থেকে রান", "Runs in boundaries"), A.bound, B.bound],
+    [L("সর্বোচ্চ ব্যক্তিগত", "Top score"), A.hi, B.hi],
+    [L("অতিরিক্ত দিয়েছে", "Extras conceded"), A.ex, B.ex, 0, true],
+    ...(A.dots + B.dots > 0 ? [[L("ডট বল খেলেছে", "Dot balls faced"), A.dots, B.dots, 0, true]] : []),
+    [L("ক্যাচ/রান আউট/স্টাম্পিং", "Catches, run outs, stumpings"), A.ct, B.ct],
+  ];
+  const fmt = (v, d) => N(d ? v.toFixed(d) : v);
+  const Leader = ({ title, list, val, sub }) => list.length ? (
+    <div className="cx-lead">
+      <div className="cx-lead-h">{title}</div>
+      {list.map((x, i) => (
+        <button key={x.id} className={"cx-lead-r" + (i === 0 ? " top" : "")} onClick={() => lgo(`/local/p/${x.id}`)}>
+          <Pic kind="player" id={x.id} name={nm(x.id)} size={i === 0 ? 40 : 30} />
+          <span className="cx-lead-n"><b>{nm(x.id)}</b><small>{[tm(x.sd)?.name, sub(x)].filter(Boolean).join(" · ")}</small></span>
+          <span className="cx-lead-v">{val(x)}</span>
+        </button>
+      ))}
+    </div>
+  ) : null;
+  return (
+    <div className="sec cx">
+      <div className="card cx-cmp">
+        <div className="cx-teams">
+          <span><Pic kind="team" id={m.a?.id} name={m.a?.name} size={28} /><b>{m.a?.name}</b></span>
+          <span><b>{m.b?.name}</b><Pic kind="team" id={m.b?.id} name={m.b?.name} size={28} /></span>
+        </div>
+        {rows.filter(([, a, b]) => a || b).map(([l, a, b, d, low]) => {
+          const tot = a + b || 1;
+          return (
+            <div key={l} className="cx-row">
+              <div className="cx-vals"><b className={a !== b && ((low ? a < b : a > b)) ? "win" : ""}>{fmt(a, d)}</b><span>{l}</span><b className={a !== b && ((low ? b < a : b > a)) ? "win" : ""}>{fmt(b, d)}</b></div>
+              <div className="cx-bar"><i className="a" style={{ width: `${(a * 100) / tot}%` }} /><i className="b" style={{ width: `${(b * 100) / tot}%` }} /></div>
+            </div>
+          );
+        })}
+        <div className="cx-foot muted">{L(`ওভার: ${N(ov(A.legal))} বনাম ${N(ov(B.legal))}`, `Overs: ${ov(A.legal)} v ${ov(B.legal)}`)}</div>
+      </div>
+      <h2 className="lc-ts-h">{L("সেরা পারফরম্যান্স", "Top performers")}</h2>
+      <div className="cx-grid">
+        <Leader title={L("সবচেয়ে বেশি রান", "Most runs")} list={S.runs} val={(x) => <>{N(x.r)}{x.out ? "" : "*"}<small> ({N(x.b)})</small></>} sub={(x) => L(`চার ${N(x.f4)} · ছক্কা ${N(x.f6)}`, `${x.f4}×4 · ${x.f6}×6`)} />
+        <Leader title={L("সবচেয়ে বেশি উইকেট", "Most wickets")} list={S.wkts} val={(x) => `${N(x.w)}/${N(x.rc)}`} sub={(x) => L(`${N(ov(x.legal))} ওভার`, `${ov(x.legal)} ov`)} />
+        <Leader title={L("সবচেয়ে বেশি ছক্কা", "Most sixes")} list={S.six} val={(x) => N(x.f6)} sub={(x) => L(`${N(x.r)} রান`, `${x.r} runs`)} />
+        <Leader title={L("সবচেয়ে বেশি চার", "Most fours")} list={S.four} val={(x) => N(x.f4)} sub={(x) => L(`${N(x.r)} রান`, `${x.r} runs`)} />
+        <Leader title={L("সেরা স্ট্রাইক রেট", "Best strike rate")} list={S.sr} val={(x) => N(((x.r * 100) / x.b).toFixed(1))} sub={(x) => L(`${N(x.r)} রান, ${N(x.b)} বল`, `${x.r} off ${x.b}`)} />
+        <Leader title={L("সেরা ইকোনমি", "Best economy")} list={S.eco} val={(x) => N(((x.rc * 6) / x.legal).toFixed(2))} sub={(x) => L(`${N(ov(x.legal))} ওভারে ${N(x.rc)} রান`, `${x.rc} in ${ov(x.legal)} ov`)} />
+        <Leader title={L("সেরা ফিল্ডার", "Best fielder")} list={S.field} val={(x) => N(x.ct)} sub={() => L("ক্যাচ/রান আউট/স্টাম্পিং", "dismissals")} />
+      </div>
+    </div>
   );
 }
 
