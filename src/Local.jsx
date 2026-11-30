@@ -496,6 +496,18 @@ function MatchView({ id, user, goProfile, toast }) {
   }, [id, m?.status]);
   useEffect(() => { if (user) { lc.can("match", id).then(setCan); lc.can("match", id, "admin").then(setCanAdmin); } }, [id, user?.id]);
   const st = useMemo(() => (m && balls ? compute(m, balls) : null), [m, balls]);
+  // স্কোরকার্ডে থাকা সবার নাম (একাদশের বাইরের ফিল্ডার, বদলি ইত্যাদি)
+  useEffect(() => {
+    if (!st) return;
+    const ids = new Set();
+    for (const inn of st.inns) {
+      for (const b of inn.batters) { ids.add(b.id); if (b.out?.f) ids.add(b.out.f); if (b.out?.bowl) ids.add(b.out.bowl); }
+      for (const w of inn.bowlers) ids.add(w.id);
+      for (const f of inn.fow) if (f.id) ids.add(f.id);
+    }
+    const miss = [...ids].filter((x) => x && typeof x === "string" && !names[x]);
+    if (miss.length) lc.players(miss).then((ps) => setNames((o) => ({ ...o, ...nameMap(ps) }))).catch(() => {});
+  }, [st]);
   if (m === null) return <Loading />;
   if (!m) return <><Back /><div className="sec"><div className="card empty">{L("ম্যাচটি পাওয়া যায়নি", "Match not found")}</div></div></>;
   const nm = (pid) => names[pid] || "…";
@@ -708,7 +720,8 @@ export const ballCls = (x) => (/W/.test(x) ? "w" : /^6/.test(x) && !/wd|nb|b/.te
 
 export function outText(o, nm, lang) {
   if (!o) return lang === "bn" ? "অপরাজিত" : "not out";
-  const f = o.f ? nm(o.f) : "";
+  const clean = (x) => (x === "…" ? "" : x);
+  const f = o.f ? clean(nm(o.f)) : "";
   const b = o.bowl ? nm(o.bowl) : "";
   if (lang !== "bn") {
     return o.k === "bowled" ? `b ${b}` : o.k === "caught" ? (o.f && o.f === o.bowl ? `c & b ${b}` : `c ${f} b ${b}`) : o.k === "lbw" ? `lbw b ${b}`
@@ -720,52 +733,89 @@ export function outText(o, nm, lang) {
 
 function Scorecard({ m, st, nm }) {
   const { L, N, lang } = useL();
-  const [open, setOpen] = useState(() => st.inns.length - 1);
+  const [k, setK] = useState(0);
   const xi = (side) => m.xi?.[side] || [];
+  const inn = st.inns[Math.min(k, st.inns.length - 1)];
+  if (!inn) return null;
+  const tm = (side) => (side === "a" ? m.a : m.b);
+  const innLabel = (i) => (st.test ? L(`${["১ম", "২য়"][Math.ceil((i + 1) / 2) - 1] || ""} ইনিংস`, `${["1st", "2nd"][Math.ceil((i + 1) / 2) - 1] || ""} inns`) : null);
+  const score = (x) => `${N(x.runs)}${x.wkts < st.maxW ? "/" + N(x.wkts) : ""}${x.endReason === "dec" ? "d" : ""}`;
+  const batted = new Set(inn.batters.map((b) => b.id));
+  const dnb = xi(inn.bat).filter((p) => !batted.has(p));
+  const ex = inn.extras;
+  const exParts = [[ex.wd, L("ওয়াইড", "wd")], [ex.nb, L("নো-বল", "nb")], [ex.b, L("বাই", "b")], [ex.lb, L("লেগ বাই", "lb")], [ex.pen, L("পেনাল্টি", "pen")]].filter(([v]) => v);
+  const parts = inn.parts.filter((p) => p.runs || p.balls);
+  const maxPart = Math.max(1, ...parts.map((p) => p.runs));
+  const Bat = ({ b }) => {
+    const notOut = !b.out && !b.retired;
+    return (
+      <div className={"sc-row" + (notOut ? " no" : "")}>
+        <span className="sc-who">
+          <button className="sc-nm" onClick={() => lgo(`/local/p/${b.id}`)}>{nm(b.id)}{notOut && <i>*</i>}</button>
+          <small>{b.retired && !b.out ? L("রিটায়ার্ড হার্ট", "retired hurt") : outText(b.out, nm, lang)}</small>
+        </span>
+        <span className="sc-r">{N(b.r)}</span><span>{N(b.b)}</span><span>{N(b.f4)}</span><span>{N(b.f6)}</span><span className="sc-sr">{N(b.sr.toFixed(1))}</span>
+      </div>
+    );
+  };
   return (
-    <div className="sec">
-      {st.inns.map((inn, k) => {
-        const batted = new Set(inn.batters.map((b) => b.id));
-        const dnb = xi(inn.bat).filter((p) => !batted.has(p));
-        const ex = inn.extras;
-        return (
-          <div key={k} className="card lc-inn">
-            <button className={"lc-inn-h" + (open === k ? " open" : "")} onClick={() => setOpen(open === k ? -1 : k)} aria-expanded={open === k}>
-              <span className="lc-inn-n"><b>{sideName(m, inn.bat)}</b><small className="muted">{[st.test ? L(`${["১ম", "২য়"][Math.ceil((k + 1) / 2) - 1] || ""} ইনিংস`, `${["1st", "2nd"][Math.ceil((k + 1) / 2) - 1] || ""} innings`) : null, open === k ? L("লুকান", "Hide") : L("পুরো স্কোর দেখুন", "View full scorecard")].filter(Boolean).join(" · ")}</small></span>
-              <span className="lc-inn-s">{N(inn.runs)}/{N(inn.wkts)}{inn.endReason === "dec" ? "d" : ""} <small className="muted">({N(inn.oversTxt)} {L("ওভার", "ov")})</small><i className="lc-chev" aria-hidden="true" /></span>
+    <div className="sec sc">
+      {st.inns.length > 1 && (
+        <div className="sc-tabs" role="tablist">
+          {st.inns.map((x, i) => (
+            <button key={i} role="tab" aria-selected={i === k} className={i === k ? "on" : ""} onClick={() => setK(i)}>
+              <Pic kind="team" id={tm(x.bat)?.id} name={tm(x.bat)?.name} size={22} />
+              <span><b>{tm(x.bat)?.name}</b><small>{[innLabel(i), score(x)].filter(Boolean).join(" · ")}</small></span>
             </button>
-            {open === k && (
-              <>
-                <div className="lc-tbl">
-                  <div className="lc-tr th"><span>{L("ব্যাটার", "Batter")}</span><span>{L("রান", "R")}</span><span>{L("বল", "B")}</span><span>{L("৪", "4s")}</span><span>{L("৬", "6s")}</span><span>{L("স্ট্রা. রে.", "SR")}</span></div>
-                  {inn.batters.map((b) => (
-                    <div key={b.id} className="lc-tr">
-                      <span><button className="link lc-pn" onClick={() => lgo(`/local/p/${b.id}`)}>{nm(b.id)}</button><small className="muted">{b.retired && !b.out ? L("রিটায়ার্ড হার্ট", "retired hurt") : outText(b.out, nm, lang)}</small></span>
-                      <span><b>{N(b.r)}</b></span><span>{N(b.b)}</span><span>{N(b.f4)}</span><span>{N(b.f6)}</span><span>{N(b.sr.toFixed(1))}</span>
-                    </div>
-                  ))}
-                  <div className="lc-tr ex"><span>{L("অতিরিক্ত", "Extras")} <small className="muted">{L(`ওয়াইড ${N(ex.wd)}, নো-বল ${N(ex.nb)}, বাই ${N(ex.b)}, লেগ বাই ${N(ex.lb)}${ex.pen ? `, পেনাল্টি ${N(ex.pen)}` : ""}`, `wd ${ex.wd}, nb ${ex.nb}, b ${ex.b}, lb ${ex.lb}${ex.pen ? `, p ${ex.pen}` : ""}`)}{ex.other ? L(`, হিসাবের বাইরে ${N(ex.other)}`, `, unattributed ${ex.other}`) : ""})</small></span><span><b>{N(inn.extrasTotal)}</b></span></div>
-                  <div className="lc-tr tot"><span>{L("মোট", "Total")}</span><span><b>{N(inn.runs)}/{N(inn.wkts)}</b></span><span className="muted">({N(inn.oversTxt)})</span></div>
-                  {dnb.length > 0 && <div className="lc-dnb muted">{L("ব্যাট করেননি", "Did not bat")}: {dnb.map(nm).join(", ")}</div>}
-                  {inn.fow.length > 0 && <div className="lc-dnb muted">{L("উইকেট পতন", "Fall of wickets")}: {inn.fow.map((f) => `${N(f.r)}/${N(f.w)} (${nm(f.id)}, ${N(f.over)})`).join(", ")}</div>}
-                </div>
-                <div className="lc-tbl">
-                  <div className="lc-tr th b7"><span>{L("বোলার", "Bowler")}</span><span title="ওভার">{L("ও", "O")}</span><span title="মেডেন">{L("মে", "M")}</span><span title="রান">{L("রা", "R")}</span><span title="উইকেট">{L("উই", "W")}</span><span>{L("ডট", "Dot")}</span><span title="ইকোনমি">{L("ইকো", "Econ")}</span></div>
-                  {inn.bowlers.map((b) => (
-                    <div key={b.id} className="lc-tr b7">
-                      <span><button className="link lc-pn" onClick={() => lgo(`/local/p/${b.id}`)}>{nm(b.id)}</button>{b.wd || b.nb ? <small className="muted">{[b.wd ? L(`ওয়াইড ${N(b.wd)}`, `${b.wd}wd`) : "", b.nb ? L(`নো-বল ${N(b.nb)}`, `${b.nb}nb`) : ""].filter(Boolean).join(" · ")}</small> : null}</span>
-                      <span>{N(b.oversTxt)}</span><span>{N(b.md)}</span><span>{N(b.r)}</span><span><b>{N(b.w)}</b></span><span>{N(b.dots)}</span><span>{N(b.econ.toFixed(1))}</span>
-                    </div>
-                  ))}
-                </div>
-                {inn.parts.filter((p) => p.runs || p.balls).length > 0 && (
-                  <div className="lc-dnb muted">{L("জুটি", "Partnerships")}: {inn.parts.filter((p) => p.runs || p.balls).map((p) => `${nm(p.a)}–${nm(p.b)} ${N(p.runs)} (${N(p.balls)})`).join(" · ")}</div>
-                )}
-              </>
-            )}
+          ))}
+        </div>
+      )}
+      <div className="card sc-card">
+        <div className="sc-head">
+          <Pic kind="team" id={tm(inn.bat)?.id} name={tm(inn.bat)?.name} size={36} />
+          <span className="sc-head-t"><b>{tm(inn.bat)?.name}</b>{innLabel(k) && <small>{innLabel(k)}</small>}</span>
+          <span className="sc-head-s"><b>{score(inn)}</b><small>{L(`${N(inn.oversTxt)} ওভার · রান রেট ${N(inn.rr.toFixed(2))}`, `${inn.oversTxt} ov · RR ${inn.rr.toFixed(2)}`)}</small></span>
+        </div>
+
+        <div className="sc-h"><span>{L("ব্যাটিং", "Batting")}</span><span>{L("রান", "R")}</span><span>{L("বল", "B")}</span><span>{L("৪", "4s")}</span><span>{L("৬", "6s")}</span><span className="sc-sr">{L("স্ট্রা. রে.", "SR")}</span></div>
+        {inn.batters.map((b) => <Bat key={b.id} b={b} />)}
+        <div className="sc-ex">
+          <span>{L("অতিরিক্ত", "Extras")}<small>{[...exParts.map(([v, l]) => `${l} ${N(v)}`), ex.other ? L(`হিসাবের বাইরে ${N(ex.other)}`, `unattributed ${ex.other}`) : null].filter(Boolean).join(" · ") || "—"}</small></span>
+          <b>{N(inn.extrasTotal)}</b>
+        </div>
+        <div className="sc-tot"><span>{L("মোট", "Total")}</span><b>{score(inn)}</b><small>{L(`${N(inn.oversTxt)} ওভার`, `${inn.oversTxt} ov`)}</small></div>
+        {dnb.length > 0 && <div className="sc-note"><span>{L("ব্যাট করেননি", "Did not bat")}</span><p>{dnb.map((p, i) => <button key={p} onClick={() => lgo(`/local/p/${p}`)}>{nm(p)}{i < dnb.length - 1 ? "," : ""}</button>)}</p></div>}
+
+        {inn.fow.length > 0 && (
+          <div className="sc-block">
+            <div className="sc-bh">{L("উইকেট পতন", "Fall of wickets")}</div>
+            <div className="sc-fow">{inn.fow.map((f, i) => (
+              <span key={i}><b>{N(f.r)}-{N(f.w)}</b><small>{nm(f.id)}</small><em>{L(`${N(f.over)} ওভার`, `${f.over} ov`)}</em></span>
+            ))}</div>
           </div>
-        );
-      })}
+        )}
+
+        <div className="sc-h b"><span>{L("বোলিং", "Bowling")}</span><span title={L("ওভার", "Overs")}>{L("ও", "O")}</span><span title={L("মেডেন", "Maidens")}>{L("মে", "M")}</span><span title={L("রান", "Runs")}>{L("রা", "R")}</span><span title={L("উইকেট", "Wickets")}>{L("উই", "W")}</span><span>{L("ডট", "0s")}</span><span className="sc-sr" title={L("ইকোনমি", "Economy")}>{L("ইকো", "Econ")}</span></div>
+        {inn.bowlers.map((b) => (
+          <div key={b.id} className={"sc-row b" + (b.w >= 3 ? " hot" : "")}>
+            <span className="sc-who"><button className="sc-nm" onClick={() => lgo(`/local/p/${b.id}`)}>{nm(b.id)}</button>{b.wd || b.nb ? <small>{[b.wd ? L(`ওয়াইড ${N(b.wd)}`, `${b.wd} wd`) : "", b.nb ? L(`নো-বল ${N(b.nb)}`, `${b.nb} nb`) : ""].filter(Boolean).join(" · ")}</small> : null}</span>
+            <span>{N(b.oversTxt)}</span><span>{N(b.md)}</span><span>{N(b.r)}</span><span className="sc-r">{N(b.w)}</span><span>{N(b.dots)}</span><span className="sc-sr">{N(b.econ.toFixed(1))}</span>
+          </div>
+        ))}
+
+        {parts.length > 0 && (
+          <div className="sc-block">
+            <div className="sc-bh">{L("জুটি", "Partnerships")}</div>
+            {parts.map((p, i) => (
+              <div key={i} className="sc-part">
+                <span className="sc-part-n">{nm(p.a)} <i>·</i> {nm(p.b)}</span>
+                <span className="sc-part-v"><b>{N(p.runs)}</b><small>{L(`${N(p.balls)} বল`, `${p.balls} b`)}</small></span>
+                <span className="sc-part-bar"><i style={{ width: `${(p.runs * 100) / maxPart}%` }} /></span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
