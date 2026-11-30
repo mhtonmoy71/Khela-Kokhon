@@ -6568,7 +6568,7 @@ function Nav({ tab, go, sp }) {
   }, [sp.on, sp.here]);
   return (
     <nav className="nav">
-      {tip && <div className="sf-tip" onClick={() => setTip(false)}>{lang === "bn" ? "আবার চাপলে ক্রিকেট" : "Tap again for cricket"}</div>}
+      {tip && <div className="sf-tip" onClick={() => setTip(false)}>{sp.sport === "cricket" ? (lang === "bn" ? "আবার চাপলে ফুটবল" : "Tap again for football") : lang === "bn" ? "আবার চাপলে ক্রিকেট" : "Tap again for cricket"}</div>}
       <div className="nav-in">
         {TABS.map(({ id, Icon, center }) => center ? (
           <button key={id} className={"nav-ask" + (tab === id ? " on" : "")} onClick={() => go(id)}>

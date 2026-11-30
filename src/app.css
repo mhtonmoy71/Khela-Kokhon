@@ -2322,3 +2322,14 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .cx-lead-r.first .cx-lead-v { font-size: 19px; color: var(--green); }
 @media (min-width: 640px) { .cx-grid { grid-template-columns: 1fr 1fr; } }
 .mp-tabs { box-shadow: 0 -8px 0 var(--bg); }
+/* পরিমার্জন: সরু খালি অবস্থা, সারির তালিকা, পোডিয়ামের পুরো নাম */
+.lc-none { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 14px; border: 1px dashed var(--line); color: var(--muted); font-size: 13.5px; }
+.lc-none .link { font-weight: 700; color: var(--green); white-space: nowrap; }
+.lc-rows { padding: 0; overflow: hidden; }
+.lc-tl.lc-tl-r { width: 100%; border-radius: 0; box-shadow: none; background: none; border: 0; border-bottom: 1px solid var(--line); }
+.lc-tl-r:last-child { border-bottom: 0; }
+.lc-pod-n { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; text-align: center; }
+.lc-hero2 { position: relative; }
+.lc-hero-share { position: absolute; top: 12px; right: 12px; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.16); color: #fff; z-index: 2; }
+.lc-hero-share svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.lc-hero2.tour .lc-hero2-t { padding-right: 30px; }
