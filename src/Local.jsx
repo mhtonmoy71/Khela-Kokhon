@@ -2052,21 +2052,6 @@ function PlayerPage({ id, user, toast }) {
             </div>
           )}
           <div className="sec lc-fmt-w"><FmtChips ms={tMs} v={fmOn} set={setFm} /></div>
-          {wl && s.matches > 0 && (
-            <div className="sec">
-              <div className="card lc-wl">
-                <div className="lc-st-h">{teamF === "cap" ? L("অধিনায়ক হিসেবে ফল", "Results as captain") : L("খেললে দলের ফল", "Team results")} <small className="muted">· {N(s.matches)} {L("ম্যাচ", "matches")}</small></div>
-                <div className="lc-wl-g">
-                  <div className="w"><b>{N(wl.w)}</b><small>{L("জয়", "Won")}</small></div>
-                  <div className="l"><b>{N(wl.l)}</b><small>{L("হার", "Lost")}</small></div>
-                  {wl.t + wl.d > 0 && <div><b>{N(wl.t + wl.d)}</b><small>{L("টাই/ড্র", "Tie/Draw")}</small></div>}
-                  {wl.nr > 0 && <div><b>{N(wl.nr)}</b><small>{L("ফল নেই", "No result")}</small></div>}
-                  <div className="p"><b>{wl.w + wl.l ? N(Math.round((wl.w * 100) / (wl.w + wl.l))) + "%" : "–"}</b><small>{L("জয়ের হার", "Win %")}</small></div>
-                </div>
-                {wl.w + wl.l > 0 && <div className="lc-wl-bar"><i className="w" style={{ flex: wl.w || 0.001 }} /><i className="l" style={{ flex: wl.l || 0.001 }} /></div>}
-              </div>
-            </div>
-          )}
           <div className="sec">
             <div className="card lc-stats">
               <div className="lc-st-h">{L("ব্যাটিং", "Batting")} <small className="muted">· {N(s.matches)} {L("ম্যাচ", "matches")}</small></div>
@@ -2118,6 +2103,19 @@ function PlayerPage({ id, user, toast }) {
                 </>
               )}
             </div>
+            {wl && s.matches > 0 && (
+              <div className="card lc-wl lc-mt">
+                <div className="lc-st-h">{teamF === "cap" ? L("অধিনায়ক হিসেবে ফল", "Results as captain") : L("খেললে দলের ফল", "Team results")} <small className="muted">· {N(s.matches)} {L("ম্যাচ", "matches")}</small></div>
+                <div className="lc-wl-g">
+                  <div className="w"><b>{N(wl.w)}</b><small>{L("জয়", "Won")}</small></div>
+                  <div className="l"><b>{N(wl.l)}</b><small>{L("হার", "Lost")}</small></div>
+                  {wl.t + wl.d > 0 && <div><b>{N(wl.t + wl.d)}</b><small>{L("টাই/ড্র", "Tie/Draw")}</small></div>}
+                  {wl.nr > 0 && <div><b>{N(wl.nr)}</b><small>{L("ফল নেই", "No result")}</small></div>}
+                  <div className="p"><b>{wl.w + wl.l ? N(Math.round((wl.w * 100) / (wl.w + wl.l))) + "%" : "–"}</b><small>{L("জয়ের হার", "Win %")}</small></div>
+                </div>
+                {wl.w + wl.l > 0 && <div className="lc-wl-bar"><i className="w" style={{ flex: wl.w || 0.001 }} /><i className="l" style={{ flex: wl.l || 0.001 }} /></div>}
+              </div>
+          )}
             <PlayerDeep id={id} shown={shown} teamOf={teamOf} />
           </div>
           <div className="sec">
