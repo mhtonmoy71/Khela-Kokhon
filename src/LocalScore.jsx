@@ -454,6 +454,7 @@ function ScoreSheet({ kind, setKind, onClose, ball, push, nm, striker, ns, bowle
   const [bye, setBye] = useState(false);
   const [wk, setWk] = useState(null);
   const [f, setF] = useState(null);
+  const [byWk, setByWk] = useState(false);       // ক্যাচ উইকেটকিপারের (লোকাল ক্রিকেটে কিপার বদলায়, তাই প্রতি ক্যাচে)
   const [who, setWho] = useState(striker);
   const [ran, setRan] = useState(0);
   const [confirm, setConfirm] = useState(null);
@@ -485,8 +486,12 @@ function ScoreSheet({ kind, setKind, onClose, ball, push, nm, striker, ns, bowle
           <><b className="lc-mt">{L("কে আউট?", "Who is out?")}</b>
             <div className="lc-xi">{[striker, ns].map((p) => <button key={p} className={"lc-xi-p" + (who === p ? " on" : "")} onClick={() => setWho(p)}>{nm(p)}</button>)}</div></>
         )}
+        {wk === "caught" && (
+          <><b className="lc-mt">{L("ক্যাচ কে ধরেছেন?", "Who took the catch?")}</b>
+            <div className="lc-seg3 two">{[[false, L("ফিল্ডার", "Fielder")], [true, L("উইকেটকিপার", "Wicketkeeper")]].map(([k, l]) => <button key={l} className={byWk === k ? "on" : ""} onClick={() => setByWk(k)}>{l}</button>)}</div></>
+        )}
         {needF && (
-          <><b className="lc-mt">{wk === "caught" ? L("ক্যাচ ধরেছেন কে?", "Caught by?") : wk === "stumped" ? L("স্টাম্প করেছেন কে?", "Stumped by?") : L("রান আউট করেছেন কে? (ঐচ্ছিক)", "Run out by? (optional)")}</b>
+          <><b className="lc-mt">{wk === "caught" ? (byWk ? L("উইকেটকিপার কে ছিলেন?", "Who was keeping?") : L("ক্যাচ ধরেছেন কে?", "Caught by?")) : wk === "stumped" ? L("স্টাম্প করেছেন কে?", "Stumped by?") : L("রান আউট করেছেন কে? (ঐচ্ছিক)", "Run out by? (optional)")}</b>
             <div className="lc-xi">{bowlXI.map((p) => <button key={p} className={"lc-xi-p" + (f === p ? " on" : "")} onClick={() => setF(p)}>{nm(p)}{p === bowler ? L(" (বোলার)", " (bowler)") : ""}</button>)}</div></>
         )}
         {wk === "runout" && (
@@ -494,7 +499,7 @@ function ScoreSheet({ kind, setKind, onClose, ball, push, nm, striker, ns, bowle
             <div className="lc-xi">{[0, 1, 2, 3].map((n) => <button key={n} className={"lc-xi-p" + (ran === n ? " on" : "")} onClick={() => setRan(n)}>{N(n)}</button>)}</div></>
         )}
         <button className="btn block lc-mt out-btn" disabled={!ready} onClick={() => {
-          const w = { k: wk, out: needWho ? who : striker, f: f || null };
+          const w = { k: wk, out: needWho ? who : striker, f: f || null, ...(wk === "caught" ? { wk: byWk } : {}) };
           const n = wk === "runout" ? ran : 0;
           // ওয়াইডে দৌড়ানো রান ওয়াইডের অতিরিক্ত; নো-বলে ব্যাটের রান
           if (on === "wd") ball({ x: "wd", xr: n, w });

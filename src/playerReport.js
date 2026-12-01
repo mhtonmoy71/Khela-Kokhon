@@ -2,7 +2,7 @@
 //  খেলোয়াড়ের সব পরিসংখ্যান ডাউনলোড: PDF রিপোর্ট আর এক্সেলে খোলার CSV
 //  PDF-এর পাতা আগে HTML-এ আঁকা (বাংলা যুক্তাক্ষর ঠিক রাখতে), তারপর ছবি করে A4-এ (localPdf.js-এর htmlToPdf)
 // ═══════════════════════════════════════════════════════════════
-import { bnNum, W_BN, playerStats, stageName, keeperOf } from "./cricket.js";
+import { bnNum, W_BN, playerStats, stageName, keepersOf, isKeeperCatch } from "./cricket.js";
 import { htmlToPdf } from "./localPdf.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -15,17 +15,17 @@ export function matchLog(id, shown) {
   for (const { m, st } of [...shown].sort((a, b) => new Date(a.m.scheduled_at || a.m.created_at) - new Date(b.m.scheduled_at || b.m.created_at))) {
     const my = (m.xi?.a || []).includes(id) ? "a" : "b", op = my === "a" ? m.b : m.a, me = my === "a" ? m.a : m.b;
     const bat = [], bowl = [], fld = { ct: 0, st: 0, ro: 0, ctwk: 0 };
-    const K = { a: keeperOf(m, st, "a"), b: keeperOf(m, st, "b") };
+    const K = { a: keepersOf(m, st, "a"), b: keepersOf(m, st, "b") };
     st.inns.forEach((inn, ii) => {
       const k = inn.batters.findIndex((x) => x.id === id);
       if (k >= 0) { const b = inn.batters[k]; if (b.b > 0 || b.r > 0 || b.out) bat.push({ ...b, pos: k + 1, inn: ii + 1, first: ii === 0 }); }
       const w = inn.bowlers.find((x) => x.id === id);
       if (w && ((w.legal || 0) > 0 || w.r > 0)) bowl.push(w);
-      for (const b of inn.batters) if (b.out?.f === id && b.out.k !== "bowled") { if (b.out.k === "caught") { fld.ct++; if (K[inn.bat === "a" ? "b" : "a"] === id) fld.ctwk++; } else if (b.out.k === "stumped") fld.st++; else if (b.out.k === "runout") fld.ro++; }
+      for (const b of inn.batters) if (b.out?.f === id && b.out.k !== "bowled") { if (b.out.k === "caught") { fld.ct++; if (isKeeperCatch(b.out, K[inn.bat === "a" ? "b" : "a"])) fld.ctwk++; } else if (b.out.k === "stumped") fld.st++; else if (b.out.k === "runout") fld.ro++; }
     });
     const r = m.summary?.res || st.result;
     const res = m.status === "abandoned" ? "abd" : r?.draw ? "d" : r?.tie ? "t" : r?.winner === my ? "w" : r?.winner ? "l" : "";
-    rows.push({ m, me, op, bat, bowl, fld, keeper: K[my] === id, res, potm: m.potm === id, cap: m.settings?.roles?.[my]?.c === id, wk: m.settings?.roles?.[my]?.wk === id });
+    rows.push({ m, me, op, bat, bowl, fld, keeper: K[my].has(id), res, potm: m.potm === id, cap: m.settings?.roles?.[my]?.c === id, wk: m.settings?.roles?.[my]?.wk === id });
   }
   return rows;
 }
@@ -33,8 +33,8 @@ export function matchLog(id, shown) {
 function outTxt(o, nm, bn) {
   if (!o) return bn ? "অপরাজিত" : "not out";
   const f = o.f ? nm(o.f) : "", b = o.bowl ? nm(o.bowl) : "";
-  if (!bn) return o.k === "bowled" ? `b ${b}` : o.k === "caught" ? (o.f === o.bowl ? `c & b ${b}` : `c ${f} b ${b}`) : o.k === "lbw" ? `lbw b ${b}` : o.k === "stumped" ? `st ${f} b ${b}` : o.k === "runout" ? `run out${f ? ` (${f})` : ""}` : o.k;
-  return o.k === "bowled" ? `বো ${b}` : o.k === "caught" ? (o.f === o.bowl ? `কট অ্যান্ড বো ${b}` : `ক ${f} বো ${b}`) : o.k === "lbw" ? `এলবিডব্লিউ বো ${b}` : o.k === "stumped" ? `স্টা ${f} বো ${b}` : o.k === "runout" ? `রান আউট${f ? ` (${f})` : ""}` : W_BN[o.k] || o.k;
+  if (!bn) return o.k === "bowled" ? `b ${b}` : o.k === "caught" ? (o.f === o.bowl ? `c & b ${b}` : `c ${o.wk ? "†" : ""}${f} b ${b}`) : o.k === "lbw" ? `lbw b ${b}` : o.k === "stumped" ? `st ${f} b ${b}` : o.k === "runout" ? `run out${f ? ` (${f})` : ""}` : o.k;
+  return o.k === "bowled" ? `বো ${b}` : o.k === "caught" ? (o.f === o.bowl ? `কট অ্যান্ড বো ${b}` : `ক ${o.wk ? "†" : ""}${f} বো ${b}`) : o.k === "lbw" ? `এলবিডব্লিউ বো ${b}` : o.k === "stumped" ? `স্টা ${f} বো ${b}` : o.k === "runout" ? `রান আউট${f ? ` (${f})` : ""}` : W_BN[o.k] || o.k;
 }
 
 // ভাগ করে হিসাব (বছর, প্রতিপক্ষ, মাঠ, পজিশন, ফরম্যাট…): প্রতিটা দলে ব্যাট আর বলের যোগফল

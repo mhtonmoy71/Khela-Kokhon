@@ -2492,3 +2492,4 @@ img.lc-pic { display: block; }
 
 .lc-st-sub { font-size: 12px; font-weight: 700; color: var(--muted); margin: 4px 0 6px; }
 .lc-st-sub.wk { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.lc-seg3.two { grid-template-columns: repeat(2, 1fr); }
