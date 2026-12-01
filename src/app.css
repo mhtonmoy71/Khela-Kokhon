@@ -2508,3 +2508,10 @@ img.lc-pic { display: block; }
 .lc-wl-bar { display: flex; gap: 2px; height: 8px; margin-top: 12px; }
 .lc-wl-bar i { display: block; transform-origin: left; animation: pdGrow .7s cubic-bezier(.2,.8,.2,1) both; }
 .lc-wl-bar i.w { background: var(--green); border-radius: 999px 0 0 999px; } .lc-wl-bar i.l { background: rgba(225,29,72,.8); border-radius: 0 999px 999px 0; }
+
+/* একাদশ বাছার সময় অধিনায়ক আর উইকেটকিপার */
+.lc-roles { display: grid; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.lc-role { display: grid; gap: 6px; }
+.lc-role small { font-size: 12px; font-weight: 700; }
+.lc-role-l { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.lc-role-l .chip { flex: none; font-size: 13px; }
