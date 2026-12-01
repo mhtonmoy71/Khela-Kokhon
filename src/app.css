@@ -2357,3 +2357,8 @@ img.lc-pic { display: block; }
 .xsq-n { display: flex; flex-direction: column; min-width: 0; }
 .xsq-n b { font-size: 13.5px; font-weight: 700; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .xsq-n small { font-size: 11.5px; color: var(--muted); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ফরম্যাটের ছাঁকনি: দলের ছাঁকনির নিচে, একটু ছোট */
+.lc-fmt { margin: -4px 0 10px; }
+.lc-fmt .chip { font-size: 12px; padding: 5px 11px; min-height: 0; }
+.lc-fmt-w:empty { display: none; }
