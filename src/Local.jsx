@@ -1919,6 +1919,8 @@ function PlayerPage({ id, user, toast }) {
   const [teamF, setTeamF] = useStick("p:f:" + id, "all");
   const [fm, setFm] = useStick("p:fmt:" + id, "all");
   const [card, setCard] = useState(null);   // ক্যারিয়ার কার্ডের শিট: { story, url, blob }
+  const [dl, setDl] = useState(false);       // সব পরিসংখ্যান ডাউনলোডের শিট
+  const [dlBusy, setDlBusy] = useState("");
   const photoOf = useImgs("player", [id]);
   const [rename, setRename] = useState(null);
   useEffect(() => {
@@ -1957,6 +1959,23 @@ function PlayerPage({ id, user, toast }) {
     const last = bat.slice(-10);
     return { bat: last, max: Math.max(10, ...last.map((x) => x.r)), outs: Object.entries(outs).sort((a, b) => b[1] - a[1]) };
   })() : null;
+  // সব পরিসংখ্যান ডাউনলোড: PDF রিপোর্ট বা CSV (এক্সেল), এখনকার ছাঁকনি মেনে
+  async function download(kind) {
+    if (!shown?.length || dlBusy) return;
+    setDlBusy(kind);
+    try {
+      const ids = new Set();
+      for (const { st } of shown) for (const inn of st.inns) for (const b of inn.batters) { if (b.out?.f) ids.add(b.out.f); if (b.out?.bowl) ids.add(b.out.bowl); }
+      const names = nameMap(await lc.players([...ids]).catch(() => []));
+      const scope = [teamF === "all" ? L("মোট ক্যারিয়ার", "Career") : chips.find((c) => c.id === teamF)?.full || chips.find((c) => c.id === teamF)?.name, fmOn !== "all" ? ({ 10: L("১০ ওভার পর্যন্ত", "Up to 10 ov"), 15: L("১১–১৫ ওভার", "11–15 ov"), 20: L("১৬–২০ ওভার", "16–20 ov"), long: L("২০+ ওভার", "20+ ov"), test: L("টেস্ট", "Test") })[fmOn] : null].filter(Boolean).join(" · ");
+      const R = await import("./playerReport.js");
+      const lang = L("bn", "en");
+      if (kind === "pdf") await R.downloadPlayerPdf({ id, p, shown, names, scope, lang, photo: photoOf(id) });
+      else R.downloadPlayerCsv({ id, p, shown, names, lang });
+      toast?.(L("ডাউনলোড হয়েছে", "Downloaded"));
+    } catch (e) { console.error(e); toast?.(L("ডাউনলোড করা গেল না, আবার চেষ্টা করুন", "Couldn't download, try again")); }
+    setDlBusy("");
+  }
   // ক্যারিয়ার কার্ড: এখনকার ছাঁকনি (দল/টুর্নামেন্ট/ফরম্যাট) মেনে
   async function openCard(story) {
     if (!s) return;
@@ -1983,8 +2002,26 @@ function PlayerPage({ id, user, toast }) {
           {rename && <RenameSheet r={rename} onClose={() => setRename(null)} onDone={() => { setRename(null); lc.players([id]).then(([x]) => setP(x || false)); }} toast={toast} />}
           {nPotm > 0 && <span className="lc-tag lc-tag-l lc-tag-potm">{L(`ম্যাচসেরা ${N(nPotm)} বার`, `Player of the match ×${nPotm}`)}</span>}
           {p.user_id && <span className="lc-tag lc-tag-l">{L("খেলা কখনে যুক্ত", "On Khela Kokhon")}</span>}
-          {s && s.matches > 0 && <button className="lc-card-btn" onClick={() => openCard(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" /></svg>{L("ক্যারিয়ার শেয়ার", "Share career")}</button>}</div>
+          {s && s.matches > 0 && <button className="lc-card-btn" onClick={() => openCard(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" /></svg>{L("ক্যারিয়ার শেয়ার", "Share career")}</button>}
+          {s && s.matches > 0 && <button className="lc-card-btn ghost" onClick={() => setDl(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14" /></svg>{L("সব পরিসংখ্যান", "All stats")}</button>}</div>
       </div>
+      {dl && (
+        <div className="veil" onClick={() => setDl(false)}>
+          <div className="sheet lc-dl-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="grab" />
+            <h3 className="lc-claim-h">{L("সব পরিসংখ্যান ডাউনলোড", "Download all stats")}</h3>
+            <p className="muted lc-note">{L("এখন যে ছাঁকনি বাছা আছে (দল, টুর্নামেন্ট, ফরম্যাট), সেই অনুযায়ী।", "Follows the filters you have selected (team, tournament, format).")}</p>
+            <button className="lc-dl-opt" disabled={!!dlBusy} onClick={() => download("pdf")}>
+              <span className="lc-dl-ic pdf">PDF</span>
+              <span><b>{dlBusy === "pdf" ? L("তৈরি হচ্ছে…", "Preparing…") : L("পূর্ণ রিপোর্ট", "Full report")}</b><small className="muted">{L("ব্যাটিং, বোলিং, ফিল্ডিং; ফরম্যাট, টুর্নামেন্ট, দল, বছর, প্রতিপক্ষ, মাঠ, পজিশন ধরে; আর প্রতিটা ম্যাচের হিসাব", "Batting, bowling, fielding; by format, tournament, team, year, opponent, ground, position; and every match")}</small></span>
+            </button>
+            <button className="lc-dl-opt" disabled={!!dlBusy} onClick={() => download("csv")}>
+              <span className="lc-dl-ic csv">CSV</span>
+              <span><b>{dlBusy === "csv" ? L("তৈরি হচ্ছে…", "Preparing…") : L("এক্সেল ফাইল", "Spreadsheet")}</b><small className="muted">{L("প্রতিটা ম্যাচের ব্যাটিং, বোলিং আর ফিল্ডিং, এক্সেল বা গুগল শিটে খোলা যায়", "Every match's batting, bowling and fielding, opens in Excel or Google Sheets")}</small></span>
+            </button>
+          </div>
+        </div>
+      )}
       {card && (
         <div className="veil" onClick={() => setCard(null)}>
           <div className="sheet lc-card-sheet" onClick={(e) => e.stopPropagation()}>
