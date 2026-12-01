@@ -1585,6 +1585,7 @@ function PlayerPage({ id, user, toast }) {
   const [ms, setMs] = useStick("p:ms:" + id, null);
   const [balls, setBalls] = useStick("p:balls:" + id, null);
   const [teamF, setTeamF] = useStick("p:f:" + id, "all");
+  const [fm, setFm] = useStick("p:fmt:" + id, "all");
   const [rename, setRename] = useState(null);
   useEffect(() => {
     lc.players([id]).then(([x]) => setP(x || false)).catch(() => setP(false));
@@ -1605,7 +1606,10 @@ function PlayerPage({ id, user, toast }) {
   const serOf = (m) => m.tour && (m.tour.series || m.tour.id);
   const tours = items ? [...new Map(items.filter(({ m }) => m.tour).map(({ m }) => [serOf(m), { id: "t:" + serOf(m), name: tourShort(m.tour, L("bn", "en")), full: m.tour.name }])).values()] : [];
   const chips = [...tours, ...teams];
-  const inF = (m) => teamF === "all" || (teamF.startsWith("t:") ? "t:" + serOf(m) === teamF : teamOf(m)?.id === teamF);
+  const inT = (m) => teamF === "all" || (teamF.startsWith("t:") ? "t:" + serOf(m) === teamF : teamOf(m)?.id === teamF);
+  const tMs = items ? items.filter(({ m }) => inT(m)).map(({ m }) => m) : [];
+  const fmOn = fm !== "all" && tMs.some((m) => fmtOf(m) === fm) ? fm : "all";   // দলের ছাঁকনিতে ওই ফরম্যাট না থাকলে সব
+  const inF = (m) => inT(m) && (fmOn === "all" || fmtOf(m) === fmOn);
   const shown = items ? items.filter(({ m }) => inF(m)) : null;
   const s = shown ? playerStats(id, shown) : null;
   const nPotm = shown ? shown.filter(({ m }) => m.potm === id).length : 0;
@@ -1639,6 +1643,7 @@ function PlayerPage({ id, user, toast }) {
               {chips.map((t) => <button key={t.id} title={t.full} className={"chip" + (teamF === t.id ? " on" : "")} onClick={() => setTeamF(t.id)}>{t.name}</button>)}
             </div>
           )}
+          <div className="sec lc-fmt-w"><FmtChips ms={tMs} v={fmOn} set={setFm} /></div>
           <div className="sec">
             <div className="card lc-stats">
               <div className="lc-st-h">{L("ব্যাটিং", "Batting")} <small className="muted">· {N(s.matches)} {L("ম্যাচ", "matches")}</small></div>
@@ -2155,9 +2160,25 @@ function Honours({ seasons }) {
 }
 
 // ═════════ দলের পরিসংখ্যান: দলের রেকর্ড আর এই দলের হয়ে খেলোয়াড়দের র‍্যাংকিং ═════════
+// ── ফরম্যাট: লোকাল ক্রিকেটে ১০, ১২–১৫, ১৬–২০ ওভারের ম্যাচই বেশি; ওভার ধরে ভাগ ──
+const fmtOf = (m) => { const st = m.settings || {}; if (st.format === "test") return "test"; const o = +st.overs || 0; return !o ? null : o <= 10 ? "10" : o <= 15 ? "15" : o <= 20 ? "20" : "long"; };
+const FMT_ORDER = ["10", "15", "20", "long", "test"];
+function FmtChips({ ms, v, set }) {
+  const { L } = useL();
+  const have = FMT_ORDER.filter((k) => ms.some((m) => fmtOf(m) === k));
+  if (have.length < 2) return null;
+  const lbl = { 10: L("১০ ওভার পর্যন্ত", "Up to 10 ov"), 15: L("১১–১৫ ওভার", "11–15 ov"), 20: L("১৬–২০ ওভার", "16–20 ov"), long: L("২০ ওভারের বেশি", "20+ ov"), test: L("টেস্ট", "Test") };
+  return (
+    <div className="lc-chips lc-fmt">
+      <button className={"chip" + (v === "all" ? " on" : "")} onClick={() => set("all")}>{L("সব ফরম্যাট", "All formats")}</button>
+      {have.map((k) => <button key={k} className={"chip" + (v === k ? " on" : "")} onClick={() => set(k)}>{lbl[k]}</button>)}
+    </div>
+  );
+}
 function TeamStats({ team, ms, fam }) {
   const { L, N } = useL();
   const [f, setF] = useStick("ts:f:" + team.id, "all");          // all | fr (ফ্রেন্ডলি) | t:<series>
+  const [fm, setFm] = useStick("ts:fmt:" + team.id, "all");
   const [balls, setBalls] = useStick("ts:balls:" + team.id, null);
   const [names, setNames] = useStick("ts:names:" + team.id, {});
   const done = useMemo(() => (ms || []).filter((m) => m.status === "done"), [ms]);
@@ -2168,8 +2189,11 @@ function TeamStats({ team, ms, fam }) {
   }, [ms]);
   const ser = (m) => m.tour && (m.tour.series || m.tour.id);
   const tours = [...new Map(done.filter((m) => m.tour).map((m) => [ser(m), m.tour])).entries()];
-  const inF = (m) => f === "all" || (f === "fr" ? !m.tour : f === "tour" ? !!m.tour : "t:" + ser(m) === f);
-  const items = useMemo(() => (balls ? done.filter(inF).map((m) => ({ m, st: compute(m, balls.filter((b) => b.match_id === m.id)) })) : null), [balls, f]);
+  const inT = (m) => f === "all" || (f === "fr" ? !m.tour : f === "tour" ? !!m.tour : "t:" + ser(m) === f);
+  const tMs = done.filter(inT);
+  const fmOn = fm !== "all" && tMs.some((m) => fmtOf(m) === fm) ? fm : "all";
+  const inF = (m) => inT(m) && (fmOn === "all" || fmtOf(m) === fmOn);
+  const items = useMemo(() => (balls ? done.filter(inF).map((m) => ({ m, st: compute(m, balls.filter((b) => b.match_id === m.id)) })) : null), [balls, f, fmOn]);
   // এই দলের হয়ে যাঁরা খেলেছেন
   // ক্লাব আর তার দলগুলো একসাথে: যে দিক(গুলো) পরিবারের, সেই খেলোয়াড়েরা
   const F = useMemo(() => new Set(fam || [team.id]), [fam?.join(), team.id]);
@@ -2216,6 +2240,7 @@ function TeamStats({ team, ms, fam }) {
     <div className="sec">
       {tours.length > 0 && <div className="lc-kids lc-mb"><span className="muted">{L("টুর্নামেন্ট", "Tournaments")}</span>{tours.map(([k, t]) => <button key={k} className="chip lc-go" onClick={() => lgo(`/local/t/${t.id}`)}>{tourShort(t, L("bn", "en"))}<i aria-hidden="true">›</i></button>)}</div>}
       {chips.length > 1 && <div className="lc-chips lc-mb">{chips.map(([k, l]) => <button key={k} className={"chip" + (f === k ? " on" : "")} onClick={() => setF(k)}>{l}</button>)}</div>}
+      <FmtChips ms={tMs} v={fmOn} set={setFm} />
       {rec && rec.p + rec.inner > 0 && (
         <div className="lc-ts">
           <div className="card lc-tm-rec">
