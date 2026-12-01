@@ -10,6 +10,8 @@ const sent = new Set();
 function report(msg, stack, src) {
   try {
     if (!import.meta.env.PROD || !msg) return;
+    // পুরোনো সংস্করণের ফাইল না পাওয়া: নিজে থেকেই রিলোডে ঠিক হয়, তাই শুধু রিলোডের পরও আবার হলে (render-chunk) জানানো
+    if (/dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk|Unable to preload CSS|Loading CSS chunk/i.test(String(msg)) && src !== "render-chunk") return;
     const k = msg + "|" + (src || "");
     if (sent.has(k) || sent.size >= 5) return;
     sent.add(k);
@@ -59,16 +61,25 @@ async function newerBuild() {
   } catch { return false; }
 }
 
+// Vite-এর আগাম নামানো ফাইল না পেলে (পুরোনো খোলা পাতা): একবার নতুন সংস্করণে রিলোড
+addEventListener("vite:preloadError", (ev) => {
+  let last = 0; try { last = +(sessionStorage.getItem("kk_chunk_reload") || 0); } catch { /* ignore */ }
+  if (Date.now() - last < 120000) return;
+  ev.preventDefault();
+  try { sessionStorage.setItem("kk_chunk_reload", String(Date.now())); } catch { /* ignore */ }
+  location.reload();
+});
+
 class Guard extends React.Component {
   constructor(p) { super(p); this.state = { err: null }; }
   static getDerivedStateFromError(err) { return { err }; }
   componentDidCatch(err, info) {
     const msg = err?.message || String(err);
     const chunk = /dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk|Unable to preload CSS|Loading CSS chunk/i.test(msg);
-    // সব ভাঙা পাতার খবর অ্যাডমিনের কাছে যায় (পুরোনো সংস্করণের ভুলও, যাতে কোনোটা চোখ এড়িয়ে না যায়)
-    report(msg, (err?.stack || "") + "\n" + (info?.componentStack || "").slice(0, 800), chunk ? "render-chunk" : "render");
     // ব্যবহারকারী যাতে আটকে না থাকেন: ২ মিনিটে একবার নিজে থেকে আবার চেষ্টা (নতুন সংস্করণ থাকলে সেটা নামিয়ে)
     const last = +(sessionStorage.getItem("kk_crash_reload") || 0);
+    // ভাঙা পাতার খবর অ্যাডমিনের কাছে যায়। পুরোনো সংস্করণের ফাইল না পাওয়া (রিলোডেই ঠিক হয়ে যায়) শুধু তখন, যখন রিলোডের পরও আবার হয়
+    if (!chunk || Date.now() - last < 120000) report(msg, (err?.stack || "") + "\n" + (info?.componentStack || "").slice(0, 800), chunk ? "render-chunk" : "render");
     if (Date.now() - last < 120000) return;   // একটু আগেই চেষ্টা হয়েছে: তখন "আবার চেষ্টা করুন" পাতা
     try { sessionStorage.setItem("kk_crash_reload", String(Date.now())); } catch { /* ignore */ }
     this.retrying = true;
