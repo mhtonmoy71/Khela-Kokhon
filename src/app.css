@@ -2489,3 +2489,6 @@ img.lc-pic { display: block; }
 .lc-dl-ic { flex: none; width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; font: 800 12.5px Inter, sans-serif; color: #fff; }
 .lc-dl-ic.pdf { background: linear-gradient(135deg, #ef4444, #b91c1c); }
 .lc-dl-ic.csv { background: linear-gradient(135deg, #22c55e, #15803d); }
+
+.lc-st-sub { font-size: 12px; font-weight: 700; color: var(--muted); margin: 4px 0 6px; }
+.lc-st-sub.wk { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
