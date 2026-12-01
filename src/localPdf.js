@@ -67,10 +67,16 @@ function html(m, st, names, lang) {
 }
 
 export async function downloadScorecard(m, st, names, lang = "bn") {
+  const fname = `${(m.a?.name || "A")}-vs-${(m.b?.name || "B")}-scorecard.pdf`.replace(/[\\/:*?"<>|\s]+/g, "-");
+  await htmlToPdf(html(m, st, names, lang), fname);
+}
+
+// যেকোনো HTML থেকে A4 PDF (সারির মাঝখান দিয়ে পাতা না কেটে)
+export async function htmlToPdf(markup, fname) {
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
   const box = document.createElement("div");
   box.style.cssText = "position:fixed;left:-10000px;top:0;z-index:-1";
-  box.innerHTML = html(m, st, names, lang);
+  box.innerHTML = markup;
   document.body.appendChild(box);
   try {
     await document.fonts?.ready;
@@ -98,7 +104,6 @@ export async function downloadScorecard(m, st, names, lang = "bn") {
       y = end;
     }
     void imgH;
-    const fname = `${(m.a?.name || "A")}-vs-${(m.b?.name || "B")}-scorecard.pdf`.replace(/[\\/:*?"<>|\s]+/g, "-");
     pdf.save(fname);
   } finally {
     box.remove();

@@ -2477,3 +2477,15 @@ img.lc-pic { display: block; }
 .pd-ys i { display: block; min-height: 2px; } .pd-ys i.w { background: var(--green); } .pd-ys i.l { background: rgba(225,29,72,.75); } .pd-ys i.o { background: #94a3b8; }
 .pd-ys i { width: 100%; max-width: none; border-radius: 0; animation: none; position: static; }
 .o-fence { background: #0ea5b7; }
+
+/* সব পরিসংখ্যান ডাউনলোড */
+.lc-card-btn.ghost { margin-left: 6px; color: #fff; background: rgba(255,255,255,.16); box-shadow: none; }
+.lc-dl-sheet { display: grid; gap: 10px; }
+.lc-dl-opt { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); text-align: left; }
+.lc-dl-opt:disabled { opacity: .6; }
+.lc-dl-opt > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lc-dl-opt b { font-size: 15px; }
+.lc-dl-opt small { font-size: 12px; line-height: 1.35; }
+.lc-dl-ic { flex: none; width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; font: 800 12.5px Inter, sans-serif; color: #fff; }
+.lc-dl-ic.pdf { background: linear-gradient(135deg, #ef4444, #b91c1c); }
+.lc-dl-ic.csv { background: linear-gradient(135deg, #22c55e, #15803d); }
