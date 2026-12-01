@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } fro
 import { sb, DEMO, useT, Loading, TrophyIcon, UserAvatar, DateStrip, dayRangeUTC, dayKey } from "./App.jsx";
 import { compute, resultText, pointsTable, playerStats, rankings, W_BN, bnNum, settingsOf, followOnMargin, stageName } from "./cricket.js";
 import { play, fxOf, soundOn, setSound } from "./lcFx.js";
+import { makePlayerCard, shareImage } from "./localCard.js";
 
 const NewMatch = lazy(() => import("./LocalScore.jsx").then((m) => ({ default: m.NewMatch })));
 const ScorePage = lazy(() => import("./LocalScore.jsx").then((m) => ({ default: m.ScorePage })));
@@ -1586,6 +1587,8 @@ function PlayerPage({ id, user, toast }) {
   const [balls, setBalls] = useStick("p:balls:" + id, null);
   const [teamF, setTeamF] = useStick("p:f:" + id, "all");
   const [fm, setFm] = useStick("p:fmt:" + id, "all");
+  const [card, setCard] = useState(null);   // ক্যারিয়ার কার্ডের শিট: { story, url, blob }
+  const photoOf = useImgs("player", [id]);
   const [rename, setRename] = useState(null);
   useEffect(() => {
     lc.players([id]).then(([x]) => setP(x || false)).catch(() => setP(false));
@@ -1623,6 +1626,21 @@ function PlayerPage({ id, user, toast }) {
     const last = bat.slice(-10);
     return { bat: last, max: Math.max(10, ...last.map((x) => x.r)), outs: Object.entries(outs).sort((a, b) => b[1] - a[1]) };
   })() : null;
+  // ক্যারিয়ার কার্ড: এখনকার ছাঁকনি (দল/টুর্নামেন্ট/ফরম্যাট) মেনে
+  async function openCard(story) {
+    if (!s) return;
+    const scope = [teamF === "all" ? L("মোট ক্যারিয়ার", "Career") : chips.find((c) => c.id === teamF)?.name, fmOn !== "all" ? ({ 10: L("১০ ওভার পর্যন্ত", "Up to 10 ov"), 15: L("১১–১৫ ওভার", "11–15 ov"), 20: L("১৬–২০ ওভার", "16–20 ov"), long: L("২০+ ওভার", "20+ ov"), test: L("টেস্ট", "Test") })[fmOn] : null].filter(Boolean).join(" · ");
+    const o1 = (v) => (v == null ? "–" : N(v.toFixed(1)));
+    const blob = await makePlayerCard({
+      bn: L(true, false), story, name: p.name, photo: photoOf(id), potm: nPotm ? N(nPotm) : 0, scope,
+      sub: teams.filter((t) => shown.some(({ m }) => teamOf(m)?.id === t.id)).map((t) => t.name).slice(0, 3).join(" · "),
+      tiles: [[N(s.matches), L("ম্যাচ", "Matches")], [N(s.bat.r), L("রান", "Runs")], [N(s.bowl.w), L("উইকেট", "Wickets")]],
+      grid: [[`${N(s.bat.hs)}${s.bat.hsNo ? "*" : ""}`, L("সর্বোচ্চ", "Best")], [o1(s.bat.avg), L("গড়", "Average")], [o1(s.bat.sr), L("স্ট্রাইক রেট", "Strike rate")], [N(s.bat.f6), L("ছক্কা", "Sixes")],
+        [s.bowl.best ? `${N(s.bowl.best.w)}/${N(s.bowl.best.r)}` : "–", L("সেরা বোলিং", "Best bowling")], [s.bowl.econ == null ? "–" : N(s.bowl.econ.toFixed(2)), L("ইকোনমি", "Economy")], [N(s.bat.f50 + s.bat.f100), L("পঞ্চাশ+", "50s")], [N(s.field.ct + s.field.st + s.field.ro), L("ফিল্ডিং আউট", "Dismissals")]],
+      form: (form?.bat || []).map((f) => ({ ...f, v: N(f.r) })),
+    });
+    if (blob) setCard((c) => { if (c?.url) URL.revokeObjectURL(c.url); return { story, blob, url: URL.createObjectURL(blob) }; });
+  }
   const f1 = (x) => (x == null ? "–" : N(x.toFixed(1)));
   const f2 = (x) => (x == null ? "–" : N(x.toFixed(2)));
   return (
@@ -1633,8 +1651,20 @@ function PlayerPage({ id, user, toast }) {
         <div><h1>{p.name}{user && (p.user_id === user.id || p.created_by === user.id) && <button className="lc-name-e" onClick={() => setRename({ kind: "player", id: p.id, en: p.name_en || p.name, bn: p.name_bn || "" })}>{L("নাম বদলান", "Edit name")}</button>}</h1><small>{[teams.map((t) => t.name).join(", "), s ? L(`${N(s.matches)} ম্যাচ`, `${s.matches} matches`) : null].filter(Boolean).join(" · ")}</small>
           {rename && <RenameSheet r={rename} onClose={() => setRename(null)} onDone={() => { setRename(null); lc.players([id]).then(([x]) => setP(x || false)); }} toast={toast} />}
           {nPotm > 0 && <span className="lc-tag lc-tag-l lc-tag-potm">{L(`ম্যাচসেরা ${N(nPotm)} বার`, `Player of the match ×${nPotm}`)}</span>}
-          {p.user_id && <span className="lc-tag lc-tag-l">{L("খেলা কখনে যুক্ত", "On Khela Kokhon")}</span>}</div>
+          {p.user_id && <span className="lc-tag lc-tag-l">{L("খেলা কখনে যুক্ত", "On Khela Kokhon")}</span>}
+          {s && s.matches > 0 && <button className="lc-card-btn" onClick={() => openCard(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" /></svg>{L("ক্যারিয়ার শেয়ার", "Share career")}</button>}</div>
       </div>
+      {card && (
+        <div className="veil" onClick={() => setCard(null)}>
+          <div className="sheet lc-card-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="grab" />
+            <div className="seg"><button type="button" className={card.story ? "on" : ""} onClick={() => openCard(true)}>{L("স্টোরি", "Story")}</button><button type="button" className={!card.story ? "on" : ""} onClick={() => openCard(false)}>{L("পোস্ট", "Post")}</button></div>
+            <img className={"lc-card-prev" + (card.story ? " story" : "")} src={card.url} alt="" />
+            <button className="btn block" onClick={() => shareImage(card.blob, `khelakokhon-${id.slice(0, 8)}.png`, "khelakokhon.com", toast, L(true, false))}>{L("শেয়ার করুন", "Share")}</button>
+            <p className="muted lc-note">{L("ফেসবুক বা ইনস্টাগ্রাম বেছে নিন। স্টোরি ফোনের পুরো পর্দার মাপে, পোস্ট ফিডের মাপে।", "Pick Facebook or Instagram. Story fills the phone screen; Post fits the feed.")}</p>
+          </div>
+        </div>
+      )}
       {!items ? <Loading /> : (
         <>
           {chips.length > 1 && (
