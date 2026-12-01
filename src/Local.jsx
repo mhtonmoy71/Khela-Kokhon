@@ -1942,8 +1942,11 @@ function PlayerPage({ id, user, toast }) {
   // টুর্নামেন্টের ক্যারিয়ার (সব মৌসুম, সব দল মিলিয়ে), যেমন SPL
   const serOf = (m) => m.tour && (m.tour.series || m.tour.id);
   const tours = items ? [...new Map(items.filter(({ m }) => m.tour).map(({ m }) => [serOf(m), { id: "t:" + serOf(m), name: tourShort(m.tour, L("bn", "en")), full: m.tour.name }])).values()] : [];
-  const chips = [...tours, ...teams];
-  const inT = (m) => teamF === "all" || (teamF.startsWith("t:") ? "t:" + serOf(m) === teamF : teamOf(m)?.id === teamF);
+  // অধিনায়ক ছিলেন যে ম্যাচগুলোয় (ম্যাচে বলা থাকলে)
+  const capOf = (m) => { const sd = (m.xi?.a || []).includes(id) ? "a" : "b"; return m.settings?.roles?.[sd]?.c === id; };
+  const nCap = items ? items.filter(({ m }) => capOf(m)).length : 0;
+  const chips = [...(nCap ? [{ id: "cap", name: L("অধিনায়ক হিসেবে", "As captain"), full: L(`অধিনায়ক হিসেবে ${N(nCap)} ম্যাচ`, `Captain in ${nCap} matches`), cap: true }] : []), ...tours, ...teams];
+  const inT = (m) => teamF === "all" || (teamF === "cap" ? capOf(m) : teamF.startsWith("t:") ? "t:" + serOf(m) === teamF : teamOf(m)?.id === teamF);
   const tMs = items ? items.filter(({ m }) => inT(m)).map(({ m }) => m) : [];
   const fmOn = fm !== "all" && tMs.some((m) => fmtOf(m) === fm) ? fm : "all";   // দলের ছাঁকনিতে ওই ফরম্যাট না থাকলে সব
   const inF = (m) => inT(m) && (fmOn === "all" || fmtOf(m) === fmOn);
@@ -2039,7 +2042,7 @@ function PlayerPage({ id, user, toast }) {
           {chips.length > 1 && (
             <div className="lc-chips sec">
               <button className={"chip" + (teamF === "all" ? " on" : "")} onClick={() => setTeamF("all")}>{L("মোট", "All")}</button>
-              {chips.map((t) => <button key={t.id} title={t.full} className={"chip" + (teamF === t.id ? " on" : "")} onClick={() => setTeamF(t.id)}>{t.name}</button>)}
+              {chips.map((t) => <button key={t.id} title={t.full} className={"chip" + (teamF === t.id ? " on" : "") + (t.cap ? " cap" : "")} onClick={() => setTeamF(t.id)}>{t.cap && <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l4.5 3L12 5l4.5 7L21 9l-2 10H5L3 9Z" /></svg>}{t.name}</button>)}
             </div>
           )}
           <div className="sec lc-fmt-w"><FmtChips ms={tMs} v={fmOn} set={setFm} /></div>
