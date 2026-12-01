@@ -1953,6 +1953,12 @@ function PlayerPage({ id, user, toast }) {
   const shown = items ? items.filter(({ m }) => inF(m)) : null;
   const s = shown ? playerStats(id, shown) : null;
   const nPotm = shown ? shown.filter(({ m }) => m.potm === id).length : 0;
+  // খেললে দলের ফল: জয়, হার, টাই, ড্র, ফল নেই (পরিত্যক্ত)
+  const wl = shown ? shown.reduce((o, { m, st }) => {
+    const my = (m.xi?.a || []).includes(id) ? "a" : "b", r = m.summary?.res || st.result;
+    if (m.status === "abandoned" || (!r?.winner && !r?.tie && !r?.draw)) o.nr++; else if (r.tie) o.t++; else if (r.draw) o.d++; else if (r.winner === my) o.w++; else o.l++;
+    return o;
+  }, { w: 0, l: 0, t: 0, d: 0, nr: 0 }) : null;
   // ফর্ম: শেষ ১০ ইনিংস (পুরোনো থেকে নতুন), আউটের ধরন
   const form = shown ? (() => {
     const bat = [], outs = {};
@@ -2046,6 +2052,21 @@ function PlayerPage({ id, user, toast }) {
             </div>
           )}
           <div className="sec lc-fmt-w"><FmtChips ms={tMs} v={fmOn} set={setFm} /></div>
+          {wl && s.matches > 0 && (
+            <div className="sec">
+              <div className="card lc-wl">
+                <div className="lc-st-h">{teamF === "cap" ? L("অধিনায়ক হিসেবে ফল", "Results as captain") : L("খেললে দলের ফল", "Team results")} <small className="muted">· {N(s.matches)} {L("ম্যাচ", "matches")}</small></div>
+                <div className="lc-wl-g">
+                  <div className="w"><b>{N(wl.w)}</b><small>{L("জয়", "Won")}</small></div>
+                  <div className="l"><b>{N(wl.l)}</b><small>{L("হার", "Lost")}</small></div>
+                  {wl.t + wl.d > 0 && <div><b>{N(wl.t + wl.d)}</b><small>{L("টাই/ড্র", "Tie/Draw")}</small></div>}
+                  {wl.nr > 0 && <div><b>{N(wl.nr)}</b><small>{L("ফল নেই", "No result")}</small></div>}
+                  <div className="p"><b>{wl.w + wl.l ? N(Math.round((wl.w * 100) / (wl.w + wl.l))) + "%" : "–"}</b><small>{L("জয়ের হার", "Win %")}</small></div>
+                </div>
+                {wl.w + wl.l > 0 && <div className="lc-wl-bar"><i className="w" style={{ flex: wl.w || 0.001 }} /><i className="l" style={{ flex: wl.l || 0.001 }} /></div>}
+              </div>
+            </div>
+          )}
           <div className="sec">
             <div className="card lc-stats">
               <div className="lc-st-h">{L("ব্যাটিং", "Batting")} <small className="muted">· {N(s.matches)} {L("ম্যাচ", "matches")}</small></div>
@@ -2730,6 +2751,7 @@ export function Leaderboard({ items, names, only }) {
       case "mat": return L(`${N(x.r)} রান · ${N(x.w)} উইকেট`, `${x.r} runs · ${x.w} wkts`);
       case "f30": return L(`${N(x.inns)} ইনিংস · ${N(x.r)} রান`, `${x.inns} inns · ${x.r} runs`);
       case "w3": case "bsr": return L(`${N(x.w)} উইকেট · ${N(x.o)} ওভার`, `${x.w} wkts · ${x.o} ov`);
+      case "won": return L(`${N(x.m)} ম্যাচ · হার ${N(x.l)} · জয়ের হার ${N(x.m ? Math.round(((r.v) * 100) / Math.max(1, r.v + x.l)) : 0)}%`, `${x.m} matches · lost ${x.l} · win ${x.m ? Math.round((r.v * 100) / Math.max(1, r.v + x.l)) : 0}%`);
       case "wk": return L(`ক্যাচ ${N(x.ct)} · স্টাম্পিং ${N(x.st)} · ${N(x.m)} ম্যাচে কিপিং`, `ct ${x.ct} · st ${x.st} · kept in ${x.m}`);
       case "dis": return L(`ক্যাচ ${N(x.ct)} · স্টাম্পিং ${N(x.st)} · রান আউট ${N(x.ro)}`, `ct ${x.ct} · st ${x.st} · ro ${x.ro}`);
       default: return "";

@@ -542,7 +542,8 @@ export function rankings(items) {
   };
   for (const { m, st } of items) {
     if (m.potm) g(m.potm).potm++;
-    for (const side of ["a", "b"]) for (const id of m.xi?.[side] || []) { const x = g(id); x.matches++; const tm = side === "a" ? m.a : m.b; if (tm?.id) { x.tc ||= {}; const e = (x.tc[tm.id] ||= { t: tm, n: 0 }); e.n++; if (!x.team || e.n > (x.tc[x.team.id]?.n || 0)) x.team = tm; } }
+    const won = m.status !== "abandoned" && (m.summary?.res || st.result)?.winner;
+    for (const side of ["a", "b"]) for (const id of m.xi?.[side] || []) { const x = g(id); x.matches++; if (won) { if (won === side) x.won = (x.won || 0) + 1; else x.lost = (x.lost || 0) + 1; } const tm = side === "a" ? m.a : m.b; if (tm?.id) { x.tc ||= {}; const e = (x.tc[tm.id] ||= { t: tm, n: 0 }); e.n++; if (!x.team || e.n > (x.tc[x.team.id]?.n || 0)) x.team = tm; } }
     const K = { a: keepersOf(m, st, "a"), b: keepersOf(m, st, "b") };
     for (const k of new Set([...K.a, ...K.b])) g(k).wkm++;
     for (const inn of st.inns) {
@@ -610,6 +611,7 @@ export function rankings(items) {
     { key: "wk", group: "field", bn: "কিপার হিসেবে আউট", en: "Keeping dismissals", list: top(all, (x) => x.ctwk + x.st, (x) => ({ ct: x.ctwk, st: x.st, m: x.wkm })) },
     { key: "potm", group: "all", bn: "সবচেয়ে বেশি ম্যাচসেরা", en: "Most player of the match", list: top(all, (x) => x.potm, (x) => ({ m: x.matches })) },
     { key: "mat", group: "all", bn: "সবচেয়ে বেশি ম্যাচ", en: "Most matches", list: top(all, (x) => x.matches, (x) => ({ r: x.r, w: x.w })) },
+    { key: "won", group: "all", bn: "সবচেয়ে বেশি জয়", en: "Most wins", list: top(all, (x) => x.won || 0, (x) => ({ m: x.matches, l: x.lost || 0 })) },
     { key: "f30", group: "bat", bn: "৩০+ রানের ইনিংস", en: "30+ scores", list: top(bat, (x) => x.f30 + x.f50 + x.f100, (x) => ({ inns: x.inns, r: x.r })) },
     { key: "w3", group: "bowl", bn: "৩+ উইকেটের ইনিংস", en: "3+ wicket hauls", list: top(bowl, (x) => x.w3 + x.w5, (x) => ({ w: x.w, o: ov(x.legal) })) },
     { key: "bsr", group: "bowl", bn: "সেরা বোলিং স্ট্রাইক রেট", en: "Best bowling strike rate", dec: 1, list: top(bowl.filter((x) => x.w >= 3), (x) => x.bsr, (x) => ({ w: x.w, o: ov(x.legal) }), 1), hint: { bn: "কত বল পরপর উইকেট · অন্তত ৩ উইকেট", en: "Balls per wicket · min 3 wickets" } },
