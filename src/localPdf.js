@@ -83,8 +83,10 @@ export async function htmlToPdf(markup, fname) {
     const root = box.firstElementChild, SC = 2;
     // পাতা ভাঙার নিরাপদ জায়গা: প্রতিটা সারি/অংশের নিচের কিনারা (সারির মাঝখান দিয়ে যেন না কাটে)
     const top0 = root.getBoundingClientRect().top;
-    const cuts = [...new Set([...root.querySelectorAll("tr, :scope > div, :scope > div > div")].map((el) => Math.round((el.getBoundingClientRect().bottom - top0) * SC)))].sort((x, y) => x - y);
-    const canvas = await html2canvas(root, { scale: SC, backgroundColor: "#ffffff", useCORS: true });
+    const cuts = [...new Set([...root.querySelectorAll("tr, [data-cut], :scope > div, :scope > div > div")].map((el) => Math.round((el.getBoundingClientRect().bottom - top0) * SC)))].sort((x, y) => x - y);
+    // পটভূমির রং (রিপোর্টের হালকা সবুজ বা স্কোরকার্ডের সাদা): পাতার ফাঁকা অংশও একই রঙে
+    const bg = root.dataset.bg || "#ffffff";
+    const canvas = await html2canvas(root, { scale: SC, backgroundColor: bg, useCORS: true });
     const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
     const pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight();
     const imgH = (canvas.height * pw) / canvas.width;
@@ -97,9 +99,10 @@ export async function htmlToPdf(markup, fname) {
       const part = document.createElement("canvas");
       part.width = canvas.width; part.height = end - y + (page ? PAD : 0);
       const g = part.getContext("2d");
-      g.fillStyle = "#ffffff"; g.fillRect(0, 0, part.width, part.height);
+      g.fillStyle = bg; g.fillRect(0, 0, part.width, part.height);
       g.drawImage(canvas, 0, y, canvas.width, end - y, 0, page ? PAD : 0, canvas.width, end - y);
       if (page) pdf.addPage();
+      if (bg !== "#ffffff" && bg !== "#fff") { const h = bg.replace("#", ""); pdf.setFillColor(parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)); pdf.rect(0, 0, pw, ph, "F"); }
       pdf.addImage(part.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, pw, (part.height * pw) / canvas.width);
       y = end;
     }
