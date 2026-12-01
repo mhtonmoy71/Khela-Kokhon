@@ -9,11 +9,22 @@ import { compute, resultText, pointsTable, playerStats, rankings, W_BN, bnNum, s
 import { play, fxOf, soundOn, setSound } from "./lcFx.js";
 import { makePlayerCard, shareImage } from "./localCard.js";
 
-const NewMatch = lazy(() => import("./LocalScore.jsx").then((m) => ({ default: m.NewMatch })));
-const ScorePage = lazy(() => import("./LocalScore.jsx").then((m) => ({ default: m.ScorePage })));
-const StartMatch = lazy(() => import("./LocalScore.jsx").then((m) => ({ default: m.StartMatch })));
-const ComparePage = lazy(() => import("./Compare.jsx"));
-const SeasonCompare = lazy(() => import("./Compare.jsx").then((m) => ({ default: m.SeasonCompare })));
+// আলাদা অংশ নামাতে না পারলে (পুরোনো খোলা পাতা, সার্ভারে নতুন সংস্করণ): একবার নিজে থেকেই রিলোড, এরর পর্দা নয়
+const CHUNK_RE = /dynamically imported module|Importing a module script failed|error loading dynamically imported|ChunkLoadError|Loading chunk|Unable to preload CSS|Loading CSS chunk/i;
+const lazyRetry = (load) => lazy(() => load().catch((e) => {
+  let last = 0; try { last = +(sessionStorage.getItem("kk_chunk_reload") || 0); } catch { /* ignore */ }
+  if (CHUNK_RE.test(String(e?.message || e)) && Date.now() - last > 120000) {
+    try { sessionStorage.setItem("kk_chunk_reload", String(Date.now())); } catch { /* ignore */ }
+    location.reload();
+    return new Promise(() => {});
+  }
+  throw e;
+}));
+const NewMatch = lazyRetry(() => import("./LocalScore.jsx").then((m) => ({ default: m.NewMatch })));
+const ScorePage = lazyRetry(() => import("./LocalScore.jsx").then((m) => ({ default: m.ScorePage })));
+const StartMatch = lazyRetry(() => import("./LocalScore.jsx").then((m) => ({ default: m.StartMatch })));
+const ComparePage = lazyRetry(() => import("./Compare.jsx"));
+const SeasonCompare = lazyRetry(() => import("./Compare.jsx").then((m) => ({ default: m.SeasonCompare })));
 
 // অ্যাপের ভেতরে পাতা বদল (App.jsx-এর popstate ঠিকানা দেখে পাতা বসায়)
 export const lgo = (path, replace) => {
