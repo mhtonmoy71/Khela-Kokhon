@@ -2496,3 +2496,15 @@ img.lc-pic { display: block; }
 
 .chip.cap { display: inline-flex; align-items: center; gap: 5px; }
 .chip.cap svg { width: 14px; height: 14px; fill: none; stroke: #c27803; stroke-width: 2.2; stroke-linejoin: round; }
+
+/* খেললে দলের ফল */
+.lc-wl { padding: 14px 16px; }
+.lc-wl-g { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin-top: 4px; }
+.lc-wl-g > div { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; border-radius: 14px; background: var(--card2); }
+.lc-wl-g b { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.lc-wl-g small { font-size: 11.5px; color: var(--muted); }
+.lc-wl-g .w b { color: var(--green); } .lc-wl-g .l b { color: #e11d48; }
+.lc-wl-g .p { background: var(--greenDim); }
+.lc-wl-bar { display: flex; gap: 2px; height: 8px; margin-top: 12px; }
+.lc-wl-bar i { display: block; transform-origin: left; animation: pdGrow .7s cubic-bezier(.2,.8,.2,1) both; }
+.lc-wl-bar i.w { background: var(--green); border-radius: 999px 0 0 999px; } .lc-wl-bar i.l { background: rgba(225,29,72,.8); border-radius: 0 999px 999px 0; }
