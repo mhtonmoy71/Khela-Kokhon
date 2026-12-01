@@ -572,7 +572,7 @@ function MatchView({ id, user, goProfile, toast }) {
       {m.status !== "scheduled" && st && (
         <>
           <div className="mp-tabs afp-tabs" role="tablist">
-            {[["sum", m.status === "live" ? L("লাইভ", "Live") : L("সংক্ষেপ", "Summary")], ["card", L("স্কোরকার্ড", "Scorecard")], ["stats", L("পরিসংখ্যান", "Stats")], ...(st.card ? [] : [["balls", L("ওভার ধরে", "Overs")]])].map(([k, l]) => (
+            {[["sum", m.status === "live" ? L("লাইভ", "Live") : L("সংক্ষেপ", "Summary")], ["card", L("স্কোরকার্ড", "Scorecard")], ["stats", L("পরিসংখ্যান", "Stats")], ...(m.xi?.a?.length || m.xi?.b?.length ? [["squad", L("স্কোয়াড", "Squads")]] : []), ...(st.card ? [] : [["balls", L("ওভার ধরে", "Overs")]])].map(([k, l]) => (
               <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>
             ))}
           </div>
@@ -580,6 +580,7 @@ function MatchView({ id, user, goProfile, toast }) {
           {tab === "sum" && <Summary m={m} st={st} nm={nm} />}
           {tab === "card" && <Scorecard m={m} st={st} nm={nm} />}
           {tab === "stats" && <MatchStats m={m} st={st} nm={nm} />}
+          {tab === "squad" && <MatchSquads m={m} st={st} nm={nm} />}
           {tab === "card" && st.card && <p className="sec muted lc-note lc-imp-note">{L(`এই ম্যাচ অন্য অ্যাপ থেকে আনা স্কোরকার্ড${m.card?.src ? ` (${m.card.src})` : ""}; বল ধরে হিসাব নেই। "হিসাবের বাইরে" রান মূল স্কোরকার্ডেও কোনো ব্যাটারের নামে ছিল না।`, "Imported scorecard; no ball-by-ball data.")}</p>}
           {tab === "balls" && <BallByBall st={st} m={m} />}
         </>
@@ -712,6 +713,46 @@ function MatchStats({ m, st, nm }) {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// ═════════ স্কোয়াড: দুই দলের একাদশ পাশাপাশি; অধিনায়ক, উইকেটরক্ষক আর এই ম্যাচে কী করেছেন ═════════
+function MatchSquads({ m, st, nm }) {
+  const { L } = useL();
+  const info = useMemo(() => {
+    const bat = new Set(), bowl = new Set(), stump = {};
+    for (const inn of st.inns) {
+      const fld = inn.bat === "a" ? "b" : "a";
+      for (const b of inn.batters) { if (b.b > 0 || b.r > 0 || b.out) bat.add(b.id); if (b.out?.k === "stumped" && b.out.f) stump[fld] = b.out.f; }
+      for (const w of inn.bowlers) if ((w.legal || 0) > 0 || w.r > 0 || w.w > 0) bowl.add(w.id);
+    }
+    return { bat, bowl, stump };
+  }, [st]);
+  const roles = m.settings?.roles || {};
+  const role = (id, sd) => {
+    const r = roles[sd] || {}, wk = r.wk ? r.wk === id : info.stump[sd] === id;
+    const what = wk ? L("উইকেটরক্ষক", "Wicketkeeper") : info.bat.has(id) && info.bowl.has(id) ? L("অলরাউন্ডার", "All-rounder") : info.bowl.has(id) ? L("বোলার", "Bowler") : info.bat.has(id) ? L("ব্যাটার", "Batter") : "";
+    return [r.c === id && L("অধিনায়ক", "Captain"), what].filter(Boolean).join(" · ");
+  };
+  const A = m.xi?.a || [], B = m.xi?.b || [];
+  const rows = Math.max(A.length, B.length);
+  const cell = (id, sd) => id ? (
+    <button className={"xsq-p " + sd} onClick={() => lgo(`/local/p/${id}`)}>
+      <Pic kind="player" id={id} name={nm(id)} size={34} />
+      <span className="xsq-n"><b>{nm(id)}</b>{role(id, sd) && <small>{role(id, sd)}</small>}</span>
+    </button>
+  ) : <span />;
+  return (
+    <div className="sec">
+      <div className="card xsq">
+        <div className="xsq-h">
+          <span><Pic kind="team" id={m.a?.id} name={m.a?.name} size={24} /><b>{m.a?.name}</b></span>
+          <span><b>{m.b?.name}</b><Pic kind="team" id={m.b?.id} name={m.b?.name} size={24} /></span>
+        </div>
+        <div className="xsq-lbl">{L("একাদশ", "Playing XI")}</div>
+        {Array.from({ length: rows }, (_, i) => <div key={i} className="xsq-r">{cell(A[i], "a")}{cell(B[i], "b")}</div>)}
+      </div>
     </div>
   );
 }

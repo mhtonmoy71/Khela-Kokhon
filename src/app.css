@@ -2341,3 +2341,19 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .lc-potm-ph img.lc-pic, .lc-pod-ph img.lc-pic, .lc-hon-ring img.lc-pic { display: block; box-sizing: border-box; }
 .lc-potm-ph .lc-pic-fb, .lc-pod-ph .lc-pic-fb, .lc-hon-ring .lc-pic-fb { line-height: 1; }
 img.lc-pic { display: block; }
+
+/* স্কোয়াড: দুই দলের একাদশ পাশাপাশি */
+.xsq { padding: 0; overflow: hidden; }
+.xsq-h { display: flex; justify-content: space-between; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.xsq-h span { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.xsq-h b { font-size: 13.5px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xsq-lbl { text-align: center; font-size: 11.5px; font-weight: 700; color: var(--muted); padding: 7px 0; background: var(--card2); border-bottom: 1px solid var(--line); }
+.xsq-r { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-bottom: 1px solid var(--line); }
+.xsq-r:last-child { border-bottom: 0; }
+.xsq-r > :first-child { border-right: 1px solid var(--line); }
+.xsq-p { display: flex; align-items: center; gap: 9px; padding: 9px 12px; min-width: 0; text-align: left; }
+.xsq-p.b { flex-direction: row-reverse; text-align: right; }
+.xsq-p:active { background: var(--card2); }
+.xsq-n { display: flex; flex-direction: column; min-width: 0; }
+.xsq-n b { font-size: 13.5px; font-weight: 700; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.xsq-n small { font-size: 11.5px; color: var(--muted); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
