@@ -312,7 +312,7 @@ export function MatchCard({ m, inTour, season }) {
     );
   };
   const st = m.status;
-  const res = s.res ? resultText(s.res, (x) => tName(x === "a" ? m.a : m.b), lang) : "";
+  const res = s.res ? resultText(s.res, (x) => tName(x === "a" ? m.a : m.b), lang) : m.status === "abandoned" ? L("ম্যাচ পরিত্যক্ত", "Match abandoned") : "";
   return (
     <button className="card lc-mc" onClick={() => lgo(`/local/m/${m.id}`)}>
       <div className="lc-mc-top">
@@ -443,7 +443,7 @@ function TourGroups({ list }) {
 function LcRow({ m, dated }) {
   const { L, N, lang } = useL();
   const s = m.summary || {};
-  const res = s.res ? resultText(s.res, (x) => tName(x === "a" ? m.a : m.b), lang) : "";
+  const res = s.res ? resultText(s.res, (x) => tName(x === "a" ? m.a : m.b), lang) : m.status === "abandoned" ? L("ম্যাচ পরিত্যক্ত", "Match abandoned") : "";
   const team = (side) => {
     const t = side === "a" ? m.a : m.b, sc = s[side], lost = s.res?.winner && s.res.winner !== side;
     return (
@@ -519,7 +519,7 @@ function MatchView({ id, user, goProfile, toast }) {
   if (!m) return <><Back /><div className="sec"><div className="card empty">{L("ম্যাচটি পাওয়া যায়নি", "Match not found")}</div></div></>;
   const nm = (pid) => names[pid] || "…";
   const sideNm = (s) => sideName(m, s);
-  const res = st?.result ? resultText(st.result, (s) => sideNm(s), lang) : "";
+  const res = st?.result ? resultText(st.result, (s) => sideNm(s), lang) : m.status === "abandoned" ? L("ম্যাচ পরিত্যক্ত", "Match abandoned") : "";
   const share = () => {
     const url = `${location.origin}/local/m/${m.id}`;
     if (navigator.share) navigator.share({ title: `${m.a?.name} বনাম ${m.b?.name}`, url }).catch(() => {});
