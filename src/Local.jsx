@@ -736,7 +736,7 @@ function MatchStats({ m, st, nm }) {
 function PlayerDeep({ id, shown, teamOf }) {
   const { L, N } = useL();
   const D = useMemo(() => {
-    const inns = [], wk = {}, years = new Map(), opp = new Map(), res = { w: 0, l: 0, o: 0, rw: [], rl: [] };
+    const inns = [], wk = {}, years = new Map(), opp = new Map(), res = { w: 0, l: 0, o: 0, rw: [], rl: [], wo: 0, lo: 0 };
     const bw = [], venues = new Map(), share = { r: 0, tr: 0, w: 0, tw: 0 }, cap = { m: 0, w: 0, l: 0 };
     for (const { m, st } of shown) {
       const my = (m.xi?.a || []).includes(id) ? "a" : (m.xi?.b || []).includes(id) ? "b" : null;
@@ -745,13 +745,13 @@ function PlayerDeep({ id, shown, teamOf }) {
       const Y = yr && (years.get(yr) || years.set(yr, { r: 0, w: 0, m: 0 }).get(yr));
       const O = op && (opp.get(op.id) || opp.set(op.id, { t: op, m: 0, r: 0, w: 0, outs: 0 }).get(op.id));
       if (Y) Y.m++; if (O) O.m++;
-      let mr = 0, batted = false;
+      let mr = 0, batted = false, mo = 0;
       st.inns.forEach((inn, ii) => {
         const k = inn.batters.findIndex((x) => x.id === id);
         if (k >= 0) {
           const b = inn.batters[k];
           if (b.b > 0 || b.r > 0 || b.out) {
-            batted = true; mr += b.r;
+            batted = true; mr += b.r; if (b.out) mo++;
             inns.push({ r: b.r, b: b.b, f4: b.f4 || 0, f6: b.f6 || 0, out: !!b.out, pos: k + 1, first: !st.test ? ii === 0 : ii % 2 === 0, m, op });
             share.r += b.r; share.tr += inn.runs;
             if (Y) Y.r += b.r; if (O) { O.r += b.r; if (b.out) O.outs++; }
@@ -764,7 +764,7 @@ function PlayerDeep({ id, shown, teamOf }) {
       const r = m.summary?.res || st.result;
       if (m.venue) { const V = venues.get(m.venue) || venues.set(m.venue, { v: m.venue, m: 0, r: 0, w: 0 }).get(m.venue); V.m++; V.r += mr; }
       if (my && m.settings?.roles?.[my]?.c === id) { cap.m++; if (r?.winner === my) cap.w++; else if (r?.winner) cap.l++; }
-      if (my && r) { if (r.winner === my) { res.w++; if (batted) res.rw.push(mr); } else if (r.winner && r.winner !== my) { res.l++; if (batted) res.rl.push(mr); } else res.o++; }
+      if (my && r) { if (r.winner === my) { res.w++; if (batted) { res.rw.push(mr); res.wo += mo; } } else if (r.winner && r.winner !== my) { res.l++; if (batted) { res.rl.push(mr); res.lo += mo; } } else res.o++; }
     }
     for (const x of bw) { const V = x.m.venue && venues.get(x.m.venue); if (V) V.w += x.w; }
     return { inns, wk, years: [...years].sort((a, b) => a[0] - b[0]), opp: [...opp.values()].sort((a, b) => b.r + b.w * 20 - (a.r + a.w * 20)).slice(0, 6), res, bw, share, cap,
@@ -940,7 +940,7 @@ function PlayerDeep({ id, shown, teamOf }) {
               <div><i className="w" />{L("জয়", "Won")} <b>{N(D.res.w)}</b></div>
               <div><i className="l" />{L("হার", "Lost")} <b>{N(D.res.l)}</b></div>
               {D.res.o > 0 && <div><i className="o" />{L("টাই/ড্র/ফল নেই", "Tie/draw/NR")} <b>{N(D.res.o)}</b></div>}
-              {D.res.rw.length > 0 && D.res.rl.length > 0 && <p className="muted pd-note">{L(`জেতা ম্যাচে গড়ে ${f1(avgArr(D.res.rw))} রান, হারা ম্যাচে ${f1(avgArr(D.res.rl))}`, `Averages ${f1(avgArr(D.res.rw))} runs in wins, ${f1(avgArr(D.res.rl))} in defeats`)}</p>}
+              {D.res.rw.length > 0 && D.res.rl.length > 0 && <p className="muted pd-note">{L(`ব্যাটিং গড়: জেতা ম্যাচে ${D.res.wo ? f1(D.res.rw.reduce((a, b) => a + b, 0) / D.res.wo) : "–"}, হারা ম্যাচে ${D.res.lo ? f1(D.res.rl.reduce((a, b) => a + b, 0) / D.res.lo) : "–"}। প্রতি ইনিংসে রান: জেতা ম্যাচে ${f1(avgArr(D.res.rw))}, হারা ম্যাচে ${f1(avgArr(D.res.rl))}।`, `Batting average: ${D.res.wo ? f1(D.res.rw.reduce((a, b) => a + b, 0) / D.res.wo) : "–"} in wins, ${D.res.lo ? f1(D.res.rl.reduce((a, b) => a + b, 0) / D.res.lo) : "–"} in defeats. Runs per innings: ${f1(avgArr(D.res.rw))} and ${f1(avgArr(D.res.rl))}.`)}</p>}
             </div>
           </div>
         </div>
