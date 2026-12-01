@@ -2,6 +2,7 @@
 // স্টোরি ১০৮০×১৯২০, পোস্ট ১০৮০×১৩৫০
 import { CARD_FONT, clockLogo } from "./App.jsx";
 
+
 const loadImg = (src) => new Promise((ok) => { if (!src) return ok(null); const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
 const fit = (ctx, t, maxW, size, weight = 700) => { let s = size; do { ctx.font = `${weight} ${s}px ${CARD_FONT}`; s -= 2; } while (ctx.measureText(t).width > maxW && s > 18); };
 
@@ -23,7 +24,7 @@ export async function makePlayerCard(d) {
 
   // ব্র্যান্ড
   const top = S ? 130 : 92;
-  clockLogo(x, 104, top, 40);
+  clockLogo(x, 104, top, 42);
   x.textBaseline = "middle"; x.textAlign = "left"; x.fillStyle = "#fff"; x.font = `700 46px ${CARD_FONT}`;
   x.fillText("খেলা কখন", 160, top + 3); const bw = x.measureText("খেলা কখন").width;
   x.fillStyle = "#f59e0b"; x.fillText("?", 164 + bw, top + 3);
