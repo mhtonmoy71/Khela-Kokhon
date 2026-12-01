@@ -723,6 +723,7 @@ function PlayerDeep({ id, shown, teamOf }) {
   const { L, N } = useL();
   const D = useMemo(() => {
     const inns = [], wk = {}, years = new Map(), opp = new Map(), res = { w: 0, l: 0, o: 0, rw: [], rl: [] };
+    const bw = [], venues = new Map(), share = { r: 0, tr: 0, w: 0, tw: 0 }, cap = { m: 0, w: 0, l: 0 };
     for (const { m, st } of shown) {
       const my = (m.xi?.a || []).includes(id) ? "a" : (m.xi?.b || []).includes(id) ? "b" : null;
       const op = my === "a" ? m.b : m.a;
@@ -737,16 +738,23 @@ function PlayerDeep({ id, shown, teamOf }) {
           const b = inn.batters[k];
           if (b.b > 0 || b.r > 0 || b.out) {
             batted = true; mr += b.r;
-            inns.push({ r: b.r, b: b.b, f4: b.f4 || 0, f6: b.f6 || 0, out: !!b.out, pos: k + 1, first: !st.test ? ii === 0 : ii % 2 === 0 });
+            inns.push({ r: b.r, b: b.b, f4: b.f4 || 0, f6: b.f6 || 0, out: !!b.out, pos: k + 1, first: !st.test ? ii === 0 : ii % 2 === 0, m, op });
+            share.r += b.r; share.tr += inn.runs;
             if (Y) Y.r += b.r; if (O) { O.r += b.r; if (b.out) O.outs++; }
           }
         }
         for (const b of inn.batters) if (b.out?.bowl === id && b.out.k !== "runout") { wk[b.out.k] = (wk[b.out.k] || 0) + 1; if (Y) Y.w++; if (O) O.w++; }
+        const bo = inn.bowlers.find((x) => x.id === id);
+        if (bo && ((bo.legal || 0) > 0 || bo.r > 0)) { bw.push({ w: bo.w, r: bo.r, legal: bo.legal || 0, m, op }); share.w += bo.w; share.tw += inn.wkts; }
       });
       const r = m.summary?.res || st.result;
+      if (m.venue) { const V = venues.get(m.venue) || venues.set(m.venue, { v: m.venue, m: 0, r: 0, w: 0 }).get(m.venue); V.m++; V.r += mr; }
+      if (my && m.settings?.roles?.[my]?.c === id) { cap.m++; if (r?.winner === my) cap.w++; else if (r?.winner) cap.l++; }
       if (my && r) { if (r.winner === my) { res.w++; if (batted) res.rw.push(mr); } else if (r.winner && r.winner !== my) { res.l++; if (batted) res.rl.push(mr); } else res.o++; }
     }
-    return { inns, wk, years: [...years].sort((a, b) => a[0] - b[0]), opp: [...opp.values()].sort((a, b) => b.r + b.w * 20 - (a.r + a.w * 20)).slice(0, 6), res };
+    for (const x of bw) { const V = x.m.venue && venues.get(x.m.venue); if (V) V.w += x.w; }
+    return { inns, wk, years: [...years].sort((a, b) => a[0] - b[0]), opp: [...opp.values()].sort((a, b) => b.r + b.w * 20 - (a.r + a.w * 20)).slice(0, 6), res, bw, share, cap,
+      venues: [...venues.values()].sort((a, b) => b.m - a.m).slice(0, 5) };
   }, [shown, id]);
   const I = D.inns;
   const sum = (a, f) => a.reduce((t, x) => t + f(x), 0);
@@ -764,7 +772,7 @@ function PlayerDeep({ id, shown, teamOf }) {
   const yMax = Math.max(1, ...D.years.map(([, y]) => y.r)), yWMax = Math.max(1, ...D.years.map(([, y]) => y.w));
   const games = D.res.w + D.res.l + D.res.o, winPct = D.res.w + D.res.l ? Math.round((D.res.w * 100) / (D.res.w + D.res.l)) : null;
   const avgArr = (a) => (a.length ? sum(a, (x) => x) / a.length : null);
-  if (!I.length && !wTot) return null;
+  if (!I.length && !wTot && !D.bw.length) return null;
   return (
     <div className="pd">
       <h2 className="lc-ts-h">{L("আরও গভীরে", "In depth")}</h2>
@@ -808,6 +816,74 @@ function PlayerDeep({ id, shown, teamOf }) {
               <Fragment key={l}><b className={a != null && b != null && a > b ? "up" : ""}>{d ? f1(a) : N(a)}</b><span>{l}</span><b className={a != null && b != null && b > a ? "up" : ""}>{d ? f1(b) : N(b)}</b></Fragment>
             ))}
           </div>
+        </div>
+      )}
+      {I.length >= 3 && (
+        <div className="card pd-c">
+          <div className="pd-h">{L("সেরা ইনিংস", "Best innings")}</div>
+          {[...I].sort((a, b) => b.r - a.r || a.b - b.b).slice(0, 5).map((x, k) => (
+            <button key={k} className="pd-top" onClick={() => lgo(`/local/m/${x.m.id}`)}>
+              <span className={"pd-top-k" + (k === 0 ? " g" : "")}>{N(k + 1)}</span>
+              <span className="pd-top-n"><b>{L(`বিপক্ষে ${x.op?.name || ""}`, `vs ${x.op?.name || ""}`)}</b><small className="muted">{x.m.scheduled_at ? new Date(x.m.scheduled_at).toLocaleDateString(L("bn-BD", "en-GB"), { timeZone: "Asia/Dhaka", day: "numeric", month: "short", year: "numeric" }) : ""}{x.b ? L(` · স্ট্রাইক রেট ${f1((x.r * 100) / x.b)}`, ` · SR ${f1((x.r * 100) / x.b)}`) : ""}</small></span>
+              <span className="pd-top-v"><b>{N(x.r)}{x.out ? "" : "*"}</b><small className="muted">{L(`${N(x.b)} বল`, `${x.b} b`)}</small></span>
+            </button>
+          ))}
+        </div>
+      )}
+      {D.bw.length >= 2 && D.bw.some((x) => x.w) && (
+        <div className="card pd-c">
+          <div className="pd-h">{L("সেরা বোলিং", "Best bowling")}</div>
+          {[...D.bw].sort((a, b) => b.w - a.w || a.r - b.r).slice(0, 5).filter((x) => x.w).map((x, k) => (
+            <button key={k} className="pd-top" onClick={() => lgo(`/local/m/${x.m.id}`)}>
+              <span className={"pd-top-k" + (k === 0 ? " g" : "")}>{N(k + 1)}</span>
+              <span className="pd-top-n"><b>{L(`বিপক্ষে ${x.op?.name || ""}`, `vs ${x.op?.name || ""}`)}</b><small className="muted">{x.m.scheduled_at ? new Date(x.m.scheduled_at).toLocaleDateString(L("bn-BD", "en-GB"), { timeZone: "Asia/Dhaka", day: "numeric", month: "short", year: "numeric" }) : ""}</small></span>
+              <span className="pd-top-v"><b>{N(x.w)}/{N(x.r)}</b><small className="muted">{L(`${N(`${Math.floor(x.legal / 6)}${x.legal % 6 ? "." + (x.legal % 6) : ""}`)} ওভার`, `${Math.floor(x.legal / 6)}${x.legal % 6 ? "." + (x.legal % 6) : ""} ov`)}</small></span>
+            </button>
+          ))}
+        </div>
+      )}
+      {I.length >= 5 && (
+        <div className="card pd-c">
+          <div className="pd-h">{L("ধারাবাহিকতা", "Consistency")}<small className="muted">{L("কত ভাগ ইনিংসে অন্তত এত রান", "share of innings reaching")}</small></div>
+          {[10, 20, 30, 50].map((t) => { const n = I.filter((x) => x.r >= t).length, pc = Math.round((n * 100) / I.length); return (
+            <div key={t} className="pd-cons"><span>{L(`${N(t)}+ রান`, `${t}+ runs`)}</span><div className="pd-bar"><i className={t >= 50 ? "g" : ""} style={{ width: `${Math.max(pc, 1)}%` }} /><b>{N(pc)}%</b></div><small className="muted">{N(n)}</small></div>
+          ); })}
+        </div>
+      )}
+      {(D.share.tr > 0 || D.share.tw > 0) && (
+        <div className="card pd-c">
+          <div className="pd-h">{L("দলে অবদান", "Share of the team")}</div>
+          <div className="pd-rings">
+            {D.share.tr > 0 && <div><div className="pd-ring sm" style={{ "--p": Math.round((D.share.r * 100) / D.share.tr) }}><b>{N(Math.round((D.share.r * 100) / D.share.tr))}%</b></div><small>{L("দলের রানের", "of team runs")}</small><small className="muted">{L("যে ইনিংসে ব্যাট করেছেন", "in innings batted")}</small></div>}
+            {D.share.tw > 0 && <div><div className="pd-ring sm gold" style={{ "--p": Math.round((D.share.w * 100) / D.share.tw) }}><b>{N(Math.round((D.share.w * 100) / D.share.tw))}%</b></div><small>{L("দলের উইকেটের", "of team wickets")}</small><small className="muted">{L("যে ইনিংসে বল করেছেন", "in innings bowled")}</small></div>}
+          </div>
+        </div>
+      )}
+      {D.bw.length >= 3 && (
+        <div className="card pd-c">
+          <div className="pd-h">{L("এক ইনিংসে উইকেট", "Wickets per spell")}<small className="muted">{L(`${N(D.bw.length)} ইনিংস`, `${D.bw.length} spells`)}</small></div>
+          {(() => { const wb = [0, 1, 2, 3, 4].map((k) => [k === 4 ? "৪+" : String(k), D.bw.filter((x) => (k === 4 ? x.w >= 4 : x.w === k)).length]); const mx = Math.max(1, ...wb.map((b) => b[1])); return (
+            <div className="pd-hist five">{wb.map(([l, n], k) => <div key={k} className={"pd-hb gold" + (k >= 3 ? " fifty" : "")}><b>{n ? N(n) : ""}</b><i style={{ height: `${(n / mx) * 100}%` }} /><small>{L(`${l} উই.`, `${l.replace("৪", "4")} w`)}</small></div>)}</div>
+          ); })()}
+        </div>
+      )}
+      {D.cap.m > 0 && (
+        <div className="card pd-c pd-cap">
+          <div className="pd-h">{L("অধিনায়ক হিসেবে", "As captain")}</div>
+          <div className="pd-capg"><div><b>{N(D.cap.m)}</b><small className="muted">{L("ম্যাচ", "Matches")}</small></div><div><b className="w">{N(D.cap.w)}</b><small className="muted">{L("জয়", "Won")}</small></div><div><b className="l">{N(D.cap.l)}</b><small className="muted">{L("হার", "Lost")}</small></div><div><b>{D.cap.w + D.cap.l ? N(Math.round((D.cap.w * 100) / (D.cap.w + D.cap.l))) + "%" : "–"}</b><small className="muted">{L("জয়ের হার", "Win %")}</small></div></div>
+        </div>
+      )}
+      {D.venues.length > 1 && (
+        <div className="card pd-c">
+          <div className="pd-h">{L("মাঠ ধরে", "By ground")}</div>
+          {D.venues.map((v) => (
+            <div key={v.v} className="pd-opp static">
+              <span className="pd-pin"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.4" /></svg></span>
+              <span className="pd-opp-n"><b>{v.v}</b><small className="muted">{L(`${N(v.m)} ম্যাচ`, `${v.m} matches`)}</small></span>
+              <span className="pd-opp-v"><b>{N(v.r)}</b><small className="muted">{L("রান", "runs")}</small></span>
+              <span className="pd-opp-v"><b>{N(v.w)}</b><small className="muted">{L("উইকেট", "wkts")}</small></span>
+            </div>
+          ))}
         </div>
       )}
       {D.years.length > 1 && (
@@ -855,6 +931,120 @@ function PlayerDeep({ id, shown, teamOf }) {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// ═════════ দলের গভীর পরিসংখ্যান: টস, আগে ব্যাট বনাম তাড়া, বছর, প্রতিপক্ষ, গড় সংগ্রহ, রানের উৎস, উইকেটের ধরন ═════════
+function TeamDeep({ items, sidesOf, team }) {
+  const { L, N } = useL();
+  const D = useMemo(() => {
+    const toss = { won: 0, wonW: 0, lost: 0, lostW: 0, bat: 0, bowl: 0 }, mode = { f: { w: 0, l: 0 }, c: { w: 0, l: 0 } };
+    const years = new Map(), opp = new Map(), sc = { fr: [], cr: [], f4: 0, f6: 0, r: 0, b: 0, legal: 0, cb: 0, clegal: 0, cr2: 0 }, wTaken = {}, wLost = {};
+    for (const { m, st } of items) {
+      const mine = sidesOf(m); if (mine.length !== 1) continue;
+      const me = mine[0], op = me === "a" ? m.b : m.a, res = st.result;
+      const out = res?.winner === me ? "w" : res?.winner ? "l" : null;
+      if (m.toss?.won) { const won = m.toss.won === me; if (won) { toss.won++; if (out === "w") toss.wonW++; toss[m.toss.chose === "bat" ? "bat" : "bowl"]++; } else { toss.lost++; if (out === "w") toss.lostW++; } }
+      const first = st.inns[0]?.bat === me;
+      if (out && !st.test) mode[first ? "f" : "c"][out]++;
+      const yr = m.scheduled_at ? new Date(m.scheduled_at).getFullYear() : null;
+      if (yr) { const Y = years.get(yr) || years.set(yr, { w: 0, l: 0, o: 0 }).get(yr); Y[out || "o"]++; }
+      if (op) { const O = opp.get(op.id) || opp.set(op.id, { t: op, p: 0, w: 0, l: 0 }).get(op.id); O.p++; if (out) O[out]++; }
+      st.inns.forEach((inn, i) => {
+        if (inn.bat === me) {
+          if (i === 0 && !st.test) sc.fr.push(inn.runs);
+          sc.r += inn.runs; sc.legal += inn.legal || 0;
+          for (const b of inn.batters) { sc.f4 += b.f4 || 0; sc.f6 += b.f6 || 0; if (b.out) wLost[b.out.k] = (wLost[b.out.k] || 0) + 1; }
+        } else {
+          sc.cr2 += inn.runs; sc.clegal += inn.legal || 0;
+          for (const b of inn.batters) if (b.out) wTaken[b.out.k] = (wTaken[b.out.k] || 0) + 1;
+        }
+      });
+    }
+    return { toss, mode, years: [...years].sort((a, b) => a[0] - b[0]), opp: [...opp.values()].sort((a, b) => b.p - a.p).slice(0, 6), sc, wTaken, wLost };
+  }, [items]);
+  const pc = (w, l) => (w + l ? Math.round((w * 100) / (w + l)) : null);
+  const f1 = (v) => (v == null ? "–" : N(v.toFixed(1))), f2 = (v) => (v == null ? "–" : N(v.toFixed(2)));
+  const { toss, mode, sc } = D;
+  const avg = (a) => (a.length ? a.reduce((t, x) => t + x, 0) / a.length : null);
+  const rrF = sc.legal ? (sc.r * 6) / sc.legal : null, rrA = sc.clegal ? (sc.cr2 * 6) / sc.clegal : null;
+  const R4 = sc.f4 * 4, R6 = sc.f6 * 6, Ro = Math.max(0, sc.r - R4 - R6);
+  const yMax = Math.max(1, ...D.years.map(([, y]) => y.w + y.l + y.o));
+  const Stack = ({ obj, title }) => { const e = Object.entries(obj).sort((a, b) => b[1] - a[1]), t = e.reduce((s2, x) => s2 + x[1], 0); return t ? (
+    <div className="card pd-c">
+      <div className="pd-h">{title}<small className="muted">{N(t)}</small></div>
+      <div className="pd-stack">{e.map(([k, n]) => <i key={k} className={"o-" + k} style={{ flex: n }} />)}</div>
+      <div className="pd-leg">{e.map(([k, n]) => <div key={k}><i className={"o-" + k} /><span>{L(W_BN[k] || k, k)}</span><b>{N(Math.round((n * 100) / t))}%</b><small className="muted">{N(n)}</small></div>)}</div>
+    </div>) : null; };
+  if (items.length < 2) return null;
+  return (
+    <div className="pd">
+      <h2 className="lc-ts-h">{L("আরও গভীরে", "In depth")}</h2>
+      {(rrF != null || sc.fr.length > 0) && (
+        <div className="card pd-c">
+          <div className="pd-h">{L("ব্যাটে-বলে গড়", "Scoring at a glance")}</div>
+          <div className="pd-capg">
+            <div><b>{f1(avg(sc.fr))}</b><small className="muted">{L("আগে ব্যাটে গড় সংগ্রহ", "Avg 1st-inns score")}</small></div>
+            <div><b className="w">{f2(rrF)}</b><small className="muted">{L("রান রেট", "Run rate")}</small></div>
+            <div><b className="l">{f2(rrA)}</b><small className="muted">{L("প্রতিপক্ষের রান রেট", "Conceded RR")}</small></div>
+            <div><b>{sc.legal ? N(((sc.f4 + sc.f6) ? sc.legal / (sc.f4 + sc.f6) : 0).toFixed(1)) : "–"}</b><small className="muted">{L("বলে একটা বাউন্ডারি", "Balls per boundary")}</small></div>
+          </div>
+        </div>
+      )}
+      {(mode.f.w + mode.f.l > 0 && mode.c.w + mode.c.l > 0) && (
+        <div className="card pd-c">
+          <div className="pd-h">{L("আগে ব্যাট বনাম রান তাড়া", "Setting vs chasing")}</div>
+          {[[L("আগে ব্যাট করে", "Batting first"), mode.f], [L("রান তাড়া করে", "Chasing"), mode.c]].map(([l, x]) => (
+            <div key={l} className="pd-row">
+              <div className="pd-row-t"><span>{l}</span><small className="muted">{L(`জয় ${N(x.w)} · হার ${N(x.l)}`, `W ${x.w} · L ${x.l}`)}</small></div>
+              <div className="pd-wl"><i className="w" style={{ flex: x.w || 0.001 }} /><i className="l" style={{ flex: x.l || 0.001 }} /><b>{N(pc(x.w, x.l))}%</b></div>
+            </div>
+          ))}
+        </div>
+      )}
+      {toss.won + toss.lost >= 3 && (
+        <div className="card pd-c">
+          <div className="pd-h">{L("টস", "The toss")}</div>
+          <div className="pd-rings">
+            <div><div className="pd-ring sm" style={{ "--p": pc(toss.wonW, toss.won - toss.wonW) ?? 0 }}><b>{pc(toss.wonW, toss.won - toss.wonW) == null ? "–" : N(pc(toss.wonW, toss.won - toss.wonW)) + "%"}</b></div><small>{L("টস জিতলে জয়", "Win % after winning toss")}</small><small className="muted">{L(`${N(toss.won)} বার টস জিতেছে`, `won ${toss.won} tosses`)}</small></div>
+            <div><div className="pd-ring sm gold" style={{ "--p": pc(toss.lostW, toss.lost - toss.lostW) ?? 0 }}><b>{pc(toss.lostW, toss.lost - toss.lostW) == null ? "–" : N(pc(toss.lostW, toss.lost - toss.lostW)) + "%"}</b></div><small>{L("টস হারলে জয়", "Win % after losing toss")}</small><small className="muted">{L(`টস জিতে ব্যাট ${N(toss.bat)}, বল ${N(toss.bowl)}`, `chose bat ${toss.bat}, bowl ${toss.bowl}`)}</small></div>
+          </div>
+        </div>
+      )}
+      {sc.r > 0 && (
+        <div className="card pd-c">
+          <div className="pd-h">{L("রান কোথা থেকে", "Where the runs come from")}</div>
+          <div className="pd-stack">{[[R6, "s6"], [R4, "s4"], [Ro, "sr"]].filter(([v]) => v).map(([v, c]) => <i key={c} className={c} style={{ flex: v }} />)}</div>
+          <div className="pd-leg">{[[R6, "s6", L("ছক্কা থেকে", "From sixes")], [R4, "s4", L("চার থেকে", "From fours")], [Ro, "sr", L("দৌড়ে আর অতিরিক্ত", "Running & other")]].map(([v, c, l]) => <div key={c}><i className={c} /><span>{l}</span><b>{N(Math.round((v * 100) / sc.r))}%</b><small className="muted">{N(v)}</small></div>)}</div>
+        </div>
+      )}
+      {D.years.length > 1 && (
+        <div className="card pd-c">
+          <div className="pd-h">{L("বছর ধরে", "Year by year")}<span className="pd-key"><i className="r" />{L("জয়", "Won")}<i className="l" />{L("হার", "Lost")}</span></div>
+          <div className="pd-years">{D.years.map(([yr, y]) => (
+            <div key={yr} className="pd-yr">
+              <div className="pd-yb stack" style={{ height: 130 }}><div className="pd-ys" style={{ height: `${((y.w + y.l + y.o) / yMax) * 100}%` }}>{y.o > 0 && <i className="o" style={{ flex: y.o }} />}{y.l > 0 && <i className="l" style={{ flex: y.l }} />}{y.w > 0 && <i className="w" style={{ flex: y.w }} />}</div></div>
+              <small>{N(yr)}</small><small className="muted">{L(`${N(y.w)}-${N(y.l)}`, `${y.w}-${y.l}`)}</small>
+            </div>
+          ))}</div>
+        </div>
+      )}
+      {D.opp.length > 1 && (
+        <div className="card pd-c">
+          <div className="pd-h">{L("প্রতিপক্ষ ধরে", "Head to head")}</div>
+          {D.opp.map((o) => (
+            <button key={o.t.id} className="pd-opp h2h" onClick={() => lgo(`/local/team/${o.t.id}`)}>
+              <Pic kind="team" id={o.t.id} name={o.t.name} size={28} />
+              <span className="pd-opp-n"><b>{o.t.name}</b><small className="muted">{L(`${N(o.p)} ম্যাচ`, `${o.p} matches`)}</small></span>
+              <span className="pd-wl mini"><i className="w" style={{ flex: o.w || 0.001 }} /><i className="l" style={{ flex: o.l || 0.001 }} /></span>
+              <span className="pd-opp-v"><b>{N(o.w)}-{N(o.l)}</b><small className="muted">{L("জয়-হার", "W-L")}</small></span>
+            </button>
+          ))}
+        </div>
+      )}
+      <Stack obj={D.wTaken} title={L("প্রতিপক্ষকে যেভাবে আউট", "How we took wickets")} />
+      <Stack obj={D.wLost} title={L("আমাদের ব্যাটাররা যেভাবে আউট", "How our batters fell")} />
     </div>
   );
 }
@@ -2441,6 +2631,7 @@ function TeamStats({ team, ms, fam }) {
           )}
         </div>
       )}
+      {items && <TeamDeep items={items} sidesOf={sidesOf} team={team} />}
       <h2 className="lc-ts-h">{L(`${team.name}-এর হয়ে সেরা`, `Best for ${team.name}`)}</h2>
       <Leaderboard key={f} items={items} names={names} only={only} />
     </div>

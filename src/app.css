@@ -2433,3 +2433,47 @@ img.lc-pic { display: block; }
 .pd-res-l > div { display: flex; align-items: center; gap: 7px; }
 .pd-res-l i { width: 10px; height: 10px; border-radius: 3px; }
 .pd-res-l i.w { background: var(--green); } .pd-res-l i.l { background: rgba(225,29,72,.75); } .pd-res-l i.o { background: #94a3b8; }
+
+.pd-top { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: center; width: 100%; padding: 8px 0; border-top: 1px solid var(--line); text-align: left; }
+.pd-top:first-of-type { border-top: 0; }
+.pd-top-k { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: var(--card2); color: var(--muted); }
+.pd-top-k.g { background: linear-gradient(135deg, #fcd34d, #c27803); color: #3a2400; }
+.pd-top-n { display: flex; flex-direction: column; min-width: 0; }
+.pd-top-n b { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pd-top-n small { font-size: 11.5px; }
+.pd-top-v { display: flex; flex-direction: column; align-items: flex-end; }
+.pd-top-v b { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.pd-top-v small { font-size: 11px; }
+.pd-cons { display: grid; grid-template-columns: 64px 1fr 28px; gap: 10px; align-items: center; padding: 5px 0; font-size: 13px; font-weight: 600; }
+.pd-cons small { text-align: right; font-size: 12px; }
+.pd-bar i.g { background: linear-gradient(90deg, #c27803, #fcd34d); }
+.pd-rings { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pd-rings > div { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; font-size: 13px; font-weight: 600; }
+.pd-rings small.muted { font-size: 11.5px; font-weight: 500; }
+.pd-ring.sm { width: 92px; height: 92px; margin-bottom: 6px; }
+.pd-ring.sm b { font-size: 21px; }
+.pd-ring.gold { background: radial-gradient(closest-side, var(--card) 76%, transparent 77% 100%), conic-gradient(#e7a21a calc(var(--p) * 1%), var(--card2) 0); }
+.pd-rings .pd-ring:not(.gold) { background: radial-gradient(closest-side, var(--card) 76%, transparent 77% 100%), conic-gradient(var(--green) calc(var(--p) * 1%), var(--card2) 0); }
+.pd-hist.five { grid-template-columns: repeat(5, 1fr); height: 130px; }
+.pd-hb.gold i { background: linear-gradient(180deg, #a7b4c9, #64748b); }
+.pd-hb.gold.fifty i { background: linear-gradient(180deg, #fcd34d, #c27803); }
+.pd-capg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; }
+.pd-capg > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 4px; border-radius: 14px; background: var(--card2); }
+.pd-capg b { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.pd-capg b.w { color: var(--green); } .pd-capg b.l { color: #e11d48; }
+.pd-capg small { font-size: 11px; line-height: 1.25; }
+.pd-opp.static { cursor: default; }
+.pd-pin { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--greenDim); color: var(--green); }
+.pd-pin svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; }
+.pd-wl { display: flex; align-items: center; gap: 2px; height: 12px; }
+.pd-wl i { display: block; height: 100%; min-width: 3px; transform-origin: left; animation: pdGrow .7s cubic-bezier(.2,.8,.2,1) both; }
+.pd-wl i.w { background: var(--green); border-radius: 999px 0 0 999px; } .pd-wl i.l { background: rgba(225,29,72,.75); border-radius: 0 999px 999px 0; }
+.pd-wl b { margin-left: 8px; font-size: 13px; min-width: 38px; text-align: right; }
+.pd-wl.mini { width: 70px; height: 8px; }
+.pd-opp.h2h { grid-template-columns: auto 1fr 70px 52px; }
+.pd-key i.l { background: rgba(225,29,72,.75); }
+.pd-yb.stack { align-items: flex-end; }
+.pd-ys { display: flex; flex-direction: column; width: 26px; border-radius: 6px 6px 2px 2px; overflow: hidden; transform-origin: bottom; animation: pdRise .8s cubic-bezier(.2,.8,.2,1) both; }
+.pd-ys i { display: block; min-height: 2px; } .pd-ys i.w { background: var(--green); } .pd-ys i.l { background: rgba(225,29,72,.75); } .pd-ys i.o { background: #94a3b8; }
+.pd-ys i { width: 100%; max-width: none; border-radius: 0; animation: none; position: static; }
+.o-fence { background: #0ea5b7; }
