@@ -9,6 +9,8 @@ import { lc, okr, M_SEL, Pic, useL, useImgs, lgo, Back, srchData, fmtOf, FmtChip
 import { makeCompareCard, shareImage } from "./localCard.js";
 
 const COL = ["#10b981", "#f5b733", "#6366f1"];
+// জেতা/হারা অংশের সারির নামের শেষে " W"/" L" (আলাদা চেনার জন্য); দেখানোর সময় বাদ
+const bare = (l) => l.replace(/ [WL]$/, "");
 // বাংলা ষষ্ঠী: স্বরে শেষ হলে "র", নইলে "ের" (সিন্ডিকেট → সিন্ডিকেটের, রয়্যালস → রয়্যালসের)
 const er = (n) => (!n ? "" : /[\u0985-\u0994\u09BE-\u09CC]$/.test(n) ? n + "র" : /[\u0980-\u09FF]$/.test(n) ? n + "ের" : n + "-এর");          // প্রতিজনের নিজের রং
 const COL2 = ["#34d399", "#fcd34d", "#a5b4fc"];
@@ -37,7 +39,7 @@ function metrics(id, items) {
   const s = playerStats(id, items);
   const sideOf = (m) => ((m.xi?.a || []).includes(id) ? "a" : "b");
   let w = 0, l = 0, potm = 0, cap = 0, inns20 = 0, kd = 0;
-  const win = { m: 0, r: 0, tr: 0, wk: 0, tw: 0, bm: 0, outs: 0, b: 0 }, loss = { r: 0, outs: 0, b: 0 };   // জেতা ম্যাচে: নিজের রান আর দলের রান, নিজের উইকেট আর দলের উইকেট
+  const win = { m: 0, r: 0, tr: 0, wk: 0, tw: 0, bm: 0, outs: 0, b: 0 }, loss = { r: 0, outs: 0, b: 0, tr: 0, wk: 0, tw: 0 };   // জেতা ম্যাচে: নিজের রান আর দলের রান, নিজের উইকেট আর দলের উইকেট
   const years = {};
   for (const { m, st } of items) {
     const sd = sideOf(m), r = m.summary?.res || st.result;
@@ -54,7 +56,8 @@ function metrics(id, items) {
     for (const inn of st.inns) {
       const b = inn.batters.find((x) => x.id === id);
       if (b && (b.b > 0 || b.r > 0 || b.out)) { if (b.r >= 20) inns20++; if (Y) Y.r += b.r; }
-      if (lost && inn.bat === sd && b) { loss.r += b.r; loss.b += b.b; if (b.out) loss.outs++; }
+      if (lost && inn.bat === sd) { loss.tr += inn.runs; if (b) { loss.r += b.r; loss.b += b.b; if (b.out) loss.outs++; } }
+      if (lost && inn.bat !== sd) { loss.tw += inn.wkts; for (const x of inn.batters) if (x.out?.bowl === id && x.out.k !== "runout") loss.wk++; }
       if (won) {
         if (inn.bat === sd) { win.tr += inn.runs; if (b) { win.r += b.r; win.b += b.b; if (b.out) win.outs++; if (b.b > 0 || b.r > 0 || b.out) win.bm++; } }
         else { win.tw += inn.wkts; for (const x of inn.batters) if (x.out?.bowl === id && x.out.k !== "runout") win.wk++; }
@@ -66,9 +69,12 @@ function metrics(id, items) {
     }
   }
   const M = s.matches || 0;
+  // জেতা আর হারা ম্যাচ আলাদা করে পুরো হিসাব
+  const resOf = ({ m, st }) => { const r = m.summary?.res || st.result; return m.status === "abandoned" || !r?.winner ? null : r.winner === sideOf(m) ? "w" : "l"; };
+  const sW = playerStats(id, items.filter((x) => resOf(x) === "w")), sL = playerStats(id, items.filter((x) => resOf(x) === "l"));
   return { s, M, w, l, potm, cap, kd, winPct: w + l ? (w * 100) / (w + l) : null, cons: s.bat.inns ? (inns20 * 100) / s.bat.inns : null,
     rpm: M ? s.bat.r / M : null, wpm: M ? s.bowl.w / M : null, fpm: M ? (s.field.ct + s.field.st + s.field.ro) / M : null, years,
-    winM: win.m, winShare: win.tr ? (win.r * 100) / win.tr : null, winRuns: win.bm ? win.r / win.bm : null, winAvg: win.outs ? win.r / win.outs : null, winSR: win.b ? (win.r * 100) / win.b : null, lossAvg: loss.outs ? loss.r / loss.outs : null, winWkShare: win.tw ? (win.wk * 100) / win.tw : null, winWk: win.m ? win.wk / win.m : null };
+    sW, sL, lossM: l, winM: win.m, winShare: win.tr ? (win.r * 100) / win.tr : null, winRuns: win.bm ? win.r / win.bm : null, winAvg: win.outs ? win.r / win.outs : null, winSR: win.b ? (win.r * 100) / win.b : null, lossAvg: loss.outs ? loss.r / loss.outs : null, lossShare: loss.tr ? (loss.r * 100) / loss.tr : null, lossWkShare: loss.tw ? (loss.wk * 100) / loss.tw : null, winWkShare: win.tw ? (win.wk * 100) / win.tw : null, winWk: win.m ? win.wk / win.m : null };
 }
 
 // তুলনার সারিগুলো: [লেবেল, মান, দেখানো, কম ভালো?]
@@ -83,16 +89,26 @@ function rowsFor(L, N) {
       [L("ম্যাচসেরা", "Player of the match"), (x) => x.potm, n],
       [L("অধিনায়ক হিসেবে ম্যাচ", "Matches as captain"), (x) => x.cap, n],
     ]],
-    [L("জেতা ম্যাচে অবদান", "In matches won"), [
-      [L("জেতা ম্যাচ", "Matches won"), (x) => x.winM, n],
-      [L("জয়ে দলের রানের ভাগ", "Share of team runs in wins"), (x) => x.winShare, (v) => (v == null ? "–" : N(v.toFixed(1)) + "%")],
-      [L("জয়ে ব্যাটিং গড়", "Batting average in wins"), (x) => x.winAvg, f1],
-      [L("জয়ে স্ট্রাইক রেট", "Strike rate in wins"), (x) => x.winSR, f1],
-      [L("হারা ম্যাচে ব্যাটিং গড়", "Batting average in defeats"), (x) => x.lossAvg, f1],
-      [L("জয়ে প্রতি ইনিংসে রান", "Runs per innings in wins"), (x) => x.winRuns, f1],
-      [L("জয়ে দলের উইকেটের ভাগ", "Share of team wickets in wins"), (x) => x.winWkShare, (v) => (v == null ? "–" : N(v.toFixed(1)) + "%")],
-      [L("প্রতি জয়ে উইকেট", "Wickets per win"), (x) => x.winWk, f2],
-    ]],
+    ...[["W", L("জেতা ম্যাচে", "In matches won"), "sW", "winM", "winShare", "winWkShare"], ["L", L("হারা ম্যাচে", "In defeats"), "sL", "lossM", "lossShare", "lossWkShare"]].map(([k, title, sk, mk, rs, ws]) => [title, [
+      [L("ম্যাচ", "Matches") + " " + k, (x) => x[mk], n, false, "n"],
+      [L("ব্যাটিং ইনিংস", "Innings") + " " + k, (x) => x[sk].bat.inns, n, false, "n"],
+      [L("রান", "Runs") + " " + k, (x) => x[sk].bat.r, n],
+      [L("অপরাজিত", "Not outs") + " " + k, (x) => x[sk].bat.no, n],
+      [L("ব্যাটিং গড়", "Batting average") + " " + k, (x) => x[sk].bat.avg, f1],
+      [L("স্ট্রাইক রেট", "Strike rate") + " " + k, (x) => x[sk].bat.sr, f1],
+      [L("প্রতি ইনিংসে রান", "Runs per innings") + " " + k, (x) => (x[sk].bat.inns ? x[sk].bat.r / x[sk].bat.inns : null), f1],
+      [L("সর্বোচ্চ", "Highest") + " " + k, (x) => x[sk].bat.hs, (v, x) => `${N(v)}${x[sk].bat.hsNo ? "*" : ""}`],
+      [L("৫০+ ইনিংস", "50+ scores") + " " + k, (x) => x[sk].bat.f50 + x[sk].bat.f100, n],
+      [L("চার / ছক্কা", "Fours / sixes") + " " + k, (x) => x[sk].bat.f4 + x[sk].bat.f6, (v, x) => `${N(x[sk].bat.f4)} / ${N(x[sk].bat.f6)}`],
+      [L("দলের রানের ভাগ", "Share of team runs") + " " + k, (x) => x[rs], (v) => (v == null ? "–" : N(v.toFixed(1)) + "%")],
+      [L("বোলিং ইনিংস", "Bowling innings") + " " + k, (x) => x[sk].bowl.inns, n, false, "n"],
+      [L("উইকেট", "Wickets") + " " + k, (x) => x[sk].bowl.w, n],
+      [L("বোলিং গড়", "Bowling average") + " " + k, (x) => x[sk].bowl.avg, f1, true],
+      [L("ইকোনমি", "Economy") + " " + k, (x) => x[sk].bowl.econ, f2, true],
+      [L("সেরা বোলিং", "Best bowling") + " " + k, (x) => (x[sk].bowl.best ? x[sk].bowl.best.w * 1000 - x[sk].bowl.best.r : null), (v, x) => (x[sk].bowl.best ? `${N(x[sk].bowl.best.w)}/${N(x[sk].bowl.best.r)}` : "–")],
+      [L("দলের উইকেটের ভাগ", "Share of team wickets") + " " + k, (x) => x[ws], (v) => (v == null ? "–" : N(v.toFixed(1)) + "%")],
+      [L("ক্যাচ", "Catches") + " " + k, (x) => x[sk].field.ct, n],
+    ]]),
     [L("ব্যাটিং", "Batting"), [
       [L("রান", "Runs"), (x) => x.s.bat.r, n],
       [L("ব্যাটিং গড়", "Average"), (x) => x.s.bat.avg, f1],
@@ -299,7 +315,7 @@ function ComparePlayers({ ids, setIds, toast }) {
 function Verdict({ X, R }) {
   const { L, N } = useL();
   if (X.length < 2) return null;
-  const keys = [[L("ব্যাটিং গড়", "Average"), 1], [L("স্ট্রাইক রেট", "Strike rate"), 1], [L("প্রতি ম্যাচে উইকেট", "Wickets per match"), 2], [L("ইকোনমি", "Economy"), 2], [L("২০+ রানের ইনিংস", "Innings of 20+"), 1], [L("জয়ে ব্যাটিং গড়", "Batting average in wins"), 1], [L("জয়ে দলের রানের ভাগ", "Share of team runs in wins"), 1], [L("জয়ের হার", "Win %"), 0]];
+  const keys = [[L("ব্যাটিং গড়", "Average"), 1], [L("স্ট্রাইক রেট", "Strike rate"), 1], [L("প্রতি ম্যাচে উইকেট", "Wickets per match"), 2], [L("ইকোনমি", "Economy"), 2], [L("২০+ রানের ইনিংস", "Innings of 20+"), 1], [L("ব্যাটিং গড়", "Batting average") + " W", 1], [L("দলের রানের ভাগ", "Share of team runs") + " W", 1], [L("জয়ের হার", "Win %"), 0]];
   const all = R.flatMap(([, rows]) => rows);
   const lines = [];
   const score = X.map(() => 0);
@@ -312,7 +328,7 @@ function Verdict({ X, R }) {
     const i = vs.indexOf(best);
     if (vs.filter((v) => v === best).length > 1) continue;
     score[i]++;
-    lines.push({ i, label, txt: vs.map((v, j) => fmt(v, X[j])).join(L(" বনাম ", " vs ")) });
+    lines.push({ i, label: / W$/.test(label) ? (L("জয়ে ", "In wins: ") + bare(label)) : label, txt: vs.map((v, j) => fmt(v, X[j])).join(L(" বনাম ", " vs ")) });
   }
   const top = Math.max(...score), lead = score.filter((v) => v === top).length === 1 ? score.indexOf(top) : -1;
   return (
@@ -339,15 +355,15 @@ function MetricCard({ title, rows, X }) {
     <div className="sec">
       <div className="card cmp-card">
         <div className="cmp-card-h">{title}</div>
-        {vis.map(([label, get, fmt, low]) => {
+        {vis.map(([label, get, fmt, low, neutral]) => {
           const vs = X.map((x) => get(x));
           const ok = vs.filter((v) => v != null);
           const best = ok.length ? (low ? Math.min(...ok) : Math.max(...ok)) : null;
-          const tie = ok.filter((v) => v === best).length > 1;
+          const tie = neutral === "n" || ok.filter((v) => v === best).length > 1;
           const w = (v) => (v == null || best == null ? 0 : low ? (v === 0 ? 100 : Math.max(6, (best / v) * 100)) : best <= 0 ? 0 : Math.max(4, (v / best) * 100));
           return (
             <div key={label} className={"cmp-row n" + X.length}>
-              <div className="cmp-row-l">{label}</div>
+              <div className="cmp-row-l">{bare(label)}</div>
               {X.map((x, i) => (
                 <div key={x.id} className={"cmp-cell" + (!tie && vs[i] === best ? " lead" : "")} style={{ "--c": COL[i] }}>
                   <b>{fmt(vs[i], x)}</b>
