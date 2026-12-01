@@ -273,15 +273,26 @@ function fitText(ctx, text, maxW, size, weight = 700) {
   do { ctx.font = `${weight} ${s}px ${CARD_FONT}`; s -= 2; } while (ctx.measureText(text).width > maxW && s > 20);
 }
 
-function clockLogo(ctx, x, y, r) {
-  ctx.save(); ctx.translate(x, y);
-  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fillStyle = "#064e3b"; ctx.fill();
-  ctx.lineWidth = r * 0.08; ctx.strokeStyle = "#00e676"; ctx.stroke();
-  ctx.lineCap = "round";
-  const hand = (deg, len, w, c) => { const a = ((deg - 90) * Math.PI) / 180; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len); ctx.lineWidth = w; ctx.strokeStyle = c; ctx.stroke(); };
-  hand(0, r * 0.42, r * 0.13, "#fff"); hand(60, r * 0.55, r * 0.08, "#00e676");
-  ctx.beginPath(); ctx.arc(0, 0, r * 0.08, 0, Math.PI * 2); ctx.fillStyle = "#e11d48"; ctx.fill();
-  ctx.restore();
+// সাইটের লোগো হুবহু (৮০×৮০ নকশা থেকে): ঘড়ির দাগ, আবছা "খ", কমলা "?", তিন কাঁটা; সময় এখনকার বাংলাদেশ সময়
+function clockLogo(x, cx, cy, r) {
+  const size = r * 2;
+  const k = size / 80;
+  x.save(); x.translate(cx - size / 2, cy - size / 2); x.scale(k, k);
+  x.beginPath(); x.arc(40, 40, 38, 0, Math.PI * 2); x.fillStyle = "#064e3b"; x.fill(); x.lineWidth = 3; x.strokeStyle = "#00e676"; x.stroke();
+  x.textAlign = "left"; x.textBaseline = "alphabetic";
+  x.font = `800 34px ${CARD_FONT}`; x.fillStyle = "rgba(255,255,255,0.18)"; x.fillText("খ", 32, 50);
+  x.font = `800 22px ${CARD_FONT}`; x.fillStyle = "rgba(245,158,11,0.9)"; x.fillText("?", 54, 62);
+  const ln = (a, b, c, d, w, col) => { x.beginPath(); x.moveTo(a, b); x.lineTo(c, d); x.lineWidth = w; x.strokeStyle = col; x.stroke(); };
+  for (const [a, b, c, d] of [[40, 4, 40, 12], [76, 40, 68, 40], [4, 40, 12, 40], [40, 76, 40, 68]]) ln(a, b, c, d, 2.5, "rgba(255,255,255,0.5)");
+  for (const [a, b, c, d] of [[59, 8.5, 56, 13.5], [71.5, 21, 66.5, 24], [71.5, 59, 66.5, 56], [59, 71.5, 56, 66.5], [21, 71.5, 24, 66.5], [8.5, 59, 13.5, 56], [8.5, 21, 13.5, 24], [21, 8.5, 24, 13.5]]) ln(a, b, c, d, 1.5, "rgba(255,255,255,0.2)");
+  const t = new Date(Date.now() + 6 * 3600e3), h = t.getUTCHours(), mi = t.getUTCMinutes(), sec = t.getUTCSeconds();
+  const pt = (deg, r) => { const rad = ((deg - 90) * Math.PI) / 180; return [40 + r * Math.cos(rad), 40 + r * Math.sin(rad)]; };
+  x.lineCap = "round";
+  ln(40, 40, ...pt(((h % 12) / 12) * 360 + (mi / 60) * 30, 13), 5, "#fff");
+  ln(40, 40, ...pt((mi / 60) * 360 + (sec / 60) * 6, 21), 3, "#00e676");
+  ln(40, 40, ...pt((sec / 60) * 360, 24), 1.5, "#e11d48");
+  x.beginPath(); x.arc(40, 40, 3, 0, Math.PI * 2); x.fillStyle = "#e11d48"; x.fill();
+  x.restore();
 }
 
 function crestOrBadge(ctx, img, team, cx, cy, size) {
