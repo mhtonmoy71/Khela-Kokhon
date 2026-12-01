@@ -2493,3 +2493,6 @@ img.lc-pic { display: block; }
 .lc-st-sub { font-size: 12px; font-weight: 700; color: var(--muted); margin: 4px 0 6px; }
 .lc-st-sub.wk { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .lc-seg3.two { grid-template-columns: repeat(2, 1fr); }
+
+.chip.cap { display: inline-flex; align-items: center; gap: 5px; }
+.chip.cap svg { width: 14px; height: 14px; fill: none; stroke: #c27803; stroke-width: 2.2; stroke-linejoin: round; }
