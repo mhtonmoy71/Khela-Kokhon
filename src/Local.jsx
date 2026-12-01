@@ -5,7 +5,7 @@
 // ═══════════════════════════════════════════════════════════════
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import { sb, DEMO, useT, Loading, TrophyIcon, UserAvatar, DateStrip, dayRangeUTC, dayKey } from "./App.jsx";
-import { compute, resultText, pointsTable, playerStats, rankings, W_BN, bnNum, settingsOf, followOnMargin, stageName } from "./cricket.js";
+import { compute, resultText, pointsTable, playerStats, rankings, W_BN, bnNum, settingsOf, followOnMargin, stageName, keepersOf } from "./cricket.js";
 import { play, fxOf, soundOn, setSound } from "./lcFx.js";
 import { makePlayerCard, shareImage } from "./localCard.js";
 
@@ -1062,8 +1062,9 @@ function MatchSquads({ m, st, nm }) {
     return { bat, bowl, stump };
   }, [st]);
   const roles = m.settings?.roles || {};
+  const keepers = useMemo(() => ({ a: keepersOf(m, st, "a"), b: keepersOf(m, st, "b") }), [m, st]);
   const role = (id, sd) => {
-    const r = roles[sd] || {}, wk = r.wk ? r.wk === id : info.stump[sd] === id;
+    const r = roles[sd] || {}, wk = keepers[sd].has(id);
     const what = wk ? L("উইকেটরক্ষক", "Wicketkeeper") : info.bat.has(id) && info.bowl.has(id) ? L("অলরাউন্ডার", "All-rounder") : info.bowl.has(id) ? L("বোলার", "Bowler") : info.bat.has(id) ? L("ব্যাটার", "Batter") : "";
     return [r.c === id && L("অধিনায়ক", "Captain"), what].filter(Boolean).join(" · ");
   };
@@ -1220,10 +1221,10 @@ export function outText(o, nm, lang) {
   const f = o.f ? clean(nm(o.f)) : "";
   const b = o.bowl ? nm(o.bowl) : "";
   if (lang !== "bn") {
-    return o.k === "bowled" ? `b ${b}` : o.k === "caught" ? (o.f && o.f === o.bowl ? `c & b ${b}` : `c ${f} b ${b}`) : o.k === "lbw" ? `lbw b ${b}`
+    return o.k === "bowled" ? `b ${b}` : o.k === "caught" ? (o.f && o.f === o.bowl ? `c & b ${b}` : `c ${o.wk ? "†" : ""}${f} b ${b}`) : o.k === "lbw" ? `lbw b ${b}`
       : o.k === "stumped" ? `st ${f} b ${b}` : o.k === "runout" ? `run out${f ? ` (${f})` : ""}` : o.k === "hitwicket" ? `hit wicket b ${b}` : o.k;
   }
-  return o.k === "bowled" ? `বো ${b}` : o.k === "caught" ? (o.f && o.f === o.bowl ? `কট অ্যান্ড বো ${b}` : `ক ${f} বো ${b}`) : o.k === "lbw" ? `এলবিডব্লিউ বো ${b}`
+  return o.k === "bowled" ? `বো ${b}` : o.k === "caught" ? (o.f && o.f === o.bowl ? `কট অ্যান্ড বো ${b}` : `ক ${o.wk ? "†" : ""}${f} বো ${b}`) : o.k === "lbw" ? `এলবিডব্লিউ বো ${b}`
     : o.k === "stumped" ? `স্টা ${f} বো ${b}` : o.k === "runout" ? `রান আউট${f ? ` (${f})` : ""}` : o.k === "hitwicket" ? `হিট উইকেট বো ${b}` : W_BN[o.k] || o.k;
 }
 

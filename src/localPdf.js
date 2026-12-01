@@ -10,8 +10,8 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 function outTxt(o, nm, bn) {
   if (!o) return bn ? "অপরাজিত" : "not out";
   const f = o.f ? nm(o.f) : "", b = o.bowl ? nm(o.bowl) : "";
-  if (!bn) return o.k === "bowled" ? `b ${b}` : o.k === "caught" ? `c ${f} b ${b}` : o.k === "lbw" ? `lbw b ${b}` : o.k === "stumped" ? `st ${f} b ${b}` : o.k === "runout" ? `run out${f ? ` (${f})` : ""}` : o.k;
-  return o.k === "bowled" ? `বো ${b}` : o.k === "caught" ? (o.f === o.bowl ? `কট অ্যান্ড বো ${b}` : `ক ${f} বো ${b}`) : o.k === "lbw" ? `এলবিডব্লিউ বো ${b}`
+  if (!bn) return o.k === "bowled" ? `b ${b}` : o.k === "caught" ? (o.f === o.bowl ? `c & b ${b}` : `c ${o.wk ? "†" : ""}${f} b ${b}`) : o.k === "lbw" ? `lbw b ${b}` : o.k === "stumped" ? `st ${f} b ${b}` : o.k === "runout" ? `run out${f ? ` (${f})` : ""}` : o.k;
+  return o.k === "bowled" ? `বো ${b}` : o.k === "caught" ? (o.f === o.bowl ? `কট অ্যান্ড বো ${b}` : `ক ${o.wk ? "†" : ""}${f} বো ${b}`) : o.k === "lbw" ? `এলবিডব্লিউ বো ${b}`
     : o.k === "stumped" ? `স্টা ${f} বো ${b}` : o.k === "runout" ? `রান আউট${f ? ` (${f})` : ""}` : W_BN[o.k] || o.k;
 }
 

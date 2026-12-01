@@ -229,7 +229,7 @@ export function compute(m, events) {
       if (!fh) {
         const outId = e.w.out || e.bat;
         const ob = batterOf(inn, outId);
-        if (ob) ob.out = { k: e.w.k, bowl: BOWLER_W.has(e.w.k) ? e.bowl : null, f: e.w.f || null };
+        if (ob) ob.out = { k: e.w.k, bowl: BOWLER_W.has(e.w.k) ? e.bowl : null, f: e.w.f || null, ...(e.w.wk != null ? { wk: !!e.w.wk } : {}) };
         if (bw && BOWLER_W.has(e.w.k)) bw.w++;
         inn.wkts++;
         inn.fow.push({ w: inn.wkts, r: inn.runs, over: oversTxt(inn.legal, S.bpo), id: outId });
@@ -464,13 +464,18 @@ export function pointsTable(teamIds, matches, pts = { win: 2, tie: 1, nr: 1 }) {
     .sort((a, b) => b.pts - a.pts || b.nrr - a.nrr || b.w - a.w);
 }
 
-// ── এই ম্যাচে কোন দিকের উইকেটকিপার: ম্যাচে বলা থাকলে সেটা (settings.roles), নইলে যিনি স্টাম্পিং করেছেন ──
-export function keeperOf(m, st, side) {
+// ── এই ম্যাচে কোন দিকের উইকেটকিপার(রা): লোকাল ক্রিকেটে কিপার বদলায়, তাই একাধিক হতে পারে ──
+//    ম্যাচে বলা (settings.roles.wk), স্কোরিংয়ে "উইকেটকিপারের ক্যাচ" দাগ দেওয়া, আর যাঁরা স্টাম্পিং করেছেন
+export function keepersOf(m, st, side) {
+  const K = new Set();
   const r = m.settings?.roles?.[side]?.wk;
-  if (r) return r;
-  for (const inn of st.inns) if (inn.bat !== side) for (const b of inn.batters) if (b.out?.k === "stumped" && b.out.f) return b.out.f;
-  return null;
+  if (r) K.add(r);
+  for (const inn of st.inns) if (inn.bat !== side) for (const b of inn.batters) if (b.out?.f && (b.out.k === "stumped" || (b.out.k === "caught" && b.out.wk))) K.add(b.out.f);
+  return K;
 }
+export const keeperOf = (m, st, side) => [...keepersOf(m, st, side)][0] || null;
+// ক্যাচটা কি উইকেটকিপারের? স্কোরিংয়ে দাগ থাকলে সেটা; পুরনো বা আমদানি করা ম্যাচে কিপারের তালিকা দেখে
+export const isKeeperCatch = (out, K) => out?.k === "caught" && (out.wk != null ? !!out.wk : K.has(out.f));
 
 // ── খেলোয়াড়ের হিসাব (ক্যারিয়ার/টুর্নামেন্ট): items = [{m, st}], pid; side(m) → খেলোয়াড় কোন দিকে ("a"/"b") ──
 export function playerStats(pid, items) {
@@ -481,8 +486,8 @@ export function playerStats(pid, items) {
   for (const { m, st } of items) {
     if (![...(m.xi?.a || []), ...(m.xi?.b || [])].includes(pid)) continue;
     matches++;
-    const K = { a: keeperOf(m, st, "a"), b: keeperOf(m, st, "b") };
-    if (K.a === pid || K.b === pid) field.wkm++;
+    const K = { a: keepersOf(m, st, "a"), b: keepersOf(m, st, "b") };
+    if (K.a.has(pid) || K.b.has(pid)) field.wkm++;
     for (const inn of st.inns) {
       const b = inn.batters.find((x) => x.id === pid);
       if (b && (b.b > 0 || b.out || b.r > 0)) {
@@ -500,7 +505,7 @@ export function playerStats(pid, items) {
       }
       for (const x of inn.batters) {
         if (!x.out || x.out.f !== pid) continue;
-        if (x.out.k === "caught") { field.ct++; if (K[inn.bat === "a" ? "b" : "a"] === pid) field.ctwk++; } else if (x.out.k === "stumped") field.st++; else if (x.out.k === "runout") field.ro++;
+        if (x.out.k === "caught") { field.ct++; if (isKeeperCatch(x.out, K[inn.bat === "a" ? "b" : "a"])) field.ctwk++; } else if (x.out.k === "stumped") field.st++; else if (x.out.k === "runout") field.ro++;
       }
     }
   }
@@ -538,8 +543,8 @@ export function rankings(items) {
   for (const { m, st } of items) {
     if (m.potm) g(m.potm).potm++;
     for (const side of ["a", "b"]) for (const id of m.xi?.[side] || []) { const x = g(id); x.matches++; const tm = side === "a" ? m.a : m.b; if (tm?.id) { x.tc ||= {}; const e = (x.tc[tm.id] ||= { t: tm, n: 0 }); e.n++; if (!x.team || e.n > (x.tc[x.team.id]?.n || 0)) x.team = tm; } }
-    const K = { a: keeperOf(m, st, "a"), b: keeperOf(m, st, "b") };
-    for (const k of new Set([K.a, K.b].filter(Boolean))) g(k).wkm++;
+    const K = { a: keepersOf(m, st, "a"), b: keepersOf(m, st, "b") };
+    for (const k of new Set([...K.a, ...K.b])) g(k).wkm++;
     for (const inn of st.inns) {
       for (const b of inn.batters) {
         if (!(b.b > 0 || b.out || b.r > 0)) continue;
@@ -562,7 +567,7 @@ export function rankings(items) {
       for (const b of inn.batters) {
         if (!b.out?.f) continue;
         const x = g(b.out.f);
-        if (b.out.k === "caught") { x.ct++; if (K[inn.bat === "a" ? "b" : "a"] === b.out.f) x.ctwk++; } else if (b.out.k === "stumped") x.st++; else if (b.out.k === "runout") x.ro++;
+        if (b.out.k === "caught") { x.ct++; if (isKeeperCatch(b.out, K[inn.bat === "a" ? "b" : "a"])) x.ctwk++; } else if (b.out.k === "stumped") x.st++; else if (b.out.k === "runout") x.ro++;
       }
     }
   }
