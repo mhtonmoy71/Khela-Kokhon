@@ -35,10 +35,13 @@ function metrics(id, items) {
   const s = playerStats(id, items);
   const sideOf = (m) => ((m.xi?.a || []).includes(id) ? "a" : "b");
   let w = 0, l = 0, potm = 0, cap = 0, inns20 = 0, kd = 0;
+  const win = { m: 0, r: 0, tr: 0, wk: 0, tw: 0, bm: 0 };   // জেতা ম্যাচে: নিজের রান আর দলের রান, নিজের উইকেট আর দলের উইকেট
   const years = {};
   for (const { m, st } of items) {
     const sd = sideOf(m), r = m.summary?.res || st.result;
+    const won = m.status !== "abandoned" && r?.winner === sd;
     if (m.status !== "abandoned" && r?.winner) { if (r.winner === sd) w++; else l++; }
+    if (won) win.m++;
     if (m.potm === id) potm++;
     if (m.settings?.roles?.[sd]?.c === id) cap++;
     const yr = m.scheduled_at ? new Date(m.scheduled_at).getFullYear() : null;
@@ -48,6 +51,10 @@ function metrics(id, items) {
     for (const inn of st.inns) {
       const b = inn.batters.find((x) => x.id === id);
       if (b && (b.b > 0 || b.r > 0 || b.out)) { if (b.r >= 20) inns20++; if (Y) Y.r += b.r; }
+      if (won) {
+        if (inn.bat === sd) { win.tr += inn.runs; if (b) { win.r += b.r; if (b.b > 0 || b.r > 0 || b.out) win.bm++; } }
+        else { win.tw += inn.wkts; for (const x of inn.batters) if (x.out?.bowl === id && x.out.k !== "runout") win.wk++; }
+      }
       for (const x of inn.batters) {
         if (x.out?.bowl === id && x.out.k !== "runout" && Y) Y.w++;
         if (x.out?.f === id && (x.out.k === "stumped" || isKeeperCatch(x.out, K[inn.bat === "a" ? "b" : "a"]))) kd++;
@@ -56,7 +63,8 @@ function metrics(id, items) {
   }
   const M = s.matches || 0;
   return { s, M, w, l, potm, cap, kd, winPct: w + l ? (w * 100) / (w + l) : null, cons: s.bat.inns ? (inns20 * 100) / s.bat.inns : null,
-    rpm: M ? s.bat.r / M : null, wpm: M ? s.bowl.w / M : null, fpm: M ? (s.field.ct + s.field.st + s.field.ro) / M : null, years };
+    rpm: M ? s.bat.r / M : null, wpm: M ? s.bowl.w / M : null, fpm: M ? (s.field.ct + s.field.st + s.field.ro) / M : null, years,
+    winM: win.m, winShare: win.tr ? (win.r * 100) / win.tr : null, winRuns: win.bm ? win.r / win.bm : null, winWkShare: win.tw ? (win.wk * 100) / win.tw : null, winWk: win.m ? win.wk / win.m : null };
 }
 
 // তুলনার সারিগুলো: [লেবেল, মান, দেখানো, কম ভালো?]
@@ -70,6 +78,13 @@ function rowsFor(L, N) {
       [L("জয়ের হার", "Win %"), (x) => x.winPct, (v) => (v == null ? "–" : N(Math.round(v)) + "%")],
       [L("ম্যাচসেরা", "Player of the match"), (x) => x.potm, n],
       [L("অধিনায়ক হিসেবে ম্যাচ", "Matches as captain"), (x) => x.cap, n],
+    ]],
+    [L("জেতা ম্যাচে অবদান", "In matches won"), [
+      [L("জেতা ম্যাচ", "Matches won"), (x) => x.winM, n],
+      [L("জয়ে দলের রানের ভাগ", "Share of team runs in wins"), (x) => x.winShare, (v) => (v == null ? "–" : N(v.toFixed(1)) + "%")],
+      [L("জয়ে প্রতি ইনিংসে রান", "Runs per innings in wins"), (x) => x.winRuns, f1],
+      [L("জয়ে দলের উইকেটের ভাগ", "Share of team wickets in wins"), (x) => x.winWkShare, (v) => (v == null ? "–" : N(v.toFixed(1)) + "%")],
+      [L("প্রতি জয়ে উইকেট", "Wickets per win"), (x) => x.winWk, f2],
     ]],
     [L("ব্যাটিং", "Batting"), [
       [L("রান", "Runs"), (x) => x.s.bat.r, n],
@@ -263,7 +278,7 @@ function ComparePlayers({ ids, setIds, toast }) {
 function Verdict({ X, R }) {
   const { L, N } = useL();
   if (X.length < 2) return null;
-  const keys = [[L("ব্যাটিং গড়", "Average"), 1], [L("স্ট্রাইক রেট", "Strike rate"), 1], [L("প্রতি ম্যাচে উইকেট", "Wickets per match"), 2], [L("ইকোনমি", "Economy"), 2], [L("২০+ রানের ইনিংস", "Innings of 20+"), 1], [L("জয়ের হার", "Win %"), 0]];
+  const keys = [[L("ব্যাটিং গড়", "Average"), 1], [L("স্ট্রাইক রেট", "Strike rate"), 1], [L("প্রতি ম্যাচে উইকেট", "Wickets per match"), 2], [L("ইকোনমি", "Economy"), 2], [L("২০+ রানের ইনিংস", "Innings of 20+"), 1], [L("জয়ে দলের রানের ভাগ", "Share of team runs in wins"), 1], [L("জয়ের হার", "Win %"), 0]];
   const all = R.flatMap(([, rows]) => rows);
   const lines = [];
   const score = X.map(() => 0);
