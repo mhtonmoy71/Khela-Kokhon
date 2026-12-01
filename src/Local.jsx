@@ -12,6 +12,8 @@ import { makePlayerCard, shareImage } from "./localCard.js";
 const NewMatch = lazy(() => import("./LocalScore.jsx").then((m) => ({ default: m.NewMatch })));
 const ScorePage = lazy(() => import("./LocalScore.jsx").then((m) => ({ default: m.ScorePage })));
 const StartMatch = lazy(() => import("./LocalScore.jsx").then((m) => ({ default: m.StartMatch })));
+const ComparePage = lazy(() => import("./Compare.jsx"));
+const SeasonCompare = lazy(() => import("./Compare.jsx").then((m) => ({ default: m.SeasonCompare })));
 
 // অ্যাপের ভেতরে পাতা বদল (App.jsx-এর popstate ঠিকানা দেখে পাতা বসায়)
 export const lgo = (path, replace) => {
@@ -33,7 +35,7 @@ const bnify = (x) => {
   for (const k of ["name", "venue", "place"]) if (typeof o[k] === "string" && o[k + "_bn"]) { o[k + "_en"] = o[k]; if (curLang() === "bn") o[k] = o[k + "_bn"]; }
   return o;
 };
-const okr = ({ data, error }) => { if (error) throw error; return bnify(data); };
+export const okr = ({ data, error }) => { if (error) throw error; return bnify(data); };
 // আগে দেখা পাতার তথ্য মনে রাখা: ফিরে এলে সঙ্গে সঙ্গে দেখায়, পেছনে নতুন করে আনে (ফাঁকা লোডিং আসে না)
 const STICK = new Map();
 const STICK_DAY = { d: null };
@@ -49,7 +51,7 @@ const relocal = (x, nameKeyed) => {
   for (const k of ["name", "venue", "place"]) if (o[k + "_bn"]) o[k] = bn ? o[k + "_bn"] : o[k + "_en"] || o[k];
   return o;
 };
-function useStick(key, init) {
+export function useStick(key, init) {
   const k = key;
   const [v, setV] = useState(() => (STICK.has(k) ? relocal(STICK.get(k), /names/.test(k)) : init));
   const set = useCallback((x) => setV((old) => { const nv = typeof x === "function" ? x(old) : x; STICK.set(k, nv); return nv; }), [k]);
@@ -246,6 +248,7 @@ export function LocalPage({ user, goProfile, toast }) {
   else if (k === "tournaments") page = <TourList {...P} />;
   else if (k === "score") page = <ScoreHub {...P} />;
   else if (k === "stats") page = <StatsPage {...P} />;
+  else if (k === "compare") page = <ComparePage {...P} />;
   else page = <LocalHome {...P} />;
   return <div className="lc"><Suspense fallback={<Loading />}>{page}</Suspense></div>;
 }
@@ -261,7 +264,7 @@ export function ProLocal({ on }) {
   );
 }
 
-function Back({ to }) {
+export function Back({ to }) {
   return <button className="lc-back" onClick={() => (history.state?.inApp ? history.back() : lgo(to || "/local"))} aria-label="back">←</button>;
 }
 
@@ -278,7 +281,7 @@ function NeedLogin({ goProfile, text }) {
 // ── ম্যাচের কার্ড (তালিকায়) ──
 // ম্যাচের ধরন: টুর্নামেন্টের ছোট নাম (Syndicate Premier League → SPL), নইলে ফ্রেন্ডলি
 // মৌসুমের নাম ভাষা অনুযায়ী অঙ্কে ("১" ইংরেজিতে "1", "2" বাংলায় "২"); শুধু অঙ্ক না হলে যেমন আছে
-const sn = (v, N) => { if (!v) return ""; const a = String(v).replace(/[০-৯]/g, (d) => "০১২৩৪৫৬৭৮৯".indexOf(d)); return /^\d+$/.test(a) ? N(+a) : v; };
+export const sn = (v, N) => { if (!v) return ""; const a = String(v).replace(/[০-৯]/g, (d) => "০১২৩৪৫৬৭৮৯".indexOf(d)); return /^\d+$/.test(a) ? N(+a) : v; };
 const LET_BN = { A: "এ", B: "বি", C: "সি", D: "ডি", E: "ই", F: "এফ", G: "জি", H: "এইচ", I: "আই", J: "জে", K: "কে", L: "এল", M: "এম", N: "এন", O: "ও", P: "পি", Q: "কিউ", R: "আর", S: "এস", T: "টি", U: "ইউ", V: "ভি", W: "ডব্লিউ", X: "এক্স", Y: "ওয়াই", Z: "জেড" };
 // টুর্নামেন্টের ছোট নাম: ৩+ শব্দ হলে ইংরেজি নামের আদ্যক্ষর (SPL); বাংলায় উচ্চারণে (এসপিএল)
 export const tourShort = (t, lang) => {
@@ -1496,7 +1499,8 @@ function TeamPage({ id, user, goProfile, toast }) {
       <div className="lc-hero2">
         {can ? <PicEdit kind="team" id={t.id} name={t.name} size={84} toast={toast} /> : <Pic kind="team" id={t.id} name={t.name} size={84} />}
         <div><h1>{t.name}</h1><small>{[t.place, mem ? L(`${N(mem.length)} জন খেলোয়াড়`, `${mem.length} players`) : null].filter(Boolean).join(" · ")}</small>
-          {can && <button className="lc-name-e" onClick={() => setRename({ kind: "team", id: t.id, en: t.name_en || t.name, bn: t.name_bn || "" })}>{L("নাম বদলান", "Edit name")}</button>}</div>
+          {can && <button className="lc-name-e" onClick={() => setRename({ kind: "team", id: t.id, en: t.name_en || t.name, bn: t.name_bn || "" })}>{L("নাম বদলান", "Edit name")}</button>}
+          <button className="lc-card-btn ghost lc-cmp-btn" onClick={() => lgo(`/local/compare?t=${t.id}`)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16M16 4v16M3 9l5-5 5 5M11 15l5 5 5-5" /></svg>{L("অন্য দলের সাথে তুলনা", "Compare with a team")}</button></div>
       </div>
       {(can || isMember) && (
         <div className="sec">
@@ -1773,7 +1777,7 @@ function TourPage({ id, user, toast }) {
       {newSeason && <NewSeasonSheet t={t} n={seasons.length || 1} onClose={() => setNewSeason(false)} toast={toast} />}
       {can && <div className="lc-actions"><button className="btn" onClick={() => setFix({})}>{L("+ ম্যাচ যোগ করুন", "+ Add match")}</button></div>}
       <div className="mp-tabs afp-tabs" role="tablist">
-        {[["matches", L("ম্যাচ", "Matches")], !allMode && ["table", L("টেবিল", "Table")], ["stats", L("পরিসংখ্যান", "Stats")], !allMode && ["teams", L("দল", "Teams")], ["honours", L("রোল অব অনার", "Roll of honour")]].filter(Boolean).map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}
+        {[["matches", L("ম্যাচ", "Matches")], !allMode && ["table", L("টেবিল", "Table")], ["stats", L("পরিসংখ্যান", "Stats")], !allMode && ["teams", L("দল", "Teams")], ["honours", L("রোল অব অনার", "Roll of honour")], seasons.length > 1 && ["seasons", L("মৌসুম তুলনা", "Seasons")]].filter(Boolean).map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}
       </div>
       {tab === "matches" && (
         <div className="sec">
@@ -1811,6 +1815,7 @@ function TourPage({ id, user, toast }) {
         </div>
       )}
       {tab === "honours" && <Honours seasons={seasons.length ? seasons : [t]} />}
+      {tab === "seasons" && seasons.length > 1 && <Suspense fallback={<Loading />}><SeasonCompare seasons={seasons} /></Suspense>}
       {tab === "teams" && (
         <div className="sec">
           {teams === null ? <Loading /> : (
@@ -2013,7 +2018,8 @@ function PlayerPage({ id, user, toast }) {
           {nPotm > 0 && <span className="lc-tag lc-tag-l lc-tag-potm">{L(`ম্যাচসেরা ${N(nPotm)} বার`, `Player of the match ×${nPotm}`)}</span>}
           {p.user_id && <span className="lc-tag lc-tag-l">{L("খেলা কখনে যুক্ত", "On Khela Kokhon")}</span>}
           {s && s.matches > 0 && <button className="lc-card-btn" onClick={() => openCard(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" /></svg>{L("ক্যারিয়ার শেয়ার", "Share career")}</button>}
-          {s && s.matches > 0 && <button className="lc-card-btn ghost" onClick={() => setDl(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14" /></svg>{L("সব পরিসংখ্যান", "All stats")}</button>}</div>
+          {s && s.matches > 0 && <button className="lc-card-btn ghost" onClick={() => setDl(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14" /></svg>{L("সব পরিসংখ্যান", "All stats")}</button>}
+          {s && s.matches > 0 && <button className="lc-card-btn ghost" onClick={() => lgo(`/local/compare?p=${id}`)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16M16 4v16M3 9l5-5 5 5M11 15l5 5 5-5" /></svg>{L("তুলনা করুন", "Compare")}</button>}</div>
       </div>
       {dl && (
         <div className="veil" onClick={() => setDl(false)}>
@@ -2223,7 +2229,8 @@ function TourList({ user, goProfile }) {
         {kind === "tour" && <button className="btn lc-head-btn" onClick={() => (user ? lgo("/local/new-tournament") : goProfile())}>+ {L("নতুন", "New")}</button>}</div>
       <div className="sec"><div className="lc-seg3 two">{[["tour", L("টুর্নামেন্ট", "Tournaments")], ["club", L("ক্লাব ও দল", "Clubs & teams")]].map(([k2, l]) => <button key={k2} className={kind === k2 ? "on" : ""} onClick={() => { setKind(k2); try { localStorage.setItem("kk_lc_tl", k2); } catch { /* ignore */ } }}>{l}</button>)}</div></div>
       {kind === "club" ? <ClubList /> : <>
-      <div className="sec"><button className="card lc-rank-cta" onClick={() => lgo("/local/stats")}><TrophyIcon /><span><b>{L("র‍্যাংকিং", "Rankings")}</b><small className="muted">{L("সব ম্যাচ মিলিয়ে সেরা ব্যাটার, বোলার, ফিল্ডার", "Best batters, bowlers, fielders")}</small></span><i>›</i></button></div>
+      <div className="sec"><button className="card lc-rank-cta" onClick={() => lgo("/local/stats")}><TrophyIcon /><span><b>{L("র‍্যাংকিং", "Rankings")}</b><small className="muted">{L("সব ম্যাচ মিলিয়ে সেরা ব্যাটার, বোলার, ফিল্ডার", "Best batters, bowlers, fielders")}</small></span><i>›</i></button>
+        <button className="card lc-rank-cta cmp-cta" onClick={() => lgo("/local/compare")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16M16 4v16M3 9l5-5 5 5M11 15l5 5 5-5" /></svg><span><b>{L("তুলনা", "Compare")}</b><small className="muted">{L("খেলোয়াড় বনাম খেলোয়াড়, দল বনাম দল", "Player vs player, team vs team")}</small></span><i>›</i></button></div>
       <div className="sec"><label className="field lc-search"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("নাম, জায়গা বা কোড দিয়ে খুঁজুন", "Search by name, place or code")} /></label></div>
       {list === null ? <Loading /> : !shown.length ? (
         <div className="sec"><div className="card empty">{k ? L("এমন কোনো টুর্নামেন্ট পাওয়া যায়নি", "No tournament found") : L("এখনো কোনো টুর্নামেন্ট খোলা হয়নি। আপনার এলাকার টুর্নামেন্টটা প্রথম খুলুন!", "No tournaments yet.")}</div></div>
@@ -2516,7 +2523,7 @@ function RenameSheet({ r, onClose, onDone, toast }) {
 
 // ═════════ রোল অব অনার: প্রতি মৌসুমের চ্যাম্পিয়ন আর রানার্স আপ (ফাইনালের ফল থেকে) ═════════
 // "ফাইনাল", "Final", "Grand Final", "ফাইনাল ম্যাচ"… কিন্তু সেমি/কোয়ার্টার ফাইনাল নয়
-const FINAL_RE = { test: (x) => /final|ফাইনাল/i.test(x) && !/semi|quarter|pre|সেমি|কোয়ার্টার|প্রি/i.test(x) };
+export const FINAL_RE = { test: (x) => /final|ফাইনাল/i.test(x) && !/semi|quarter|pre|সেমি|কোয়ার্টার|প্রি/i.test(x) };
 const TrophyBig = () => (
   <svg viewBox="0 0 64 64" aria-hidden="true">
     <defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff3b0" /><stop offset=".45" stopColor="#f7c948" /><stop offset="1" stopColor="#b7791f" /></linearGradient></defs>
@@ -2591,9 +2598,9 @@ function Honours({ seasons }) {
 
 // ═════════ দলের পরিসংখ্যান: দলের রেকর্ড আর এই দলের হয়ে খেলোয়াড়দের র‍্যাংকিং ═════════
 // ── ফরম্যাট: লোকাল ক্রিকেটে ১০, ১২–১৫, ১৬–২০ ওভারের ম্যাচই বেশি; ওভার ধরে ভাগ ──
-const fmtOf = (m) => { const st = m.settings || {}; if (st.format === "test") return "test"; const o = +st.overs || 0; return !o ? null : o <= 10 ? "10" : o <= 15 ? "15" : o <= 20 ? "20" : "long"; };
+export const fmtOf = (m) => { const st = m.settings || {}; if (st.format === "test") return "test"; const o = +st.overs || 0; return !o ? null : o <= 10 ? "10" : o <= 15 ? "15" : o <= 20 ? "20" : "long"; };
 const FMT_ORDER = ["10", "15", "20", "long", "test"];
-function FmtChips({ ms, v, set }) {
+export function FmtChips({ ms, v, set }) {
   const { L } = useL();
   const have = FMT_ORDER.filter((k) => ms.some((m) => fmtOf(m) === k));
   if (have.length < 2) return null;
@@ -2847,7 +2854,7 @@ function NewSeasonSheet({ t, n, onClose, toast }) {
 
 // ═════════ খোঁজ: ক্লাব, টুর্নামেন্ট (SPL-এর মতো ছোট নামেও), খেলোয়াড় ═════════
 let SRCH = null;
-const srchData = () => (SRCH ||= Promise.all([
+export const srchData = () => (SRCH ||= Promise.all([
   sb.from("lc_teams").select("id,name,name_bn,place").eq("hidden", false).limit(2000).then(okr),
   sb.from("lc_tournaments").select("id,name,name_bn,season,series,place,created_at").eq("hidden", false).order("created_at", { ascending: false }).limit(1000).then(okr),
   sb.from("lc_players").select("id,name,name_bn").limit(5000).then(okr),
