@@ -2100,8 +2100,9 @@ function PlayerPage({ id, user, toast }) {
             <div className="card lc-stats lc-mt">
               <div className="lc-st-h">{L("বোলিং", "Bowling")}</div>
               <div className="lc-st-g">
-                {[[L("উইকেট", "Wkts"), N(s.bowl.w)], [L("ওভার", "Overs"), N(`${Math.floor(s.bowl.legal / 6)}${s.bowl.legal % 6 ? "." + (s.bowl.legal % 6) : ""}`)], [L("ইকোনমি", "Econ"), f2(s.bowl.econ)], [L("গড়", "Avg"), f1(s.bowl.avg)],
-                  [L("সেরা", "Best"), s.bowl.best ? `${N(s.bowl.best.w)}/${N(s.bowl.best.r)}` : "–"], [L("মেডেন", "Maidens"), N(s.bowl.md)], [L("ডট বল", "Dots"), N(s.bowl.dots)], [L("ডট %", "Dot %"), s.bowl.dotPct == null ? "–" : N(Math.round(s.bowl.dotPct))],
+                {[[L("উইকেট", "Wkts"), N(s.bowl.w)], [L("বোলিং গড়", "Bowling avg"), f1(s.bowl.avg)], [L("ইকোনমি", "Economy"), f2(s.bowl.econ)], [L("স্ট্রাইক রেট", "Strike rate"), f1(s.bowl.sr)],
+                  [L("সেরা", "Best"), s.bowl.best ? `${N(s.bowl.best.w)}/${N(s.bowl.best.r)}` : "–"], [L("ওভার", "Overs"), N(`${Math.floor(s.bowl.legal / 6)}${s.bowl.legal % 6 ? "." + (s.bowl.legal % 6) : ""}`)], [L("রান দিয়েছেন", "Runs"), N(s.bowl.r)], [L("ইনিংস", "Innings"), N(s.bowl.inns)],
+                  [L("মেডেন", "Maidens"), N(s.bowl.md)], ...(s.bowl.dots ? [[L("ডট বল", "Dots"), N(s.bowl.dots)], [L("ডট %", "Dot %"), s.bowl.dotPct == null ? "–" : N(Math.round(s.bowl.dotPct))]] : []),
                   [L("ওয়াইড", "Wides"), N(s.bowl.wd)], [L("নো-বল", "No-balls"), N(s.bowl.nb)], [L("৩ উইকেট", "3W"), N(s.bowl.w3)], [L("৫ উইকেট", "5W"), N(s.bowl.w5)]]
                   .map(([k, v]) => <div key={k}><b>{v}</b><small className="muted">{k}</small></div>)}
               </div>
