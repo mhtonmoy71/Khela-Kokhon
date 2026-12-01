@@ -200,7 +200,7 @@ export async function downloadPlayerPdf({ id, p, shown, names, scope, lang = "bn
     ${logCard}
     <div style="margin-top:20px;text-align:center;font-size:12px;color:${C.mute}"><b style="color:${C.g8}">খেলা কখন<span style="color:${C.goldD}">?</span></b> · khelakokhon.com/local/p/${esc(id)}</div>
   </div>`;
-  await htmlToPdf(html, `${p.name}-stats.pdf`.replace(/[\\/:*?"<>|\s]+/g, "-"));
+  await htmlToPdf(html, `${p.name_en || p.name}-stats.pdf`.replace(/[\\/:*?"<>|\s]+/g, "-"));
 }
 
 // ── CSV (এক্সেল/গুগল শিটে খোলা যায়): ম্যাচ ধরে প্রতিটা ইনিংস ──
@@ -225,6 +225,6 @@ export function downloadPlayerCsv({ id, p, shown, names, lang = "bn" }) {
     }
   }
   const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${p.name}-matches.csv`.replace(/[\\/:*?"<>|\s]+/g, "-");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${p.name_en || p.name}-matches.csv`.replace(/[\\/:*?"<>|\s]+/g, "-");
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
