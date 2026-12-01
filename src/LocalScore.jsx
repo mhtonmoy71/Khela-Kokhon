@@ -83,7 +83,7 @@ function TossStep({ m, toss, setToss }) {
 }
 
 // ── একাদশ: দলের খেলোয়াড় থেকে বাছাই, নতুন নামও যোগ ──
-function XiStep({ team, side, xi, setXi, need, toast }) {
+function XiStep({ team, side, xi, setXi, need, toast, roles, setRoles }) {
   const { L, N } = useL();
   const [mem, setMem] = useState(null);
   const [canTeam, setCanTeam] = useState(false);
@@ -97,6 +97,10 @@ function XiStep({ team, side, xi, setXi, need, toast }) {
     lc.can("team", team.id, "admin").then(setCanTeam);
   }, [team.id]);
   const toggle = (id) => setXi((x) => ({ ...x, [side]: sel.includes(id) ? sel.filter((y) => y !== id) : [...sel, id] }));
+  // অধিনায়ক আর শুরুর উইকেটকিপার (ঐচ্ছিক; কিপার পরে বদলালে ক্যাচের সময় আলাদা করে বলা যায়)
+  const R = roles?.[side] || {};
+  const setR = (k, id) => setRoles?.((r) => ({ ...r, [side]: { ...(r[side] || {}), [k]: (r[side] || {})[k] === id ? undefined : id } }));
+  const nameOf = (id) => (mem || []).find((p) => p.id === id)?.name || "";
   // নতুন খেলোয়াড়: খেলা কখনে নিবন্ধিত হলে তাঁর নিজের সারি (ক্যারিয়ার তাঁর প্রোফাইলে), নইলে শুধু নাম
   async function addP(getP) {
     try {
@@ -114,10 +118,31 @@ function XiStep({ team, side, xi, setXi, need, toast }) {
           {mem.map((p) => <button key={p.id} className={"lc-xi-p" + (sel.includes(p.id) ? " on" : "")} onClick={() => toggle(p.id)}>{p.name}</button>)}
         </div>
       )}
+      {setRoles && sel.length > 0 && mem && (
+        <div className="lc-roles">
+          {[["c", L("অধিনায়ক", "Captain")], ["wk", L("উইকেটকিপার", "Wicketkeeper")]].map(([k, l]) => (
+            <div key={k} className="lc-role">
+              <small className="muted">{l}{k === "wk" ? L(" (শুরুতে)", " (to start)") : ""}</small>
+              <div className="lc-role-l">{sel.map((id) => <button key={id} type="button" className={"chip" + (R[k] === id ? " on" : "")} onClick={() => setR(k, id)}>{nameOf(id) || "…"}</button>)}</div>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="lc-mt"><PersonPicker onPick={(x) => addP(() => lc.rpc("lc_player_for_user", { p_user: x.user_id }))} onName={(n) => addP(() => lc.newPlayer(n))}
         exclude={(mem || []).map((p) => p.id).concat((mem || []).map((p) => p.user_id).filter(Boolean))} placeholder={L("আরও খেলোয়াড়: নাম লিখুন", "More players: type a name")} /></div>
     </div>
   );
+}
+
+// একাদশে নেই এমন কাউকে বাদ দিয়ে অধিনায়ক/কিপার; কিছু না থাকলে null
+function cleanRoles(roles, xi) {
+  const out = {};
+  for (const sd of ["a", "b"]) {
+    const r = {};
+    for (const k of ["c", "wk"]) if (roles?.[sd]?.[k] && (xi?.[sd] || []).includes(roles[sd][k])) r[k] = roles[sd][k];
+    if (Object.keys(r).length) out[sd] = r;
+  }
+  return Object.keys(out).length ? out : null;
 }
 
 // ═════════ নতুন একক ম্যাচ ═════════
@@ -130,6 +155,7 @@ export function NewMatch({ user, goProfile, toast }) {
   const [venue, setVenue] = useState("");
   const [toss, setToss] = useState({});
   const [xi, setXi] = useState({ a: [], b: [] });
+  const [roles, setRoles] = useState({});
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (user) lc.mine().then((r) => setMine([...new Map([...(r?.teams || []), ...(r?.my_teams || [])].map((t) => [t.id, t])).values()])).catch(() => {}); }, [user?.id]);
   if (!user) return <><Head title={L("নতুন ম্যাচ", "New match")} /><div className="sec"><div className="card lc-need"><p className="muted lc-note">{L("ম্যাচ খুলে বল-বাই-বল স্কোর তুলতে লগইন করুন। খেলা কখনের সাধারণ অ্যাকাউন্টই যথেষ্ট।", "Log in to create a match and score it ball by ball.")}</p><button className="btn block" onClick={goProfile}>{L("লগইন / রেজিস্ট্রেশন", "Log in / Sign up")}</button></div></div></>;
@@ -140,7 +166,7 @@ export function NewMatch({ user, goProfile, toast }) {
   async function create() {
     setBusy(true);
     try {
-      const m = okr(await sb.from("lc_matches").insert({ team_a: a.id, team_b: b.id, settings: rules, venue: venue.trim() || null, toss, xi, status: "live", scheduled_at: new Date().toISOString() }).select("id").single());
+      const m = okr(await sb.from("lc_matches").insert({ team_a: a.id, team_b: b.id, settings: { ...rules, ...(cleanRoles(roles, xi) ? { roles: cleanRoles(roles, xi) } : {}) }, venue: venue.trim() || null, toss, xi, status: "live", scheduled_at: new Date().toISOString() }).select("id").single());
       lgo(`/local/m/${m.id}/score`, true);
     } catch { toast(L("ম্যাচ খোলা গেল না", "Couldn't create the match"), 3000); setBusy(false); }
   }
@@ -165,9 +191,9 @@ export function NewMatch({ user, goProfile, toast }) {
         {step === 2 && <TossStep m={pseudo} toss={toss} setToss={setToss} />}
         {step === 3 && (
           <>
-            <XiStep team={a} side="a" xi={xi} setXi={setXi} need={S.players} toast={toast} />
+            <XiStep team={a} side="a" xi={xi} setXi={setXi} need={S.players} toast={toast} roles={roles} setRoles={setRoles} />
             <div className="lc-mt" />
-            <XiStep team={b} side="b" xi={xi} setXi={setXi} need={S.players} toast={toast} />
+            <XiStep team={b} side="b" xi={xi} setXi={setXi} need={S.players} toast={toast} roles={roles} setRoles={setRoles} />
           </>
         )}
         <button className="btn block lc-mt lc-cta" disabled={!ok || busy} onClick={() => (step < 3 ? setStep(step + 1) : create())}>
@@ -185,15 +211,16 @@ export function StartMatch({ id, toast }) {
   const [step, setStep] = useState(0);
   const [toss, setToss] = useState({});
   const [xi, setXi] = useState({ a: [], b: [] });
+  const [roles, setRoles] = useState({});
   const [busy, setBusy] = useState(false);
-  useEffect(() => { lc.match(id).then((x) => { setM(x || false); if (x?.toss) setToss(x.toss); if (x?.xi?.a) setXi({ a: x.xi.a || [], b: x.xi.b || [] }); }).catch(() => setM(false)); }, [id]);
+  useEffect(() => { lc.match(id).then((x) => { setM(x || false); if (x?.toss) setToss(x.toss); if (x?.xi?.a) setXi({ a: x.xi.a || [], b: x.xi.b || [] }); if (x?.settings?.roles) setRoles(x.settings.roles); }).catch(() => setM(false)); }, [id]);
   if (m === null) return <Loading />;
   if (!m) return <div className="sec"><div className="card empty">{L("ম্যাচটি পাওয়া যায়নি", "Match not found")}</div></div>;
   const S = settingsOf(m);
   const ok = step === 0 ? toss.won && toss.chose : xi.a.length >= 2 && xi.b.length >= 2;
   async function start() {
     setBusy(true);
-    try { okr(await sb.from("lc_matches").update({ toss, xi, status: "live", updated_at: new Date().toISOString() }).eq("id", id)); lgo(`/local/m/${id}/score`, true); }
+    try { okr(await sb.from("lc_matches").update({ toss, xi, settings: { ...(m.settings || {}), roles: cleanRoles(roles, xi) || undefined }, status: "live", updated_at: new Date().toISOString() }).eq("id", id)); lgo(`/local/m/${id}/score`, true); }
     catch { toast(L("শুরু করা গেল না", "Couldn't start"), 3000); setBusy(false); }
   }
   return (
@@ -202,9 +229,9 @@ export function StartMatch({ id, toast }) {
       <div className="sec">
         {step === 0 ? <TossStep m={m} toss={toss} setToss={setToss} /> : (
           <>
-            <XiStep team={m.a} side="a" xi={xi} setXi={setXi} need={S.players} toast={toast} />
+            <XiStep team={m.a} side="a" xi={xi} setXi={setXi} need={S.players} toast={toast} roles={roles} setRoles={setRoles} />
             <div className="lc-mt" />
-            <XiStep team={m.b} side="b" xi={xi} setXi={setXi} need={S.players} toast={toast} />
+            <XiStep team={m.b} side="b" xi={xi} setXi={setXi} need={S.players} toast={toast} roles={roles} setRoles={setRoles} />
           </>
         )}
         <button className="btn block lc-mt lc-cta" disabled={!ok || busy} onClick={() => (step === 0 ? setStep(1) : start())}>{busy ? "…" : step === 0 ? L("পরের ধাপ", "Next") : L("খেলা শুরু করুন", "Start the match")}</button>
