@@ -116,3 +116,47 @@ export async function shareImage(blob, name, text, toast, bn) {
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   toast?.(bn ? "ছবি ডাউনলোড হয়েছে" : "Image downloaded");
 }
+
+// ── তুলনার কার্ড: দুজন মুখোমুখি, মাঝে "বনাম", নিচে মূল সংখ্যা দুই পাশে বার সহ (১০৮০×১৩৫০) ──
+// d = { bn, a: {name, photo}, b: {name, photo}, scope, rows: [{ l, a, b, va, vb, low }] }
+export async function makeCompareCard(d) {
+  try { await Promise.all([document.fonts.load(`700 60px ${CARD_FONT}`, "খেলা০১২৩"), document.fonts.load(`500 40px ${CARD_FONT}`, "খেলা০১২৩")]); } catch { /* ছাড়া */ }
+  const W = 1080, H = 1350, CA = "#10b981", CB = "#f5b733";
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, "#0a3d2f"); g.addColorStop(0.55, "#064e3b"); g.addColorStop(1, "#04170f");
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  for (const [cx, col] of [[0, "rgba(16,185,129,0.22)"], [W, "rgba(245,183,51,0.22)"]]) { const r = x.createRadialGradient(cx, 380, 0, cx, 380, 560); r.addColorStop(0, col); r.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = r; x.fillRect(0, 0, W, H); }
+  clockLogo(x, 104, 92, 42);
+  x.textBaseline = "middle"; x.textAlign = "left"; x.fillStyle = "#fff"; x.font = `700 46px ${CARD_FONT}`;
+  x.fillText("খেলা কখন", 160, 95); const bw = x.measureText("খেলা কখন").width; x.fillStyle = "#f59e0b"; x.fillText("?", 164 + bw, 95);
+  x.textAlign = "right"; x.fillStyle = "rgba(255,255,255,0.75)"; x.font = `600 32px ${CARD_FONT}`; x.fillText(d.bn ? "মুখোমুখি" : "Head to head", W - 80, 95);
+  const imgs = await Promise.all([d.a.photo, d.b.photo].map((src) => new Promise((ok) => { if (!src) return ok(null); const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; })));
+  const face = (img, name, cx, col) => {
+    const cy = 330, R = 130;
+    x.beginPath(); x.arc(cx, cy, R + 12, 0, Math.PI * 2); x.fillStyle = col; x.fill();
+    x.save(); x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.clip();
+    if (img) { const m = Math.min(img.width, img.height); x.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, cx - R, cy - R, R * 2, R * 2); }
+    else { x.fillStyle = "#23365f"; x.fillRect(cx - R, cy - R, R * 2, R * 2); x.fillStyle = "#fff"; x.textAlign = "center"; x.font = `700 ${R}px ${CARD_FONT}`; x.fillText((name || "?").slice(0, 1), cx, cy + 8); }
+    x.restore();
+    x.textAlign = "center"; x.fillStyle = "#fff"; fit(x, name, 420, 50, 700); x.fillText(name, cx, cy + R + 66);
+  };
+  face(imgs[0], d.a.name, 270, CA); face(imgs[1], d.b.name, W - 270, CB);
+  x.textAlign = "center"; x.fillStyle = "#fff"; x.font = `800 54px ${CARD_FONT}`; x.fillText(d.bn ? "বনাম" : "vs", W / 2, 330);
+  if (d.scope) { x.font = `500 30px ${CARD_FONT}`; x.fillStyle = "rgba(255,255,255,0.7)"; x.fillText(d.scope, W / 2, 590); }
+  // সারি
+  let y = 650; const rh = 76;
+  for (const r of d.rows) {
+    const va = r.va ?? null, vb = r.vb ?? null;
+    const lead = va == null || vb == null || va === vb ? 0 : (r.low ? va < vb : va > vb) ? 1 : 2;
+    x.fillStyle = "rgba(255,255,255,0.06)"; x.beginPath(); x.roundRect(70, y, W - 140, rh - 12, 18); x.fill();
+    x.textAlign = "center"; x.fillStyle = "rgba(255,255,255,0.75)"; x.font = `600 28px ${CARD_FONT}`; x.fillText(r.l, W / 2, y + (rh - 12) / 2);
+    x.font = `800 40px ${CARD_FONT}`;
+    x.textAlign = "left"; x.fillStyle = lead === 1 ? CA : "#fff"; x.fillText(String(r.a), 100, y + (rh - 12) / 2);
+    x.textAlign = "right"; x.fillStyle = lead === 2 ? CB : "#fff"; x.fillText(String(r.b), W - 100, y + (rh - 12) / 2);
+    if (lead) { x.fillStyle = lead === 1 ? CA : CB; x.beginPath(); x.arc(lead === 1 ? 82 : W - 82, y + (rh - 12) / 2, 7, 0, Math.PI * 2); x.fill(); }
+    y += rh;
+  }
+  x.textAlign = "center"; x.fillStyle = "rgba(255,255,255,0.72)"; x.font = `600 32px Inter, ${CARD_FONT}`; x.fillText("khelakokhon.com", W / 2, H - 50);
+  return new Promise((ok) => c.toBlob(ok, "image/png"));
+}
