@@ -464,15 +464,25 @@ export function pointsTable(teamIds, matches, pts = { win: 2, tie: 1, nr: 1 }) {
     .sort((a, b) => b.pts - a.pts || b.nrr - a.nrr || b.w - a.w);
 }
 
+// ── এই ম্যাচে কোন দিকের উইকেটকিপার: ম্যাচে বলা থাকলে সেটা (settings.roles), নইলে যিনি স্টাম্পিং করেছেন ──
+export function keeperOf(m, st, side) {
+  const r = m.settings?.roles?.[side]?.wk;
+  if (r) return r;
+  for (const inn of st.inns) if (inn.bat !== side) for (const b of inn.batters) if (b.out?.k === "stumped" && b.out.f) return b.out.f;
+  return null;
+}
+
 // ── খেলোয়াড়ের হিসাব (ক্যারিয়ার/টুর্নামেন্ট): items = [{m, st}], pid; side(m) → খেলোয়াড় কোন দিকে ("a"/"b") ──
 export function playerStats(pid, items) {
   const bat = { inns: 0, r: 0, b: 0, no: 0, f4: 0, f6: 0, hs: 0, hsNo: false, f30: 0, f50: 0, f100: 0, ducks: 0, dots: 0 };
   const bowl = { inns: 0, legal: 0, r: 0, w: 0, md: 0, dots: 0, wd: 0, nb: 0, best: null, w3: 0, w5: 0 };
-  const field = { ct: 0, st: 0, ro: 0 };
+  const field = { ct: 0, st: 0, ro: 0, ctwk: 0, wkm: 0 };   // ctwk: উইকেটকিপার হিসেবে ক্যাচ; wkm: কিপার হিসেবে ম্যাচ
   let matches = 0;
   for (const { m, st } of items) {
     if (![...(m.xi?.a || []), ...(m.xi?.b || [])].includes(pid)) continue;
     matches++;
+    const K = { a: keeperOf(m, st, "a"), b: keeperOf(m, st, "b") };
+    if (K.a === pid || K.b === pid) field.wkm++;
     for (const inn of st.inns) {
       const b = inn.batters.find((x) => x.id === pid);
       if (b && (b.b > 0 || b.out || b.r > 0)) {
@@ -490,7 +500,7 @@ export function playerStats(pid, items) {
       }
       for (const x of inn.batters) {
         if (!x.out || x.out.f !== pid) continue;
-        if (x.out.k === "caught") field.ct++; else if (x.out.k === "stumped") field.st++; else if (x.out.k === "runout") field.ro++;
+        if (x.out.k === "caught") { field.ct++; if (K[inn.bat === "a" ? "b" : "a"] === pid) field.ctwk++; } else if (x.out.k === "stumped") field.st++; else if (x.out.k === "runout") field.ro++;
       }
     }
   }
@@ -522,12 +532,14 @@ export function rankings(items) {
   const P = new Map();
   const g = (id) => {
     if (!P.has(id)) P.set(id, { id, potm: 0, matches: 0, team: null, inns: 0, r: 0, b: 0, no: 0, f4: 0, f6: 0, hs: 0, hsNo: false, f30: 0, f50: 0, f100: 0, ducks: 0, bdots: 0,
-      binns: 0, legal: 0, rc: 0, w: 0, md: 0, dots: 0, wd: 0, nb: 0, best: null, w3: 0, w5: 0, ct: 0, st: 0, ro: 0, innsList: [], bowlList: [] });
+      binns: 0, legal: 0, rc: 0, w: 0, md: 0, dots: 0, wd: 0, nb: 0, best: null, w3: 0, w5: 0, ct: 0, st: 0, ro: 0, ctwk: 0, wkm: 0, innsList: [], bowlList: [] });
     return P.get(id);
   };
   for (const { m, st } of items) {
     if (m.potm) g(m.potm).potm++;
     for (const side of ["a", "b"]) for (const id of m.xi?.[side] || []) { const x = g(id); x.matches++; const tm = side === "a" ? m.a : m.b; if (tm?.id) { x.tc ||= {}; const e = (x.tc[tm.id] ||= { t: tm, n: 0 }); e.n++; if (!x.team || e.n > (x.tc[x.team.id]?.n || 0)) x.team = tm; } }
+    const K = { a: keeperOf(m, st, "a"), b: keeperOf(m, st, "b") };
+    for (const k of new Set([K.a, K.b].filter(Boolean))) g(k).wkm++;
     for (const inn of st.inns) {
       for (const b of inn.batters) {
         if (!(b.b > 0 || b.out || b.r > 0)) continue;
@@ -550,7 +562,7 @@ export function rankings(items) {
       for (const b of inn.batters) {
         if (!b.out?.f) continue;
         const x = g(b.out.f);
-        if (b.out.k === "caught") x.ct++; else if (b.out.k === "stumped") x.st++; else if (b.out.k === "runout") x.ro++;
+        if (b.out.k === "caught") { x.ct++; if (K[inn.bat === "a" ? "b" : "a"] === b.out.f) x.ctwk++; } else if (b.out.k === "stumped") x.st++; else if (b.out.k === "runout") x.ro++;
       }
     }
   }
@@ -589,7 +601,8 @@ export function rankings(items) {
     { key: "bavg", group: "bowl", bn: "সেরা বোলিং গড়", en: "Best bowling average", dec: 2, list: top(bowl.filter((x) => x.w >= 3), (x) => x.bavg, (x) => ({ w: x.w, o: ov(x.legal) }), 1), hint: { bn: "অন্তত ৩ উইকেট", en: "Min 3 wickets" } },
     { key: "dots", group: "bowl", bn: "সবচেয়ে বেশি ডট বল", en: "Most dot balls", list: top(bowl, (x) => x.dots, (x) => ({ o: ov(x.legal), pct: x.legal ? (x.dots * 100) / x.legal : 0 })) },
     { key: "md", group: "bowl", bn: "সবচেয়ে বেশি মেডেন", en: "Most maidens", list: top(bowl, (x) => x.md, (x) => ({ o: ov(x.legal) })) },
-    { key: "ct", group: "field", bn: "সবচেয়ে বেশি ক্যাচ", en: "Most catches", list: top(all, (x) => x.ct, (x) => ({ m: x.matches })) },
+    { key: "ct", group: "field", bn: "ক্যাচ (ফিল্ডার)", en: "Catches (fielder)", list: top(all, (x) => x.ct - x.ctwk, (x) => ({ m: x.matches })) },
+    { key: "wk", group: "field", bn: "কিপার হিসেবে আউট", en: "Keeping dismissals", list: top(all, (x) => x.ctwk + x.st, (x) => ({ ct: x.ctwk, st: x.st, m: x.wkm })) },
     { key: "potm", group: "all", bn: "সবচেয়ে বেশি ম্যাচসেরা", en: "Most player of the match", list: top(all, (x) => x.potm, (x) => ({ m: x.matches })) },
     { key: "mat", group: "all", bn: "সবচেয়ে বেশি ম্যাচ", en: "Most matches", list: top(all, (x) => x.matches, (x) => ({ r: x.r, w: x.w })) },
     { key: "f30", group: "bat", bn: "৩০+ রানের ইনিংস", en: "30+ scores", list: top(bat, (x) => x.f30 + x.f50 + x.f100, (x) => ({ inns: x.inns, r: x.r })) },

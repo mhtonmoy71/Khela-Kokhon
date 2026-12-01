@@ -2,7 +2,7 @@
 //  খেলোয়াড়ের সব পরিসংখ্যান ডাউনলোড: PDF রিপোর্ট আর এক্সেলে খোলার CSV
 //  PDF-এর পাতা আগে HTML-এ আঁকা (বাংলা যুক্তাক্ষর ঠিক রাখতে), তারপর ছবি করে A4-এ (localPdf.js-এর htmlToPdf)
 // ═══════════════════════════════════════════════════════════════
-import { bnNum, W_BN, playerStats, stageName } from "./cricket.js";
+import { bnNum, W_BN, playerStats, stageName, keeperOf } from "./cricket.js";
 import { htmlToPdf } from "./localPdf.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -14,17 +14,18 @@ export function matchLog(id, shown) {
   const rows = [];
   for (const { m, st } of [...shown].sort((a, b) => new Date(a.m.scheduled_at || a.m.created_at) - new Date(b.m.scheduled_at || b.m.created_at))) {
     const my = (m.xi?.a || []).includes(id) ? "a" : "b", op = my === "a" ? m.b : m.a, me = my === "a" ? m.a : m.b;
-    const bat = [], bowl = [], fld = { ct: 0, st: 0, ro: 0 };
+    const bat = [], bowl = [], fld = { ct: 0, st: 0, ro: 0, ctwk: 0 };
+    const K = { a: keeperOf(m, st, "a"), b: keeperOf(m, st, "b") };
     st.inns.forEach((inn, ii) => {
       const k = inn.batters.findIndex((x) => x.id === id);
       if (k >= 0) { const b = inn.batters[k]; if (b.b > 0 || b.r > 0 || b.out) bat.push({ ...b, pos: k + 1, inn: ii + 1, first: ii === 0 }); }
       const w = inn.bowlers.find((x) => x.id === id);
       if (w && ((w.legal || 0) > 0 || w.r > 0)) bowl.push(w);
-      for (const b of inn.batters) if (b.out?.f === id && b.out.k !== "bowled") { if (b.out.k === "caught") fld.ct++; else if (b.out.k === "stumped") fld.st++; else if (b.out.k === "runout") fld.ro++; }
+      for (const b of inn.batters) if (b.out?.f === id && b.out.k !== "bowled") { if (b.out.k === "caught") { fld.ct++; if (K[inn.bat === "a" ? "b" : "a"] === id) fld.ctwk++; } else if (b.out.k === "stumped") fld.st++; else if (b.out.k === "runout") fld.ro++; }
     });
     const r = m.summary?.res || st.result;
     const res = m.status === "abandoned" ? "abd" : r?.draw ? "d" : r?.tie ? "t" : r?.winner === my ? "w" : r?.winner ? "l" : "";
-    rows.push({ m, me, op, bat, bowl, fld, res, potm: m.potm === id, cap: m.settings?.roles?.[my]?.c === id, wk: m.settings?.roles?.[my]?.wk === id });
+    rows.push({ m, me, op, bat, bowl, fld, keeper: K[my] === id, res, potm: m.potm === id, cap: m.settings?.roles?.[my]?.c === id, wk: m.settings?.roles?.[my]?.wk === id });
   }
   return rows;
 }
@@ -141,7 +142,8 @@ export async function downloadPlayerPdf({ id, p, shown, names, scope, lang = "bn
     stat(s.bowl.best ? `${N(s.bowl.best.w)}/${N(s.bowl.best.r)}` : "–", L("সেরা", "Best"), C.goldD), stat(f2(s.bowl.econ), L("ইকোনমি", "Economy"), C.g8), stat(f1(s.bowl.avg), L("গড়", "Average")),
     stat(N(ovTxt(s.bowl.legal)), L("ওভার", "Overs")), stat(f1(s.bowl.sr), L("স্ট্রাইক রেট", "Strike rate")), stat(N(s.bowl.md), L("মেডেন", "Maidens")),
     stat(N(s.bowl.wd), L("ওয়াইড", "Wides")), stat(N(s.bowl.nb), L("নো-বল", "No-balls")), stat(N(s.bowl.w3), L("৩+ উইকেট", "3+ wkts"), C.goldD)], 7), "flex:1");
-  const fieldStrip = card(head(L("ফিল্ডিং ও অধিনায়কত্ব", "Fielding & captaincy")) + grid(4, [stat(N(s.field.ct), L("ক্যাচ", "Catches")), stat(N(s.field.st), L("স্টাম্পিং", "Stumpings")), stat(N(s.field.ro), L("রান আউট", "Run outs")),
+  const fieldStrip = card(head(L("ফিল্ডিং ও অধিনায়কত্ব", "Fielding & captaincy"), s.field.wkm ? L(`${N(s.field.wkm)} ম্যাচে উইকেটকিপার`, `kept wicket in ${s.field.wkm}`) : "") + grid(s.field.wkm || s.field.st ? 6 : 3, [stat(N(s.field.ct - s.field.ctwk), L("ক্যাচ (ফিল্ডার)", "Catches (fielder)")), stat(N(s.field.ro), L("রান আউট", "Run outs")),
+    ...(s.field.wkm || s.field.st ? [stat(N(s.field.ctwk), L("ক্যাচ (কিপার)", "Catches (keeper)"), C.g8), stat(N(s.field.st), L("স্টাম্পিং", "Stumpings"), C.g8), stat(N(s.field.ctwk + s.field.st), L("কিপিংয়ে মোট আউট", "Keeping dismissals"), C.g8)] : []),
     stat(caps.length ? wl(caps.filter((x) => x.res === "w").length, caps.filter((x) => x.res === "l").length) : "–", L(`অধিনায়ক হিসেবে জয়–হার`, "As captain W–L"))]));
 
   // ── চার্টগুলো ──
@@ -211,7 +213,7 @@ export function downloadPlayerCsv({ id, p, shown, names, lang = "bn" }) {
   const q = (v) => { const t = String(v ?? ""); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
   const head = [L("তারিখ", "Date"), L("দল", "Team"), L("প্রতিপক্ষ", "Opponent"), L("টুর্নামেন্ট", "Tournament"), L("পর্ব", "Stage"), L("মাঠ", "Ground"), L("ওভার", "Overs"), L("ফল", "Result"), L("অধিনায়ক", "Captain"), L("ম্যাচসেরা", "POTM"),
     L("পজিশন", "Position"), L("রান", "Runs"), L("বল", "Balls"), L("চার", "4s"), L("ছক্কা", "6s"), L("স্ট্রাইক রেট", "SR"), L("আউট", "Dismissal"),
-    L("ওভার (বোলিং)", "Overs bowled"), L("মেডেন", "Maidens"), L("রান দিয়েছেন", "Runs conceded"), L("উইকেট", "Wickets"), L("ইকোনমি", "Economy"), L("ক্যাচ", "Catches"), L("স্টাম্পিং", "Stumpings"), L("রান আউট", "Run outs"), L("লিংক", "Link")];
+    L("ওভার (বোলিং)", "Overs bowled"), L("মেডেন", "Maidens"), L("রান দিয়েছেন", "Runs conceded"), L("উইকেট", "Wickets"), L("ইকোনমি", "Economy"), L("উইকেটকিপার", "Wicketkeeper"), L("ক্যাচ (ফিল্ডার)", "Catches (fielder)"), L("ক্যাচ (কিপার)", "Catches (keeper)"), L("স্টাম্পিং", "Stumpings"), L("রান আউট", "Run outs"), L("লিংক", "Link")];
   const resTxt = { w: L("জয়", "Won"), l: L("হার", "Lost"), t: L("টাই", "Tied"), d: L("ড্র", "Drawn"), abd: L("পরিত্যক্ত", "Abandoned"), "": "" };
   const lines = [head.map(q).join(",")];
   for (const x of rows) {
@@ -221,7 +223,7 @@ export function downloadPlayerCsv({ id, p, shown, names, lang = "bn" }) {
       lines.push([x.m.scheduled_at ? new Date(new Date(x.m.scheduled_at).getTime() + 6 * 3600e3).toISOString().slice(0, 10) : "", x.me?.name, x.op?.name, x.m.tour?.name || L("ফ্রেন্ডলি", "Friendly"), x.m.stage ? stageName(x.m.stage, lang) : "", x.m.venue || "", fmtOf(x.m), resTxt[x.res], x.cap ? "✓" : "", x.potm ? "✓" : "",
         b ? b.pos : "", b ? b.r : "", b ? b.b : "", b ? b.f4 || 0 : "", b ? b.f6 || 0 : "", b && b.b ? ((b.r * 100) / b.b).toFixed(1) : "", b ? (b.out ? outTxt(b.out, nm, bn) : L("অপরাজিত", "not out")) : "",
         w ? ovTxt(w.legal || 0) : "", w ? w.md || 0 : "", w ? w.r : "", w ? w.w : "", w && w.legal ? ((w.r * 6) / w.legal).toFixed(2) : "",
-        i === 0 ? x.fld.ct : "", i === 0 ? x.fld.st : "", i === 0 ? x.fld.ro : "", `https://khelakokhon.com/local/m/${x.m.id}`].map(q).join(","));
+        i === 0 && x.keeper ? "✓" : "", i === 0 ? x.fld.ct - x.fld.ctwk : "", i === 0 ? x.fld.ctwk : "", i === 0 ? x.fld.st : "", i === 0 ? x.fld.ro : "", `https://khelakokhon.com/local/m/${x.m.id}`].map(q).join(","));
     }
   }
   const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });

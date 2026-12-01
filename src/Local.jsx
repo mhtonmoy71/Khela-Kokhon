@@ -2083,7 +2083,14 @@ function PlayerPage({ id, user, toast }) {
             </div>
             <div className="card lc-stats lc-mt">
               <div className="lc-st-h">{L("ফিল্ডিং", "Fielding")}</div>
-              <div className="lc-st-g three">{[[L("ক্যাচ", "Catches"), s.field.ct], [L("রান আউট", "Run outs"), s.field.ro], [L("স্টাম্পিং", "Stumpings"), s.field.st]].map(([k, v]) => <div key={k}><b>{N(v)}</b><small className="muted">{k}</small></div>)}</div>
+              <div className="lc-st-sub">{L("মাঠে ফিল্ডার হিসেবে", "In the field")}</div>
+              <div className="lc-st-g three">{[[L("ক্যাচ", "Catches"), s.field.ct - s.field.ctwk], [L("রান আউট", "Run outs"), s.field.ro], [L("মোট", "Total"), s.field.ct - s.field.ctwk + s.field.ro]].map(([k, v]) => <div key={k}><b>{N(v)}</b><small className="muted">{k}</small></div>)}</div>
+              {(s.field.wkm > 0 || s.field.st > 0) && (
+                <>
+                  <div className="lc-st-sub wk">{L("উইকেটকিপার হিসেবে", "As wicketkeeper")} <small className="muted">· {L(`${N(s.field.wkm)} ম্যাচে`, `${s.field.wkm} matches`)}</small></div>
+                  <div className="lc-st-g three">{[[L("ক্যাচ", "Catches"), s.field.ctwk], [L("স্টাম্পিং", "Stumpings"), s.field.st], [L("মোট আউট", "Dismissals"), s.field.ctwk + s.field.st]].map(([k, v]) => <div key={k}><b>{N(v)}</b><small className="muted">{k}</small></div>)}</div>
+                </>
+              )}
             </div>
             <PlayerDeep id={id} shown={shown} teamOf={teamOf} />
           </div>
@@ -2719,6 +2726,7 @@ export function Leaderboard({ items, names, only }) {
       case "mat": return L(`${N(x.r)} রান · ${N(x.w)} উইকেট`, `${x.r} runs · ${x.w} wkts`);
       case "f30": return L(`${N(x.inns)} ইনিংস · ${N(x.r)} রান`, `${x.inns} inns · ${x.r} runs`);
       case "w3": case "bsr": return L(`${N(x.w)} উইকেট · ${N(x.o)} ওভার`, `${x.w} wkts · ${x.o} ov`);
+      case "wk": return L(`ক্যাচ ${N(x.ct)} · স্টাম্পিং ${N(x.st)} · ${N(x.m)} ম্যাচে কিপিং`, `ct ${x.ct} · st ${x.st} · kept in ${x.m}`);
       case "dis": return L(`ক্যাচ ${N(x.ct)} · স্টাম্পিং ${N(x.st)} · রান আউট ${N(x.ro)}`, `ct ${x.ct} · st ${x.st} · ro ${x.ro}`);
       default: return "";
     }
