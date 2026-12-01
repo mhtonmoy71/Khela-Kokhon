@@ -11,8 +11,6 @@ import { makeCompareCard, shareImage } from "./localCard.js";
 const COL = ["#10b981", "#f5b733", "#6366f1"];
 // জেতা/হারা অংশের সারির নামের শেষে " W"/" L" (আলাদা চেনার জন্য); দেখানোর সময় বাদ
 const bare = (l) => l.replace(/ [WL]$/, "");
-// বাংলা ষষ্ঠী: স্বরে শেষ হলে "র", নইলে "ের" (সিন্ডিকেট → সিন্ডিকেটের, রয়্যালস → রয়্যালসের)
-const er = (n) => (!n ? "" : /[\u0985-\u0994\u09BE-\u09CC]$/.test(n) ? n + "র" : /[\u0980-\u09FF]$/.test(n) ? n + "ের" : n + "-এর");          // প্রতিজনের নিজের রং
 const COL2 = ["#34d399", "#fcd34d", "#a5b4fc"];
 
 // ── URL থেকে আর URL-এ ──
@@ -221,14 +219,17 @@ function ComparePlayers({ ids, setIds, toast }) {
   const teams = useMemo(() => {
     if (!ready || ids.length < 2) return [];
     const maps = ids.map((id) => { const M = new Map(); for (const { m } of data[id].items) { const t = sideTeam(m, id); if (t?.id) { const e = M.get(t.id) || M.set(t.id, { t, n: 0 }).get(t.id); e.n++; } } return M; });
-    return [...maps[0].values()].filter((e) => maps.every((M) => M.has(e.t.id))).map((e) => ({ t: e.t, n: Math.min(...maps.map((M) => M.get(e.t.id).n)) })).sort((a, b) => b.n - a.n);
+    // যেকোনো একজন যে দলে খেলেছেন, সবই (একজন না খেললে তাঁর দিকে শূন্য); সবাই খেলেছেন এমন দল আগে, তারপর বেশি ম্যাচ
+    const all = new Map();
+    for (const M of maps) for (const e of M.values()) { const a = all.get(e.t.id) || all.set(e.t.id, { t: e.t, n: 0, k: 0 }).get(e.t.id); a.n += e.n; a.k++; }
+    return [...all.values()].sort((a, b) => b.k - a.k || b.n - a.n);
   }, [ready, ids.join(), data]);
   const inT = (m, id) => (tourF === "all" || (tourF === "fr" ? !m.tour : ser(m) === tourF)) && (teamF === "all" || sideTeam(m, id)?.id === teamF);
   const allMs = ready ? ids.flatMap((id) => data[id].items.filter(({ m }) => inT(m, id)).map(({ m }) => m)) : [];
   const fmOn = fm !== "all" && allMs.some((m) => fmtOf(m) === fm) ? fm : "all";
   const itemsOf = (id) => data[id].items.filter(({ m }) => inT(m, id) && (fmOn === "all" || fmtOf(m) === fmOn));
   const X = useMemo(() => (ready ? ids.map((id) => ({ id, p: data[id].p, ...metrics(id, itemsOf(id)) })) : []), [ready, ids.join(), data, tourF, teamF, fmOn]);
-  const scope = [teamF !== "all" ? L(`${er(teams.find((e) => e.t.id === teamF)?.t.name || "")} হয়ে`, `For ${teams.find((e) => e.t.id === teamF)?.t.name || ""}`) : null, tourF === "all" ? (teamF !== "all" ? null : L("সব ম্যাচ", "All matches")) : tourF === "fr" ? L("ফ্রেন্ডলি", "Friendlies") : tourShort(tours.find(([k]) => k === tourF)?.[1], L("bn", "en")), fmOn !== "all" ? ({ 10: L("১০ ওভার পর্যন্ত", "Up to 10 ov"), 15: L("১১–১৫ ওভার", "11–15 ov"), 20: L("১৬–২০ ওভার", "16–20 ov"), long: L("২০+ ওভার", "20+ ov"), test: L("টেস্ট", "Test") })[fmOn] : null].filter(Boolean).join(" · ");
+  const scope = [teamF !== "all" ? (teams.find((e) => e.t.id === teamF)?.t.name || "") : null, tourF === "all" ? (teamF !== "all" ? null : L("সব ম্যাচ", "All matches")) : tourF === "fr" ? L("ফ্রেন্ডলি", "Friendlies") : tourShort(tours.find(([k]) => k === tourF)?.[1], L("bn", "en")), fmOn !== "all" ? ({ 10: L("১০ ওভার পর্যন্ত", "Up to 10 ov"), 15: L("১১–১৫ ওভার", "11–15 ov"), 20: L("১৬–২০ ওভার", "16–20 ov"), long: L("২০+ ওভার", "20+ ov"), test: L("টেস্ট", "Test") })[fmOn] : null].filter(Boolean).join(" · ");
   const R = rowsFor(L, N);
   const nm = (x) => x.p?.name || "…";
 
@@ -279,7 +280,7 @@ function ComparePlayers({ ids, setIds, toast }) {
             {teams.length > 0 && (
               <div className="lc-chips cmp-teamf">
                 <button className={"chip" + (teamF === "all" ? " on" : "")} onClick={() => setTeamF("all")}>{L("সব দল", "All teams")}</button>
-                {teams.map((e) => <button key={e.t.id} className={"chip" + (teamF === e.t.id ? " on" : "")} onClick={() => setTeamF(e.t.id)}><Pic kind="team" id={e.t.id} name={e.t.name} size={18} />{L(`${er(e.t.name)} হয়ে`, `For ${e.t.name}`)}</button>)}
+                {teams.map((e) => <button key={e.t.id} className={"chip" + (teamF === e.t.id ? " on" : "")} onClick={() => setTeamF(e.t.id)}><Pic kind="team" id={e.t.id} name={e.t.name} size={18} />{e.t.name}</button>)}
               </div>
             )}
             {tours.length > 0 && (
