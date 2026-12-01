@@ -2634,3 +2634,6 @@ img.lc-pic { display: block; }
 .cmp-srow.champ > div b { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .cmp-last i .lc-pic { border-radius: 50% !important; background: #fff; }
+
+.cmp-teamf .chip { display: inline-flex; align-items: center; gap: 6px; }
+.cmp-teamf .chip .lc-pic { flex: none; }

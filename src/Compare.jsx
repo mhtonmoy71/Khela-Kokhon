@@ -8,7 +8,9 @@ import { compute, playerStats, keepersOf, isKeeperCatch } from "./cricket.js";
 import { lc, okr, M_SEL, Pic, useL, useImgs, lgo, Back, srchData, fmtOf, FmtChips, tourShort, nameMap, MatchCard, sn, FINAL_RE } from "./Local.jsx";
 import { makeCompareCard, shareImage } from "./localCard.js";
 
-const COL = ["#10b981", "#f5b733", "#6366f1"];          // প্রতিজনের নিজের রং
+const COL = ["#10b981", "#f5b733", "#6366f1"];
+// বাংলা ষষ্ঠী: স্বরে শেষ হলে "র", নইলে "ের" (সিন্ডিকেট → সিন্ডিকেটের, রয়্যালস → রয়্যালসের)
+const er = (n) => (!n ? "" : /[\u0985-\u0994\u09BE-\u09CC]$/.test(n) ? n + "র" : /[\u0980-\u09FF]$/.test(n) ? n + "ের" : n + "-এর");          // প্রতিজনের নিজের রং
 const COL2 = ["#34d399", "#fcd34d", "#a5b4fc"];
 
 // ── URL থেকে আর URL-এ ──
@@ -184,6 +186,7 @@ function ComparePlayers({ ids, setIds, toast }) {
   const [data, setData] = useState({});
   const [pick, setPick] = useState(false);
   const [tourF, setTourF] = useState("all");
+  const [teamF, setTeamF] = useState("all");   // কোন দলের হয়ে (যেমন ক্রিকেট সিন্ডিকেট): সবাই যে দলে খেলেছেন
   const [fm, setFm] = useState("all");
   const photo = useImgs("player", ids);
   useEffect(() => {
@@ -197,12 +200,19 @@ function ComparePlayers({ ids, setIds, toast }) {
     const sets = ids.map((id) => new Map(data[id].items.filter(({ m }) => m.tour).map(({ m }) => [ser(m), m.tour])));
     return [...sets[0]].filter(([k]) => sets.every((S) => S.has(k)));
   }, [ready, ids.join(), data]);
-  const inT = (m) => tourF === "all" || (tourF === "fr" ? !m.tour : ser(m) === tourF);
-  const allMs = ready ? ids.flatMap((id) => data[id].items.filter(({ m }) => inT(m)).map(({ m }) => m)) : [];
+  const sideTeam = (m, id) => ((m.xi?.a || []).includes(id) ? m.a : (m.xi?.b || []).includes(id) ? m.b : null);
+  // সবাই যে যে দলের হয়ে খেলেছেন (ম্যাচ বেশি যে দলে, সেটা আগে)
+  const teams = useMemo(() => {
+    if (!ready || ids.length < 2) return [];
+    const maps = ids.map((id) => { const M = new Map(); for (const { m } of data[id].items) { const t = sideTeam(m, id); if (t?.id) { const e = M.get(t.id) || M.set(t.id, { t, n: 0 }).get(t.id); e.n++; } } return M; });
+    return [...maps[0].values()].filter((e) => maps.every((M) => M.has(e.t.id))).map((e) => ({ t: e.t, n: Math.min(...maps.map((M) => M.get(e.t.id).n)) })).sort((a, b) => b.n - a.n);
+  }, [ready, ids.join(), data]);
+  const inT = (m, id) => (tourF === "all" || (tourF === "fr" ? !m.tour : ser(m) === tourF)) && (teamF === "all" || sideTeam(m, id)?.id === teamF);
+  const allMs = ready ? ids.flatMap((id) => data[id].items.filter(({ m }) => inT(m, id)).map(({ m }) => m)) : [];
   const fmOn = fm !== "all" && allMs.some((m) => fmtOf(m) === fm) ? fm : "all";
-  const itemsOf = (id) => data[id].items.filter(({ m }) => inT(m) && (fmOn === "all" || fmtOf(m) === fmOn));
-  const X = useMemo(() => (ready ? ids.map((id) => ({ id, p: data[id].p, ...metrics(id, itemsOf(id)) })) : []), [ready, ids.join(), data, tourF, fmOn]);
-  const scope = [tourF === "all" ? L("সব ম্যাচ", "All matches") : tourF === "fr" ? L("ফ্রেন্ডলি", "Friendlies") : tourShort(tours.find(([k]) => k === tourF)?.[1], L("bn", "en")), fmOn !== "all" ? ({ 10: L("১০ ওভার পর্যন্ত", "Up to 10 ov"), 15: L("১১–১৫ ওভার", "11–15 ov"), 20: L("১৬–২০ ওভার", "16–20 ov"), long: L("২০+ ওভার", "20+ ov"), test: L("টেস্ট", "Test") })[fmOn] : null].filter(Boolean).join(" · ");
+  const itemsOf = (id) => data[id].items.filter(({ m }) => inT(m, id) && (fmOn === "all" || fmtOf(m) === fmOn));
+  const X = useMemo(() => (ready ? ids.map((id) => ({ id, p: data[id].p, ...metrics(id, itemsOf(id)) })) : []), [ready, ids.join(), data, tourF, teamF, fmOn]);
+  const scope = [teamF !== "all" ? L(`${er(teams.find((e) => e.t.id === teamF)?.t.name || "")} হয়ে`, `For ${teams.find((e) => e.t.id === teamF)?.t.name || ""}`) : null, tourF === "all" ? (teamF !== "all" ? null : L("সব ম্যাচ", "All matches")) : tourF === "fr" ? L("ফ্রেন্ডলি", "Friendlies") : tourShort(tours.find(([k]) => k === tourF)?.[1], L("bn", "en")), fmOn !== "all" ? ({ 10: L("১০ ওভার পর্যন্ত", "Up to 10 ov"), 15: L("১১–১৫ ওভার", "11–15 ov"), 20: L("১৬–২০ ওভার", "16–20 ov"), long: L("২০+ ওভার", "20+ ov"), test: L("টেস্ট", "Test") })[fmOn] : null].filter(Boolean).join(" · ");
   const R = rowsFor(L, N);
   const nm = (x) => x.p?.name || "…";
 
@@ -250,6 +260,12 @@ function ComparePlayers({ ids, setIds, toast }) {
       {ids.length >= 2 && ready && (
         <>
           <div className="sec cmp-filters">
+            {teams.length > 0 && (
+              <div className="lc-chips cmp-teamf">
+                <button className={"chip" + (teamF === "all" ? " on" : "")} onClick={() => setTeamF("all")}>{L("সব দল", "All teams")}</button>
+                {teams.map((e) => <button key={e.t.id} className={"chip" + (teamF === e.t.id ? " on" : "")} onClick={() => setTeamF(e.t.id)}><Pic kind="team" id={e.t.id} name={e.t.name} size={18} />{L(`${er(e.t.name)} হয়ে`, `For ${e.t.name}`)}</button>)}
+              </div>
+            )}
             {tours.length > 0 && (
               <div className="lc-chips">
                 <button className={"chip" + (tourF === "all" ? " on" : "")} onClick={() => setTourF("all")}>{L("সব ম্যাচ", "All matches")}</button>
@@ -264,7 +280,7 @@ function ComparePlayers({ ids, setIds, toast }) {
           <Radar X={X} />
           {R.map(([title, rows]) => <MetricCard key={title} title={title} rows={rows} X={X} />)}
           <YearLines X={X} />
-          <Pairs X={X} ids={ids} data={data} inF={(m) => inT(m) && (fmOn === "all" || fmtOf(m) === fmOn)} />
+          <Pairs X={X} ids={ids} data={data} inF={(m, id) => inT(m, id) && (fmOn === "all" || fmtOf(m) === fmOn)} />
           <p className="sec muted lc-note">{L(`হিসাব: ${scope}। বিভিন্ন জনের ম্যাচ সংখ্যা আলাদা হলে মোটের চেয়ে গড়, স্ট্রাইক রেট আর প্রতি ম্যাচের হিসাব বেশি ন্যায্য।`, `Scope: ${scope}. When match counts differ, averages and per-match numbers are fairer than totals.`)}</p>
         </>
       )}
@@ -413,8 +429,8 @@ function Pairs({ X, ids, data, inF }) {
   for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) pairs.push([i, j]);
   const P = pairs.map(([i, j]) => {
     const A = ids[i], B = ids[j];
-    const mine = new Map(data[A].items.filter(({ m }) => inF(m)).map((x) => [x.m.id, x]));
-    const both = data[B].items.filter(({ m }) => inF(m) && mine.has(m.id));
+    const mine = new Map(data[A].items.filter(({ m }) => inF(m, A)).map((x) => [x.m.id, x]));
+    const both = data[B].items.filter(({ m }) => inF(m, B) && mine.has(m.id));
     const o = { i, j, same: 0, sw: 0, sl: 0, opp: 0, aw: 0, bw: 0, aOutB: 0, bOutA: 0, aRuns: 0, bRuns: 0, aWk: 0, bWk: 0 };
     for (const { m, st } of both) {
       const sa = (m.xi?.a || []).includes(A) ? "a" : "b", sb2 = (m.xi?.a || []).includes(B) ? "a" : "b";
