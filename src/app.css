@@ -1906,22 +1906,74 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .lc-k.out { background: linear-gradient(160deg, #ef4444, #b91c1c); font-size: 17px; letter-spacing: .5px; }
 .lc-k.ex { font-size: 14px; color: var(--amber); background: var(--card); border: 1.5px solid color-mix(in srgb, var(--amber) 35%, transparent); }
 
-/* বড় মুহূর্তের ঝলক */
-.lc-fx { position: fixed; inset: 0; z-index: 60; pointer-events: none; display: grid; place-items: center; }
-.lc-fx-burst { position: absolute; width: 140vmax; height: 140vmax; border-radius: 50%; animation: fxBurst 1.5s ease-out forwards; }
-.fx-four .lc-fx-burst { background: radial-gradient(circle, rgba(34,163,90,.55) 0%, rgba(34,163,90,.15) 30%, transparent 60%); }
-.fx-six .lc-fx-burst { background: radial-gradient(circle, rgba(123,63,209,.6) 0%, rgba(233,185,73,.25) 28%, transparent 60%); }
-.fx-out .lc-fx-burst { background: radial-gradient(circle, rgba(229,56,59,.6) 0%, rgba(229,56,59,.15) 30%, transparent 60%); }
-.fx-win .lc-fx-burst { background: radial-gradient(circle, rgba(233,185,73,.6) 0%, rgba(233,185,73,.15) 30%, transparent 60%); }
-.lc-fx-t { position: relative; font-size: 72px; font-weight: 900; color: #fff; letter-spacing: 1px; text-shadow: 0 6px 30px rgba(0,0,0,.45);
-  animation: fxText 1.5s cubic-bezier(.2,1.4,.4,1) forwards; }
-.fx-four .lc-fx-t { -webkit-text-stroke: 2px #137a3f; }
-.fx-six .lc-fx-t { -webkit-text-stroke: 2px #4e1f96; font-size: 88px; }
-.fx-out .lc-fx-t { -webkit-text-stroke: 2px #b91c1c; }
-.fx-win .lc-fx-t { -webkit-text-stroke: 2px #8a6400; }
-@keyframes fxBurst { 0% { transform: scale(0); opacity: 0; } 20% { opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
-@keyframes fxText { 0% { transform: scale(.2) rotate(-8deg); opacity: 0; } 25% { transform: scale(1.12) rotate(2deg); opacity: 1; } 40% { transform: scale(1); } 80% { opacity: 1; } 100% { transform: scale(1.06) translateY(-30px); opacity: 0; } }
+/* বড় মুহূর্তের ঝলক: স্টেডিয়ামের মতো */
+.lc-fx { position: fixed; inset: 0; z-index: 60; pointer-events: none; display: grid; place-items: center; overflow: hidden; }
+.lc-fx > * { grid-area: 1 / 1; }
+.lc-fx-flash { position: absolute; inset: 0; animation: fxFlash .5s ease-out forwards; }
+.fx-four .lc-fx-flash { background: radial-gradient(circle at 50% 50%, rgba(34,197,94,.45), rgba(5,46,22,.55)); }
+.fx-six .lc-fx-flash { background: radial-gradient(circle at 50% 40%, rgba(168,85,247,.55), rgba(30,10,60,.7)); }
+.fx-out .lc-fx-flash { background: radial-gradient(circle at 50% 50%, rgba(239,68,68,.5), rgba(60,5,5,.7)); animation-duration: .7s; }
+.fx-win .lc-fx-flash { background: radial-gradient(circle at 50% 45%, rgba(250,204,21,.45), rgba(40,25,0,.75)); animation: fxFlashHold 3.6s ease-out forwards; }
+@keyframes fxFlash { 0% { opacity: 0; } 12% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes fxFlashHold { 0% { opacity: 0; } 8% { opacity: 1; } 75% { opacity: .85; } 100% { opacity: 0; } }
+.lc-fx-burst { position: absolute; width: 140vmax; height: 140vmax; border-radius: 50%; animation: fxBurst 1.4s ease-out forwards; }
+.fx-four .lc-fx-burst { background: radial-gradient(circle, rgba(74,222,128,.7) 0%, rgba(34,163,90,.2) 22%, transparent 50%); }
+.fx-six .lc-fx-burst { background: radial-gradient(circle, rgba(250,204,21,.75) 0%, rgba(168,85,247,.3) 22%, transparent 50%); }
+.fx-out .lc-fx-burst { background: radial-gradient(circle, rgba(255,255,255,.7) 0%, rgba(239,68,68,.3) 18%, transparent 45%); }
+.fx-win .lc-fx-burst { background: radial-gradient(circle, rgba(253,230,138,.8) 0%, rgba(245,158,11,.25) 25%, transparent 55%); }
+@keyframes fxBurst { 0% { transform: scale(0); opacity: 0; } 15% { opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
+.lc-fx-ring { position: absolute; width: 60vmin; height: 60vmin; border-radius: 50%; border: 6px solid rgba(255,255,255,.8); animation: fxRing .9s cubic-bezier(.1,.7,.3,1) forwards; }
+.lc-fx-ring.r2 { animation-delay: .15s; border-width: 3px; opacity: 0; }
+.fx-six .lc-fx-ring { border-color: #facc15; } .fx-out .lc-fx-ring { border-color: #fca5a5; } .fx-four .lc-fx-ring { border-color: #86efac; } .fx-win .lc-fx-ring { border-color: #fde68a; }
+@keyframes fxRing { 0% { transform: scale(.1); opacity: 1; } 100% { transform: scale(2.4); opacity: 0; } }
+.lc-fx-rays { position: absolute; width: 170vmax; height: 170vmax; background: repeating-conic-gradient(from 0deg, rgba(255,255,255,.14) 0 6deg, transparent 6deg 18deg); border-radius: 50%; animation: fxRays 3.6s linear forwards; -webkit-mask: radial-gradient(circle, #000 10%, transparent 55%); mask: radial-gradient(circle, #000 10%, transparent 55%); }
+.fx-six .lc-fx-rays { animation-duration: 2.5s; }
+@keyframes fxRays { 0% { transform: rotate(0) scale(.6); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { transform: rotate(80deg) scale(1.1); opacity: 0; } }
+/* বল: চারে মাটি ঘেঁষে বাউন্ডারিতে, ছক্কায় আকাশে উড়ে */
+.lc-fx-ball { position: absolute; width: 34px; height: 34px; }
+.lc-fx-ball i { display: block; width: 100%; height: 100%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff8a8a, #c81e1e 55%, #7f1010); box-shadow: 0 0 22px rgba(255,255,255,.6); position: relative; }
+.lc-fx-ball i::after { content: ""; position: absolute; inset: 15% 46%; border-left: 2px dashed rgba(255,255,255,.85); border-right: 2px dashed rgba(255,255,255,.85); transform: rotate(25deg); }
+.lc-fx-ball::before { content: ""; position: absolute; right: 50%; top: 50%; width: 46vw; height: 10px; margin-top: -5px; border-radius: 10px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.75)); }
+.lc-fx-ball.b4 { animation: fxBall4 .75s cubic-bezier(.3,.1,.3,1) forwards; }
+.lc-fx-ball.b6 { animation: fxBall6 1.1s cubic-bezier(.2,.6,.3,1) forwards; }
+.lc-fx-ball.b6::before { transform: rotate(32deg); transform-origin: right center; }
+@keyframes fxBall4 { 0% { transform: translate(-55vw, 18vh) rotate(0); } 100% { transform: translate(60vw, 18vh) rotate(900deg); } }
+@keyframes fxBall6 { 0% { transform: translate(-45vw, 35vh) scale(.7); } 60% { transform: translate(15vw, -30vh) scale(1.5); } 100% { transform: translate(60vw, -70vh) scale(.4); opacity: 0; } }
+/* আউটে স্টাম্প ছিটকে যায় */
+.lc-fx-stumps { position: absolute; width: 130px; height: 150px; margin-top: 34vh; overflow: visible; }
+.lc-fx-stumps rect { fill: #f5e6c8; stroke: #8a6a3a; stroke-width: 1.5; }
+.lc-fx-stumps .st { transform-box: fill-box; transform-origin: 50% 100%; }
+.lc-fx-stumps .s1 { animation: fxSt1 .7s cubic-bezier(.2,.8,.3,1) .05s forwards; } .lc-fx-stumps .s2 { animation: fxSt2 .7s cubic-bezier(.2,.8,.3,1) forwards; } .lc-fx-stumps .s3 { animation: fxSt3 .7s cubic-bezier(.2,.8,.3,1) .08s forwards; }
+.lc-fx-stumps .bail { transform-box: fill-box; transform-origin: center; }
+.lc-fx-stumps .b1 { animation: fxBail1 1s cubic-bezier(.2,.7,.4,1) forwards; } .lc-fx-stumps .b2 { animation: fxBail2 1s cubic-bezier(.2,.7,.4,1) forwards; }
+@keyframes fxSt1 { to { transform: rotate(-24deg); } } @keyframes fxSt2 { to { transform: rotate(14deg) translateY(4px); } } @keyframes fxSt3 { to { transform: rotate(30deg); } }
+@keyframes fxBail1 { 0% { transform: none; } 50% { transform: translate(-60px, -120px) rotate(-260deg); } 100% { transform: translate(-90px, 40px) rotate(-420deg); opacity: 0; } }
+@keyframes fxBail2 { 0% { transform: none; } 50% { transform: translate(70px, -140px) rotate(300deg); } 100% { transform: translate(110px, 50px) rotate(480deg); opacity: 0; } }
+.lc-fx-trophy { position: absolute; width: 120px; height: 120px; margin-top: -32vh; filter: drop-shadow(0 10px 30px rgba(245,158,11,.6)); animation: fxTrophy 3.6s cubic-bezier(.2,1.3,.4,1) forwards; }
+@keyframes fxTrophy { 0% { transform: translateY(40px) scale(.2) rotate(-20deg); opacity: 0; } 18% { transform: none; opacity: 1; } 30%, 80% { transform: translateY(-6px); } 100% { transform: translateY(-20px); opacity: 0; } }
+/* কনফেটি */
+.lc-fx-parts { position: absolute; width: 0; height: 0; }
+.lc-fx-parts i { position: absolute; left: 0; top: 0; opacity: 0; animation: fxPart 1.5s cubic-bezier(.15,.7,.3,1) var(--dl) forwards; }
+.fx-win .lc-fx-parts i { top: 0; animation: fxRain 2.6s linear var(--dl) forwards; }
+@keyframes fxPart { 0% { transform: translate(0, 0) rotate(0) scale(.4); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(var(--x), calc(var(--y) + 14vh)) rotate(var(--r)) scale(1); opacity: 0; } }
+@keyframes fxRain { 0% { transform: translate(var(--x), var(--y)) rotate(0); opacity: 1; } 100% { transform: translate(calc(var(--x) * 1.1), 70vh) rotate(var(--r)); opacity: .9; } }
+/* লেখা: ঝাঁকুনি দিয়ে বড়, চকচকে আলো বয়ে যায় */
+.lc-fx-t { position: relative; display: grid; justify-items: center; gap: 4px; animation: fxText 1.9s cubic-bezier(.2,1.4,.4,1) forwards; }
+.fx-six .lc-fx-t { animation-duration: 2.5s; } .fx-win .lc-fx-t { animation-duration: 3.6s; } .fx-out .lc-fx-t { animation-duration: 2s; }
+.lc-fx-t span { position: relative; font-size: 78px; font-weight: 900; line-height: 1.05; letter-spacing: 1px; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.25), 0 6px 0 var(--fxs, #137a3f), 0 14px 40px rgba(0,0,0,.5); }
+.lc-fx-t span::after { content: attr(data-t); position: absolute; inset: 0; color: transparent; background: linear-gradient(110deg, transparent 35%, rgba(255,255,255,.95) 50%, transparent 65%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; text-shadow: none; animation: fxShine 1.2s ease-in-out .35s; }
+.lc-fx-t small { font-size: 16px; font-weight: 800; color: #fff; letter-spacing: .5px; padding: 4px 14px; border-radius: 99px; background: rgba(0,0,0,.35); backdrop-filter: blur(4px); animation: qzIn .4s ease .25s both; }
+.fx-four .lc-fx-t span { --fxs: #137a3f; } .fx-six .lc-fx-t span { --fxs: #4e1f96; font-size: 96px; } .fx-out .lc-fx-t span { --fxs: #991b1b; } .fx-win .lc-fx-t span { --fxs: #92400e; font-size: 88px; color: #fef3c7; }
+.fx-win .lc-fx-t { margin-top: 10vh; }
+@keyframes fxShine { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+@keyframes fxText { 0% { transform: scale(.1) rotate(-12deg); opacity: 0; } 18% { transform: scale(1.18) rotate(3deg); opacity: 1; } 28% { transform: scale(.94) rotate(-1deg); } 38% { transform: scale(1); } 82% { opacity: 1; transform: scale(1.02); } 100% { transform: scale(1.1) translateY(-40px); opacity: 0; } }
+.fx-out .lc-fx-t { animation-name: fxTextOut; }
+@keyframes fxTextOut { 0% { transform: scale(2.6); opacity: 0; filter: blur(8px); } 14% { transform: scale(.92); opacity: 1; filter: none; } 20% { transform: scale(1.04) translateX(-6px); } 26% { transform: translateX(6px); } 32% { transform: none; } 82% { opacity: 1; } 100% { transform: translateY(30px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .lc-fx { display: none; } }
+/* মাইলস্টোন কার্ডের পেছনে ঘোরা আলো আর কনফেটি */
+.lc-cele::before { content: ""; position: absolute; width: 170vmax; height: 170vmax; left: 50%; top: 45%; margin: -85vmax 0 0 -85vmax; background: repeating-conic-gradient(rgba(255,255,255,.1) 0 7deg, transparent 7deg 20deg); -webkit-mask: radial-gradient(circle, #000 5%, transparent 50%); mask: radial-gradient(circle, #000 5%, transparent 50%); animation: fxRays 3.6s linear forwards; pointer-events: none; }
+.lc-cele-in { position: relative; overflow: hidden; }
+.lc-cele-in::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(255,255,255,.35) 50%, transparent 65%); background-size: 250% 100%; animation: fxShine 1.4s ease-in-out .5s; pointer-events: none; }
 
 /* হিরো (দল, টুর্নামেন্ট, খেলোয়াড়) */
 .lc-hero2 { margin: 6px 16px 0; padding: 18px 16px; border-radius: 22px; display: flex; align-items: center; gap: 16px; color: #fff;
@@ -2658,7 +2710,7 @@ img.lc-pic { display: block; }
 [data-theme="dark"] .lc-offline { background: #3a2a10; color: #ffd28a; }
 .lc-topbar .lc-snd + .lc-snd { margin-left: 2px; }
 .lc-snd svg circle { fill: none; }
-.lc-cele { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: radial-gradient(circle at 50% 45%, rgba(0,0,0,.35), rgba(0,0,0,.7)); animation: fade .25s ease; padding: 16px; }
+.lc-cele { position: fixed; inset: 0; z-index: 90; overflow: hidden; display: grid; place-items: center; background: radial-gradient(circle at 50% 45%, rgba(0,0,0,.35), rgba(0,0,0,.7)); animation: fade .25s ease; padding: 16px; }
 .lc-cele-in { display: grid; justify-items: center; gap: 6px; padding: 26px 30px; border-radius: 26px; color: #fff; text-align: center; background: linear-gradient(150deg, #0f7a45, #0a4f2d); box-shadow: 0 20px 60px rgba(0,0,0,.4); animation: qzPop .55s cubic-bezier(.2,1.4,.4,1) both; max-width: 320px; }
 .lc-cele.k-ton .lc-cele-in, .lc-cele.k-hat .lc-cele-in { background: linear-gradient(150deg, #b8860b, #7a4f00); }
 .lc-cele.k-five .lc-cele-in { background: linear-gradient(150deg, #6a1b9a, #3b0d5c); }
@@ -2719,3 +2771,10 @@ img.lc-pic { display: block; }
 .mv-part > b { font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; } .mv-part > b small { font-weight: 600; color: var(--muted); font-size: 11px; }
 .mv-shot { display: grid; gap: 6px; }
 .mv-zone-now { text-align: center; font-weight: 800; color: var(--green); margin: 4px 0 0; }
+
+.lc-cele > * { grid-area: 1 / 1; }
+.lc-cele .lc-fx-parts i { animation: fxPart 1.8s cubic-bezier(.15,.7,.3,1) var(--dl) forwards; }
+.lc-fx::before { content: ""; position: absolute; inset: 0; background: rgba(3,10,7,.6); backdrop-filter: blur(2px); animation: fxDim var(--d, 1.9s) ease forwards; }
+.fx-six { --d: 2.5s; } .fx-out { --d: 2s; } .fx-win { --d: 3.6s; }
+@keyframes fxDim { 0% { opacity: 0; } 10% { opacity: 1; } 78% { opacity: 1; } 100% { opacity: 0; } }
+.lc-fx-stumps { width: 150px; height: 170px; }
