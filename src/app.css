@@ -2641,3 +2641,32 @@ img.lc-pic { display: block; }
 .lc-addxi { border-style: dashed; }
 .lc-addxi-box { display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: var(--card2); border: 1px dashed var(--line); }
 .lc-addxi-box small { font-size: 12px; font-weight: 700; }
+/* স্কোরিং: খেলার অবস্থা, ওভার শেষ, অফলাইন, উদযাপন, আউটের ধরন */
+.lc-pulse { display: grid; grid-template-columns: repeat(auto-fit, minmax(68px, 1fr)); gap: 6px; margin-top: 10px; }
+.lc-pulse-c { padding: 8px 6px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); text-align: center; display: grid; gap: 1px; animation: qzIn .3s ease both; }
+.lc-pulse-c small { font-size: 11px; font-weight: 700; color: var(--muted); }
+.lc-pulse-c b { font-size: 17px; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.lc-pulse-c em { font-style: normal; font-size: 10.5px; color: var(--muted); }
+.lc-pulse-c.hot b { color: var(--red); } .lc-pulse-c.ok b { color: var(--green); }
+.lc-ovsum { margin: -2px 0 12px; padding: 10px 12px; border-radius: 14px; background: linear-gradient(135deg, var(--greenDim), var(--card2)); border: 1px solid var(--line); animation: qzIn .35s ease both; }
+.lc-ovsum small { font-size: 12px; font-weight: 700; color: var(--muted); }
+.lc-ovsum-r { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; }
+.lc-ovsum-r .lc-over { flex-wrap: wrap; }
+.lc-ovsum-r b { font-size: 22px; white-space: nowrap; } .lc-ovsum-r b em { font-style: normal; font-size: 12px; font-weight: 600; color: var(--muted); }
+.lc-offline { margin: 10px 16px 0; padding: 10px 12px; border-radius: 12px; background: #fff4e0; color: #7a4a00; font-size: 13px; font-weight: 600; display: flex; gap: 8px; align-items: center; }
+.lc-offline i { width: 8px; height: 8px; border-radius: 50%; background: #f29900; flex: none; animation: lvp 1.2s infinite; }
+[data-theme="dark"] .lc-offline { background: #3a2a10; color: #ffd28a; }
+.lc-topbar .lc-snd + .lc-snd { margin-left: 2px; }
+.lc-snd svg circle { fill: none; }
+.lc-cele { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: radial-gradient(circle at 50% 45%, rgba(0,0,0,.35), rgba(0,0,0,.7)); animation: fade .25s ease; padding: 16px; }
+.lc-cele-in { display: grid; justify-items: center; gap: 6px; padding: 26px 30px; border-radius: 26px; color: #fff; text-align: center; background: linear-gradient(150deg, #0f7a45, #0a4f2d); box-shadow: 0 20px 60px rgba(0,0,0,.4); animation: qzPop .55s cubic-bezier(.2,1.4,.4,1) both; max-width: 320px; }
+.lc-cele.k-ton .lc-cele-in, .lc-cele.k-hat .lc-cele-in { background: linear-gradient(150deg, #b8860b, #7a4f00); }
+.lc-cele.k-five .lc-cele-in { background: linear-gradient(150deg, #6a1b9a, #3b0d5c); }
+.lc-cele-in b { font-size: 34px; letter-spacing: -.5px; line-height: 1.1; margin-top: 6px; }
+.lc-cele-in span { font-size: 18px; font-weight: 700; } .lc-cele-in small { font-size: 13px; opacity: .85; }
+.lc-cele-in > :first-child { border: 3px solid rgba(255,255,255,.85); border-radius: 50%; }
+.lc-wk-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.lc-wk-b { min-height: 52px; border-radius: 14px; background: var(--card2); border: 1px solid var(--line); font-size: 15px; font-weight: 700; padding: 6px; transition: transform .08s; }
+.lc-wk-b:active { transform: scale(.96); }
+.lc-wk-b.on { background: var(--red); color: #fff; border-color: transparent; }
+.lc-wk-b.more { color: var(--muted); border-style: dashed; }

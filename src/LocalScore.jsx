@@ -2,14 +2,19 @@
 //  লোকাল ক্রিকেট: নতুন ম্যাচ খোলা (দল → নিয়ম → টস → একাদশ) আর মাঠ থেকে বল-বাই-বল স্কোর তোলা
 //  প্রতিটা বল lc_balls-এ এক সারি; হিসাব cricket.js-এর compute() থেকে। আগের বল মুছলে সব নিজে থেকে ঠিক হয়।
 // ═══════════════════════════════════════════════════════════════
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { sb, Loading } from "./App.jsx";
 import { compute, summaryOf, resultText, battingSide, settingsOf, W_BN, bowlerCap, ballLabel } from "./cricket.js";
 import { lc, lgo, useL, nameMap, sideName, RulesForm, ballCls, PersonPicker, Pic, useFx, FxOverlay, SoundBtn } from "./Local.jsx";
 import { fxOf, play } from "./lcFx.js";
 
 const okr = ({ data, error }) => { if (error) throw error; return data; };
-const buzz = () => { try { navigator.vibrate?.(12); } catch { /* ignore */ } };
+const buzz = (p = 12) => { try { navigator.vibrate?.(p); } catch { /* ignore */ } };
+// নেট না থাকলে বল ফোনে জমা থাকে, নেট ফিরলে নিজে থেকে সার্ভারে যায় (মাঠে নেট প্রায়ই যায়)
+const qKey = (id) => `kk_lc_q_${id}`;
+const readQ = (id) => { try { return JSON.parse(localStorage.getItem(qKey(id)) || "[]"); } catch { return []; } };
+const writeQ = (id, q) => { try { if (q.length) localStorage.setItem(qKey(id), JSON.stringify(q)); else localStorage.removeItem(qKey(id)); } catch { /* ignore */ } };
+const isNet = (e) => (typeof navigator !== "undefined" && navigator.onLine === false) || !e?.code || /fetch|network|timeout|load failed/i.test(e?.message || "");
 
 function Head({ title, back }) {
   return (
@@ -285,14 +290,57 @@ export function ScorePage({ id, user, goProfile, toast }) {
   const [fx, fire] = useFx();
   const [foSkip, setFoSkip] = useState(false);
   const [guide, setGuide] = useState(() => { try { return !localStorage.getItem("kk_lc_guide"); } catch { return false; } });
+  const [pend, setPend] = useState(() => readQ(id).length);
+  const [cele, setCele] = useState(null);
+  const flushing = useRef(false);
+  const mRef = useRef(null);
   const load = async () => {
     const [mm, bb] = await Promise.all([lc.match(id), lc.balls(id)]);
-    setM(mm || false); setBalls(bb || []);
+    // ফোনে জমা থাকা বল (আগের বার নেট ছিল না) সার্ভারের বলের পরে জুড়ে দেওয়া
+    const max = (bb || []).at(-1)?.seq || 0;
+    const q = readQ(id).filter((r) => r.seq > max);
+    writeQ(id, q); setPend(q.length);
+    setM(mm || false); setBalls([...(bb || []), ...q.map((r) => ({ ...r, pending: true }))]);
     if (mm) lc.players([...(mm.xi?.a || []), ...(mm.xi?.b || [])]).then((ps) => setNames(nameMap(ps)));
   };
   useEffect(() => { load().catch(() => setM(false)); if (user) lc.can("match", id).then(setCan); else setCan(false); }, [id, user?.id]);
   // অন্য স্কোরারের বল (একাধিক ফোনে স্কোর তুললে) আর ফোনে ফিরে এলে নতুন করে
-  useEffect(() => { const f = () => { if (!document.hidden && !busy) lc.balls(id).then(setBalls).catch(() => {}); }; document.addEventListener("visibilitychange", f); return () => document.removeEventListener("visibilitychange", f); }, [id, busy]);
+  useEffect(() => { const f = () => { if (!document.hidden && !busy && !readQ(id).length) lc.balls(id).then(setBalls).catch(() => {}); }; document.addEventListener("visibilitychange", f); return () => document.removeEventListener("visibilitychange", f); }, [id, busy]);
+  // স্কোর তোলার সময় স্ক্রিন বন্ধ হবে না
+  useEffect(() => {
+    let lock = null;
+    const get = () => { if (!document.hidden && navigator.wakeLock) navigator.wakeLock.request("screen").then((l) => { lock = l; }).catch(() => {}); };
+    get(); document.addEventListener("visibilitychange", get);
+    return () => { document.removeEventListener("visibilitychange", get); lock?.release?.().catch(() => {}); };
+  }, []);
+  mRef.current = m;
+  // জমা বল পাঠানো: নেট ফিরলে, আর জমা থাকলে প্রতি ৮ সেকেন্ডে
+  async function flush() {
+    if (flushing.current) return;
+    let q = readQ(id);
+    if (!q.length) return;
+    flushing.current = true;
+    while (q.length) {
+      const r = q[0];
+      const { error } = await sb.from("lc_balls").insert({ match_id: id, seq: r.seq, data: r.data });
+      if (error && error.code !== "23505") break;
+      q = q.slice(1); writeQ(id, q); setPend(q.length);
+      setBalls((bs) => (bs || []).map((b) => (b.seq === r.seq ? { seq: b.seq, data: b.data } : b)));
+    }
+    flushing.current = false;
+    if (!q.length) {
+      toast(L("নেট ফিরেছে, সব বল সেভ হয়েছে", "Back online, all balls saved"), 2600);
+      const fresh = await lc.balls(id).catch(() => null);
+      if (fresh && mRef.current) { setBalls(fresh); const ns2 = compute(mRef.current, fresh); sb.from("lc_matches").update({ summary: { ...summaryOf(mRef.current, ns2) }, status: ns2.cur.over ? "done" : "live", result: ns2.result || null, updated_at: new Date().toISOString() }).eq("id", id).then(() => {}, () => {}); }
+    }
+  }
+  useEffect(() => {
+    const on = () => flush();
+    window.addEventListener("online", on);
+    const t = setInterval(() => { if (readQ(id).length) flush(); }, 8000);
+    flush();
+    return () => { window.removeEventListener("online", on); clearInterval(t); };
+  }, [id]);
   const st = useMemo(() => (m && balls ? compute(m, balls) : null), [m, balls]);
   if (m === null || can === null || !st) return <Loading />;
   if (!m) return <div className="sec"><div className="card empty">{L("ম্যাচটি পাওয়া যায়নি", "Match not found")}</div></div>;
@@ -333,20 +381,52 @@ export function ScorePage({ id, user, goProfile, toast }) {
   }
   async function push(data) {
     if (busy) return;
-    buzz();
     const seq = (balls[balls.length - 1]?.seq || 0) + 1;
     const row = { seq, data: { i, ...data } };
     const next = [...balls, row];
     setBalls(next); setSel({}); setSheet(null); setBusy(true);
     const k = fxOf(row.data);
+    buzz(k === "six" || k === "out" ? [20, 40, 30] : k === "four" ? [15, 30, 15] : 12);
     if (k) fire(k);
-    if (compute(m, next).cur.over) setTimeout(() => fire("win"), 900);
+    const after = compute(m, next);
+    if (after.cur.over) setTimeout(() => fire("win"), 900);
+    else milestone(row.data, after);
+    // আগে থেকে বল জমা থাকলে এটাও লাইনে (ক্রম ঠিক রাখতে)
+    if (readQ(id).length) { const q = [...readQ(id), row]; writeQ(id, q); setPend(q.length); setBalls(next.map((b) => (b.seq === seq ? { ...b, pending: true } : b))); setBusy(false); return; }
     const { error } = await sb.from("lc_balls").insert({ match_id: id, seq, data: row.data });
-    if (error) {
-      toast(L("সেভ হয়নি। নেট দেখে আবার চেষ্টা করুন।", "Not saved. Check the connection and retry."), 3500);
+    if (error && isNet(error)) {
+      const q = [...readQ(id), row]; writeQ(id, q); setPend(q.length);
+      setBalls(next.map((b) => (b.seq === seq ? { ...b, pending: true } : b)));
+    } else if (error) {
+      toast(L("সেভ হয়নি। আবার চেষ্টা করুন।", "Not saved. Please retry."), 3500);
       setBalls(await lc.balls(id).catch(() => balls));
     } else saveSummary(next).catch(() => {});
     setBusy(false);
+  }
+  // ফিফটি, সেঞ্চুরি, হ্যাটট্রিক, পাঁচ উইকেট: বড় করে উদযাপন
+  function milestone(d, after) {
+    if (d.t !== "b") return;
+    const inn2 = after.inns[(d.i || 1) - 1];
+    const prev = inn?.batters.find((x) => x.id === d.bat)?.r || 0;
+    const now = inn2?.batters.find((x) => x.id === d.bat)?.r || 0;
+    let c = null;
+    for (const n of [200, 150, 100, 50]) if (prev < n && now >= n) { c = { k: n >= 100 ? "ton" : "fifty", n, t: n >= 100 ? L(`${N(n)}! সেঞ্চুরি`, `${n}! Century`) : L("ফিফটি!", "Fifty!"), who: d.bat, sub: L(`${N(now)} রান`, `${now} runs`) }; break; }
+    if (!c && d.w && d.w.k !== "runout" && d.w.k !== "retiredout" && d.w.k !== "obstruct" && d.w.k !== "timedout") {
+      const bwN = inn2?.bowlers.find((x) => x.id === d.bowl)?.w || 0;
+      const mine = (balls || []).concat([{ data: d }]).filter((b) => b.data?.t === "b" && (b.data.i || 1) === (d.i || 1) && b.data.bowl === d.bowl && !(b.data.x === "wd" && !b.data.w)).slice(-3);
+      const hat = mine.length === 3 && mine.every((b) => b.data.w && !["runout", "retiredout", "obstruct", "timedout"].includes(b.data.w.k));
+      if (hat) c = { k: "hat", t: L("হ্যাটট্রিক!", "Hat-trick!"), who: d.bowl, sub: L("টানা তিন বলে তিন উইকেট", "Three in three") };
+      else if (bwN === 5) c = { k: "five", t: L("পাঁচ উইকেট!", "Five-for!"), who: d.bowl, sub: L("এক ইনিংসে পাঁচ উইকেট", "Five in an innings") };
+    }
+    if (c) { setTimeout(() => { setCele({ ...c, at: Date.now() }); play("win"); buzz([30, 60, 30, 60, 30]); }, 700); setTimeout(() => setCele((x) => (x && Date.now() - x.at > 2800 ? null : x)), 3700); }
+  }
+  // লাইভ স্কোরের লিংক শেয়ার (দর্শকেরা সরাসরি দেখতে পারবেন)
+  async function shareLive() {
+    const url = `https://khelakokhon.com/local/m/${id}`;
+    const ii = st.inns[st.inns.length - 1];
+    const text = `${sideName(m, "a")} ${L("বনাম", "vs")} ${sideName(m, "b")}` + (ii ? ` | ${sideName(m, ii.bat)} ${ii.runs}/${ii.wkts} (${ii.oversTxt})` : "") + L(" | লাইভ দেখুন", " | Watch live");
+    try { if (navigator.share) { await navigator.share({ title: text, text, url }); return; } } catch { return; }
+    try { await navigator.clipboard.writeText(`${text}\n${url}`); toast(L("লিংক কপি হয়েছে", "Link copied")); } catch { toast(url, 4000); }
   }
   const ball = (ev) => push({ t: "b", bat: striker, ns: ns || null, bowl: bowler, r: 0, ...ev });
   async function undo() {
@@ -356,6 +436,7 @@ export function ScorePage({ id, user, goProfile, toast }) {
     const next = balls.slice(0, -1);
     setBalls(next); setSel({}); setBusy(true);
     play("undo");
+    if (last.pending) { const q = readQ(id).filter((r) => r.seq !== last.seq); writeQ(id, q); setPend(q.length); toast(L("শেষ বলটা মুছে ফেলা হলো", "Removed the last ball"), 2200); setBusy(false); return; }
     // কী মুছল, সেটা জানানো (ভুল করে মুছলে বোঝা যায়)
     const d = last.data || {};
     const what = d.t === "b" ? `${ballLabel(d, st.S) === "0" ? L("ডট বল", "dot ball") : ballLabel(d, st.S)}${d.bat ? ` · ${nm(d.bat)}` : ""}`
@@ -370,6 +451,7 @@ export function ScorePage({ id, user, goProfile, toast }) {
   // আগের কোনো বল ঠিক করা (খেলোয়াড় আর আউট আগের মতো থাকে, শুধু রান/অতিরিক্ত বদলায়); null = মুছে ফেলা
   async function fixBall(row, patch) {
     if (busy) return;
+    if (readQ(id).length) { toast(L("নেট ফিরলে আগের বল ঠিক করা যাবে", "Fix earlier balls once back online"), 3000); return; }
     setBusy(true); setSheet(null);
     const next = patch === null ? balls.filter((b) => b.seq !== row.seq) : balls.map((b) => (b.seq === row.seq ? { ...b, data: { ...b.data, ...patch } } : b));
     setBalls(next);
@@ -426,7 +508,13 @@ export function ScorePage({ id, user, goProfile, toast }) {
       title: L("এই ওভার বল করবেন কে?", "Who bowls this over?"),
       list: bowlXI.filter((p) => !(cur.needBowler && p === cur.lastBowler && inn && inn.legal % st.S.bpo === 0 && inn.legal > 0) && !(cap && usedOv(p) >= cap)),
       note: cap ? L(`প্রত্যেকে সর্বোচ্চ ${N(cap)} ওভার`, `Max ${cap} overs each`) : null,
-      sub: (p) => (cap ? L(`${N(Math.max(0, cap - Math.ceil(usedOv(p))))} ওভার বাকি`, `${Math.max(0, cap - Math.ceil(usedOv(p)))} left`) : null),
+      sub: (p) => {
+        const b = inn?.bowlers.find((x) => x.id === p);
+        const fig = b?.legal || b?.r ? `${N(b.w)}-${N(b.r)} (${N(b.oversTxt)})` : null;
+        const left = cap ? L(`${N(Math.max(0, cap - Math.ceil(usedOv(p))))} ওভার বাকি`, `${Math.max(0, cap - Math.ceil(usedOv(p)))} left`) : null;
+        return [fig, left].filter(Boolean).join(" · ") || null;
+      },
+      over: cur.needBowler && inn?.legal > 0 && inn.legal % st.S.bpo === 0 && inn.overs.length ? { balls: inn.overs[inn.overs.length - 1] || [], runs: inn.overTot[inn.overTot.length - 1] || 0, n: inn.overs.length, by: cur.lastBowler } : null,
       set: (p) => setSel({ ...sel, bowler: p }),
     };
   }
@@ -435,7 +523,10 @@ export function ScorePage({ id, user, goProfile, toast }) {
   return (
     <>
       <FxOverlay fx={fx} />
-      <div className="lc-topbar"><button className="lc-back" onClick={() => lgo(`/local/m/${id}`)} aria-label="back">←</button><span className="lc-topbar-t">{sideName(m, "a")} {L("বনাম", "vs")} {sideName(m, "b")}</span><SoundBtn /></div>
+      <div className="lc-topbar"><button className="lc-back" onClick={() => lgo(`/local/m/${id}`)} aria-label="back">←</button><span className="lc-topbar-t">{sideName(m, "a")} {L("বনাম", "vs")} {sideName(m, "b")}</span>
+        <button className="lc-snd" onClick={shareLive} aria-label={L("লাইভ লিংক শেয়ার", "Share live link")}><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></svg></button><SoundBtn /></div>
+      {pend > 0 && <div className="lc-offline"><i />{L(`নেট নেই। ${N(pend)}টি বল ফোনে জমা আছে, নেট ফিরলে নিজে থেকে সেভ হবে।`, `Offline. ${pend} ball${pend > 1 ? "s" : ""} saved on this phone, will sync automatically.`)}</div>}
+      {cele && <div key={cele.at} className={"lc-cele k-" + cele.k} onClick={() => setCele(null)}><div className="lc-cele-in"><Pic kind="player" id={cele.who} name={nm(cele.who)} size={72} /><b>{cele.t}</b><span>{nm(cele.who)}</span><small>{cele.sub}</small></div></div>}
       <div className="lc-board lc-board-score">
         <div className="lc-board-k"><span className="lc-pill live">{L("স্কোর তুলছেন", "SCORING")}</span>{cur.test && <span className="lc-pill">{L(`দিন ${N(cur.day || 1)}`, `DAY ${cur.day || 1}`)}</span>}<span>{cur.test ? L(`${N(i)} নং ইনিংস`, `Innings ${i}`) : i === 1 ? L("প্রথম ইনিংস", "1st innings") : L("দ্বিতীয় ইনিংস", "2nd innings")}</span></div>
         <div className="lc-sc-main">
@@ -472,6 +563,7 @@ export function ScorePage({ id, user, goProfile, toast }) {
             </div>
           )}
           <div className="lc-over lc-over-big">{(cur.overBalls || []).map((x, k) => <i key={k} className={ballCls(x)}>{x === "0" ? "•" : x}</i>)}{Array.from({ length: Math.max(0, st.S.bpo - (cur.overBalls || []).filter((x) => !/wd|nb/.test(x)).length) }).map((_, k) => <i key={"e" + k} className="empty" />)}</div>
+          {inn?.legal > 0 && <Pulse inn={inn} cur={cur} S={st.S} i={i} st={st} />}
           {balls.some((b) => b.data?.t === "b" && (b.data.i || 1) === i) && <button className="link lc-fixl" onClick={() => setSheet("fix")}>{L("আগের কোনো বল ভুল হয়েছে? ঠিক করুন", "Fix an earlier ball")}</button>}
         </div>
       </div>
@@ -487,6 +579,12 @@ export function ScorePage({ id, user, goProfile, toast }) {
       {pick ? (
         <div className="sec">
           <div className="card lc-pad">
+            {pick.over && (
+              <div className="lc-ovsum">
+                <small>{L(`${N(pick.over.n)} নং ওভার শেষ`, `End of over ${pick.over.n}`)}{pick.over.by ? ` · ${nm(pick.over.by)}` : ""}</small>
+                <div className="lc-ovsum-r"><div className="lc-over">{pick.over.balls.map((x, k) => <i key={k} className={ballCls(x)}>{x === "0" ? "•" : x}</i>)}</div><b>{N(pick.over.runs)}<em>{L(" রান", " runs")}</em></b></div>
+              </div>
+            )}
             <b>{pick.title}</b>
             {pick.note && <p className="muted lc-note">{pick.note}</p>}
             <div className="lc-xi lc-xi-ph">{pick.list.map((p) => <button key={p} className="lc-xi-p" onClick={() => pick.set(p)}><Pic kind="player" id={p} name={nm(p)} size={28} /><span className="lc-xi-t">{nm(p)}{pick.sub?.(p) && <small className="muted">{pick.sub(p)}</small>}</span></button>)}</div>
@@ -519,6 +617,22 @@ export function ScorePage({ id, user, goProfile, toast }) {
   );
 }
 
+// ── খেলার অবস্থা এক নজরে: জুটি, রান রেট, দরকারি রান রেট, সম্ভাব্য স্কোর ──
+function Pulse({ inn, cur, S, i }) {
+  const { L, N } = useL();
+  const part = inn.parts?.[inn.parts.length - 1];
+  const crr = inn.legal ? (inn.runs * S.bpo) / inn.legal : 0;
+  const maxOv = cur.maxOv || S.overs;
+  const items = [];
+  if (part) items.push([L("জুটি", "P'ship"), `${N(part.runs)}`, L(`${N(part.balls)} বলে`, `${part.balls} b`)]);
+  items.push([L("রান রেট", "CRR"), N(crr.toFixed(2))]);
+  if (cur.need != null && cur.ballsLeft > 0 && !cur.test) items.push([L("দরকার", "RRR"), N(((cur.need * S.bpo) / cur.ballsLeft).toFixed(2)), null, (cur.need * S.bpo) / cur.ballsLeft > crr + 1.5 ? "hot" : "ok"]);
+  else if (i === 1 && maxOv && !cur.test) items.push([L("সম্ভাব্য", "Proj."), N(Math.round(inn.runs + (crr * Math.max(0, maxOv * S.bpo - inn.legal)) / S.bpo))]);
+  const lastW = inn.fow?.[inn.fow.length - 1];
+  if (lastW) items.push([L("শেষ উইকেট", "Last wkt"), `${N(lastW.r)}/${N(lastW.w)}`, L(`${N(lastW.over)} ওভারে`, `${lastW.over} ov`)]);
+  return <div className="lc-pulse">{items.map(([k, v, s2, tone]) => <div key={k} className={"lc-pulse-c" + (tone ? " " + tone : "")}><small>{k}</small><b>{v}</b>{s2 && <em>{s2}</em>}</div>)}</div>;
+}
+
 // ── অতিরিক্ত রান, আউট আর অন্যান্য ──
 function ScoreSheet({ kind, setKind, onClose, ball, push, nm, striker, ns, bowler, bowlXI, S, i, inn, cur, balls, fixBall, changeBowler, abandon, fieldTeam, addFielder, toast }) {
   const { L, N } = useL();
@@ -532,6 +646,7 @@ function ScoreSheet({ kind, setKind, onClose, ball, push, nm, striker, ns, bowle
   const [who, setWho] = useState(striker);
   const [ran, setRan] = useState(0);
   const [confirm, setConfirm] = useState(null);
+  const [allK, setAllK] = useState(false);
   const Row = ({ opts, onPick, fmt }) => <div className="lc-xi">{opts.map((o) => <button key={o} className="lc-xi-p" onClick={() => onPick(o)}>{fmt ? fmt(o) : N(o)}</button>)}</div>;
   let body;
   if (kind === "wd") body = <><b>{L(`ওয়াইড (${N(S.wd)} রান)। সাথে দৌড়ে বা বাউন্ডারিতে আরও কত?`, `Wide. Extra runs?`)}</b><p className="muted lc-note">{L("ব্যাটারের নাগালের বাইরে দিয়ে যাওয়া বল। বলটা আবার করতে হয়।", "A ball out of the batter's reach; it's bowled again.")}</p><Row opts={[0, 1, 2, 3, 4]} onPick={(n) => ball({ x: "wd", xr: n })} /></>;
@@ -555,7 +670,8 @@ function ScoreSheet({ kind, setKind, onClose, ball, push, nm, striker, ns, bowle
         <b>{L("বলটা কেমন ছিল?", "What kind of ball?")}</b>
         <div className="lc-seg3">{[["legal", L("সাধারণ বল", "Legal")], ["wd", L("ওয়াইড", "Wide")], ["nb", L("নো-বল", "No-ball")]].map(([k, l]) => <button key={k} className={on === k ? "on" : ""} onClick={() => { setOn(k); setWk(null); setF(null); }}>{l}</button>)}</div>
         <b className="lc-mt">{L("কীভাবে আউট?", "How out?")}</b>
-        <div className="lc-xi">{kinds.map((k) => <button key={k} className={"lc-xi-p" + (wk === k ? " on" : "")} onClick={() => { setWk(k); setF(null); }}>{W_BN[k] && L(W_BN[k], k)}</button>)}</div>
+        <div className="lc-wk-grid">{kinds.slice(0, on === "legal" && !allK ? 5 : 99).map((k) => <button key={k} className={"lc-wk-b" + (wk === k ? " on" : "")} onClick={() => { setWk(k); setF(null); buzz(); }}>{W_BN[k] && L(W_BN[k], k)}</button>)}
+          {on === "legal" && !allK && <button className="lc-wk-b more" onClick={() => setAllK(true)}>{L("অন্যান্য", "Other")}</button>}</div>
         {needWho && ns && (
           <><b className="lc-mt">{L("কে আউট?", "Who is out?")}</b>
             <div className="lc-xi">{[striker, ns].map((p) => <button key={p} className={"lc-xi-p" + (who === p ? " on" : "")} onClick={() => setWho(p)}>{nm(p)}</button>)}</div></>
