@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { sb, Loading } from "./App.jsx";
 import { compute, summaryOf, resultText, battingSide, settingsOf, W_BN, bowlerCap, ballLabel } from "./cricket.js";
-import { lc, lgo, useL, nameMap, sideName, RulesForm, ballCls, PersonPicker, Pic, useFx, FxOverlay, SoundBtn } from "./Local.jsx";
+import { lc, lgo, useL, nameMap, sideName, RulesForm, ballCls, PersonPicker, Pic, useFx, FxOverlay, SoundBtn, Confetti } from "./Local.jsx";
 import { fxOf, play } from "./lcFx.js";
 import { ShotPicker } from "./matchViz.jsx";
 
@@ -429,7 +429,7 @@ export function ScorePage({ id, user, goProfile, toast }) {
       if (hat) c = { k: "hat", t: L("হ্যাটট্রিক!", "Hat-trick!"), who: d.bowl, sub: L("টানা তিন বলে তিন উইকেট", "Three in three") };
       else if (bwN === 5) c = { k: "five", t: L("পাঁচ উইকেট!", "Five-for!"), who: d.bowl, sub: L("এক ইনিংসে পাঁচ উইকেট", "Five in an innings") };
     }
-    if (c) { setTimeout(() => { setCele({ ...c, at: Date.now() }); play("win"); buzz([30, 60, 30, 60, 30]); }, 700); setTimeout(() => setCele((x) => (x && Date.now() - x.at > 2800 ? null : x)), 3700); }
+    if (c) { setTimeout(() => { setCele({ ...c, at: Date.now() }); play("milestone"); buzz([30, 60, 30, 60, 30]); }, 700); setTimeout(() => setCele((x) => (x && Date.now() - x.at > 2800 ? null : x)), 3700); }
   }
   // লাইভ স্কোরের লিংক শেয়ার (দর্শকেরা সরাসরি দেখতে পারবেন)
   async function shareLive() {
@@ -537,7 +537,7 @@ export function ScorePage({ id, user, goProfile, toast }) {
       <div className="lc-topbar"><button className="lc-back" onClick={() => lgo(`/local/m/${id}`)} aria-label="back">←</button><span className="lc-topbar-t">{sideName(m, "a")} {L("বনাম", "vs")} {sideName(m, "b")}</span>
         <button className="lc-snd" onClick={shareLive} aria-label={L("লাইভ লিংক শেয়ার", "Share live link")}><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></svg></button><SoundBtn /></div>
       {pend > 0 && <div className="lc-offline"><i />{L(`নেট নেই। ${N(pend)}টি বল ফোনে জমা আছে, নেট ফিরলে নিজে থেকে সেভ হবে।`, `Offline. ${pend} ball${pend > 1 ? "s" : ""} saved on this phone, will sync automatically.`)}</div>}
-      {cele && <div key={cele.at} className={"lc-cele k-" + cele.k} onClick={() => setCele(null)}><div className="lc-cele-in"><Pic kind="player" id={cele.who} name={nm(cele.who)} size={72} /><b>{cele.t}</b><span>{nm(cele.who)}</span><small>{cele.sub}</small></div></div>}
+      {cele && <div key={cele.at} className={"lc-cele k-" + cele.k} onClick={() => setCele(null)}><Confetti k={cele.at} kind="six" /><div className="lc-cele-in"><Pic kind="player" id={cele.who} name={nm(cele.who)} size={72} /><b>{cele.t}</b><span>{nm(cele.who)}</span><small>{cele.sub}</small></div></div>}
       <div className="lc-board lc-board-score">
         <div className="lc-board-k"><span className="lc-pill live">{L("স্কোর তুলছেন", "SCORING")}</span>{cur.test && <span className="lc-pill">{L(`দিন ${N(cur.day || 1)}`, `DAY ${cur.day || 1}`)}</span>}<span>{cur.test ? L(`${N(i)} নং ইনিংস`, `Innings ${i}`) : i === 1 ? L("প্রথম ইনিংস", "1st innings") : L("দ্বিতীয় ইনিংস", "2nd innings")}</span></div>
         <div className="lc-sc-main">

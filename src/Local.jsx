@@ -201,23 +201,64 @@ export function PicEdit({ kind, id, name, size = 72, toast }) {
 }
 
 // ── বড় মুহূর্ত: চার, ছক্কা, আউট (পর্দাজুড়ে ঝলক + শব্দ) ──
+const FX_MS = { four: 1900, six: 2500, out: 2000, win: 3600 };
 export function useFx() {
   const [fx, setFx] = useState(null);
   const fire = (kind) => {
     if (!kind) return;
     play(kind);
-    if (kind === "four" || kind === "six" || kind === "out" || kind === "win") { setFx({ kind, k: Date.now() }); setTimeout(() => setFx((x) => (x && Date.now() - x.k >= 1500 ? null : x)), 1600); }
+    if (!FX_MS[kind]) return;
+    const k = Date.now();
+    setFx({ kind, k });
+    setTimeout(() => setFx((x) => (x && x.k === k ? null : x)), FX_MS[kind]);
+    // ছক্কা, আউট আর জয়ে পর্দা কেঁপে ওঠে
+    if (kind !== "four" && !matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      const amp = kind === "six" ? 7 : kind === "out" ? 9 : 5;
+      document.getElementById("root")?.animate?.([0, 1, 2, 3, 4, 5, 6].map((i) => ({ transform: i === 6 ? "none" : `translate(${(i % 2 ? -1 : 1) * amp * (1 - i / 6)}px, ${(i % 3 - 1) * amp * 0.5 * (1 - i / 6)}px)` })), { duration: 420, delay: kind === "out" ? 60 : 120, easing: "ease-out" });
+    }
   };
   return [fx, fire];
 }
+// কনফেটি/ঝলকের কণা: প্রতিবার নতুন এলোমেলো
+const FX_COL = { four: ["#22c55e", "#facc15", "#ffffff", "#16a34a"], six: ["#a855f7", "#facc15", "#f472b6", "#ffffff", "#38bdf8"], out: ["#ef4444", "#ffffff", "#fca5a5", "#7f1d1d"], win: ["#facc15", "#f59e0b", "#ffffff", "#22c55e", "#ef4444", "#38bdf8", "#a855f7"] };
+function fxParts(kind) {
+  const n = kind === "win" ? 70 : kind === "six" ? 56 : kind === "four" ? 40 : 30, col = FX_COL[kind];
+  return Array.from({ length: n }, (_, i) => {
+    const a = Math.random() * Math.PI * 2, d = 30 + Math.random() * 45;
+    return { x: kind === "win" ? `${Math.random() * 100 - 50}vw` : `${Math.cos(a) * d}vmin`, y: kind === "win" ? `${-60 - Math.random() * 40}vh` : `${Math.sin(a) * d}vmin`, r: `${Math.random() * 720 - 360}deg`, dl: `${(kind === "win" ? Math.random() * 1.2 : Math.random() * 0.15) + (kind === "out" ? 0.15 : 0.05)}s`, c: col[i % col.length], w: 6 + Math.random() * 8, h: kind === "out" ? 4 + Math.random() * 10 : 4 + Math.random() * 6, rd: i % 3 === 0 ? "50%" : "2px" };
+  });
+}
+export function Confetti({ k, kind = "six" }) {
+  const parts = useMemo(() => fxParts(kind), [k]);
+  return <div className="lc-fx-parts">{parts.map((p, i) => <i key={i} style={{ "--x": p.x, "--y": p.y, "--r": p.r, "--dl": p.dl, background: p.c, width: p.w, height: p.h, borderRadius: p.rd }} />)}</div>;
+}
 export function FxOverlay({ fx }) {
   const { L } = useL();
+  const parts = useMemo(() => (fx ? fxParts(fx.kind) : []), [fx?.k]);
   if (!fx) return null;
-  const t = { four: L("চার!", "FOUR!"), six: L("ছক্কা!", "SIX!"), out: L("আউট!", "OUT!"), win: L("জয়!", "WIN!") }[fx.kind];
+  const k = fx.kind;
+  const t = { four: L("চার!", "FOUR!"), six: L("ছক্কা!", "SIX!"), out: L("আউট!", "OUT!"), win: L("জয়!", "WIN!") }[k];
+  const sub = { four: L("সোজা বাউন্ডারিতে", "to the rope"), six: L("মাঠের বাইরে!", "out of the park!"), out: L("উইকেট পড়ল", "wicket falls"), win: L("ম্যাচ শেষ", "match over") }[k];
   return (
-    <div key={fx.k} className={"lc-fx fx-" + fx.kind} aria-hidden="true">
+    <div key={fx.k} className={"lc-fx fx-" + k} aria-hidden="true">
+      <div className="lc-fx-flash" />
+      {(k === "six" || k === "win") && <div className="lc-fx-rays" />}
       <div className="lc-fx-burst" />
-      <div className="lc-fx-t">{t}</div>
+      <div className="lc-fx-ring" /><div className="lc-fx-ring r2" />
+      {k === "four" && <div className="lc-fx-ball b4"><i /></div>}
+      {k === "six" && <div className="lc-fx-ball b6"><i /></div>}
+      {k === "out" && (
+        <svg className="lc-fx-stumps" viewBox="0 0 120 140">
+          <g className="st s1"><rect x="22" y="30" width="10" height="105" rx="4" /></g>
+          <g className="st s2"><rect x="55" y="30" width="10" height="105" rx="4" /></g>
+          <g className="st s3"><rect x="88" y="30" width="10" height="105" rx="4" /></g>
+          <rect className="bail b1" x="24" y="22" width="36" height="7" rx="3.5" />
+          <rect className="bail b2" x="60" y="22" width="36" height="7" rx="3.5" />
+        </svg>
+      )}
+      {k === "win" && <svg className="lc-fx-trophy" viewBox="0 0 64 64"><defs><linearGradient id="fxtg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#fde68a" /><stop offset=".55" stopColor="#f59e0b" /><stop offset="1" stopColor="#b45309" /></linearGradient></defs><path d="M18 8h28v12c0 9-6 16-14 16S18 29 18 20z" fill="url(#fxtg)" /><path d="M18 12H9c0 8 4 13 10 14M46 12h9c0 8-4 13-10 14" fill="none" stroke="#f59e0b" strokeWidth="3.5" /><rect x="28" y="36" width="8" height="10" fill="#d97706" /><rect x="20" y="46" width="24" height="8" rx="2" fill="url(#fxtg)" /><path d="M26 14l2 6M24 16" stroke="#fff" strokeOpacity=".7" strokeWidth="3" strokeLinecap="round" /></svg>}
+      <div className="lc-fx-parts">{parts.map((p, i) => <i key={i} style={{ "--x": p.x, "--y": p.y, "--r": p.r, "--dl": p.dl, background: p.c, width: p.w, height: p.h, borderRadius: p.rd }} />)}</div>
+      <div className="lc-fx-t"><span data-t={t}>{t}</span><small>{sub}</small></div>
     </div>
   );
 }
