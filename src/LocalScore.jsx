@@ -240,6 +240,38 @@ export function StartMatch({ id, toast }) {
   );
 }
 
+// ── ম্যাচের মাঝে নতুন খেলোয়াড়: দলের তালিকা থেকে, অ্যাপের কাউকে খুঁজে, বা শুধু নাম লিখে (লোকাল ক্রিকেটে একাদশ বদলায়) ──
+function AddToXi({ team, xi, onAdd, toast, label }) {
+  const { L } = useL();
+  const [open, setOpen] = useState(false);
+  const [mem, setMem] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (open && team?.id && mem === null) lc.members(team.id).then(setMem).catch(() => setMem([])); }, [open, team?.id]);
+  async function add(getP) {
+    if (busy) return;
+    setBusy(true);
+    try { const p = await getP(); await onAdd(p); setOpen(false); }
+    catch { toast?.(L("যোগ করা গেল না", "Couldn't add"), 3000); }
+    setBusy(false);
+  }
+  const rest = (mem || []).filter((p) => !xi.includes(p.id));
+  if (!open) return <button className="btn ghost block lc-mt lc-addxi" onClick={() => setOpen(true)}>+ {label || L("নতুন খেলোয়াড় যোগ করুন", "Add a player")}</button>;
+  return (
+    <div className="lc-addxi-box lc-mt">
+      <div className="lc-row-b"><b>{L(`${team?.name || ""} দলে যোগ`, `Add to ${team?.name || ""}`)}</b><button className="link" onClick={() => setOpen(false)}>{L("বন্ধ", "Close")}</button></div>
+      {mem === null ? <Loading /> : rest.length > 0 && (
+        <>
+          <small className="muted">{L("দলের তালিকা থেকে", "From the squad")}</small>
+          <div className="lc-xi">{rest.map((p) => <button key={p.id} className="lc-xi-p" disabled={busy} onClick={() => add(async () => p)}>{p.name}</button>)}</div>
+        </>
+      )}
+      <small className="muted">{L("নতুন কেউ হলে নাম লিখুন", "Someone new: type a name")}</small>
+      <PersonPicker busy={busy} onPick={(x) => add(() => lc.rpc("lc_player_for_user", { p_user: x.user_id }))} onName={(n) => add(() => lc.newPlayer(n))}
+        exclude={xi.concat((mem || []).map((p) => p.user_id).filter(Boolean))} placeholder={L("নাম লিখুন", "Type a name")} />
+    </div>
+  );
+}
+
 // ═════════ স্কোর তোলা ═════════
 export function ScorePage({ id, user, goProfile, toast }) {
   const { L, N, lang } = useL();
@@ -279,6 +311,18 @@ export function ScorePage({ id, user, goProfile, toast }) {
   const bowler = sel.bowler !== undefined ? sel.bowler : cur.bowler;
   const outIds = new Set((inn?.batters || []).filter((b) => b.out).map((b) => b.id));
   const freeBat = batXI.filter((p) => !outIds.has(p) && p !== striker && p !== ns);
+  // ম্যাচের মাঝে একাদশে নতুন খেলোয়াড় (ব্যাটিং বা বোলিং দলে): ম্যাচে সেভ, পারলে দলের তালিকাতেও
+  async function addXi(side, p) {
+    if (!p?.id) throw new Error("player");
+    const xi = { ...(m.xi || {}), [side]: [...new Set([...(m.xi?.[side] || []), p.id])] };
+    const { error } = await sb.from("lc_matches").update({ xi, updated_at: new Date().toISOString() }).eq("id", id);
+    if (error) throw error;
+    setM((x) => ({ ...x, xi }));
+    setNames((n) => ({ ...n, ...nameMap([p]) }));
+    const tid = side === "a" ? m.team_a : m.team_b;
+    if (tid) lc.addMember(tid, p.id).catch(() => {});
+    toast?.(L(`${p.name} যোগ হয়েছেন`, `${p.name} added`));
+  }
 
   async function saveSummary(newBalls) {
     const ns2 = compute(m, newBalls);
@@ -371,13 +415,14 @@ export function ScorePage({ id, user, goProfile, toast }) {
 
   // ── বাছাই: ব্যাটার, বোলার ──
   let pick = null;
-  if (!striker) pick = { title: cur.needOpeners ? L("স্ট্রাইকে কে?", "Who's on strike?") : L("নতুন ব্যাটার (স্ট্রাইকে)", "New batter (on strike)"), list: freeBat, set: (p) => setSel({ ...sel, striker: p }) };
-  else if (!ns && !cur.alone) pick = { title: cur.needOpeners ? L("নন-স্ট্রাইকার কে?", "Non-striker?") : L("নতুন ব্যাটার", "New batter"), list: freeBat, set: (p) => setSel({ ...sel, ns: p }) };
+  if (!striker) pick = { side: bs, title: cur.needOpeners ? L("স্ট্রাইকে কে?", "Who's on strike?") : L("নতুন ব্যাটার (স্ট্রাইকে)", "New batter (on strike)"), list: freeBat, set: (p) => setSel({ ...sel, striker: p }) };
+  else if (!ns && !cur.alone) pick = { side: bs, title: cur.needOpeners ? L("নন-স্ট্রাইকার কে?", "Non-striker?") : L("নতুন ব্যাটার", "New batter"), list: freeBat, set: (p) => setSel({ ...sel, ns: p }) };
   else if (!bowler) {
     // একই বোলার পরপর দুই ওভার নয়; বোলারপ্রতি সর্বোচ্চ ওভার ছাড়িয়ে নয়
     const cap = cur.superOver ? 0 : bowlerCap(st.S);
     const usedOv = (p) => (inn?.bowlers.find((x) => x.id === p)?.legal || 0) / st.S.bpo;
     pick = {
+      side: fs,
       title: L("এই ওভার বল করবেন কে?", "Who bowls this over?"),
       list: bowlXI.filter((p) => !(cur.needBowler && p === cur.lastBowler && inn && inn.legal % st.S.bpo === 0 && inn.legal > 0) && !(cap && usedOv(p) >= cap)),
       note: cap ? L(`প্রত্যেকে সর্বোচ্চ ${N(cap)} ওভার`, `Max ${cap} overs each`) : null,
@@ -445,7 +490,8 @@ export function ScorePage({ id, user, goProfile, toast }) {
             <b>{pick.title}</b>
             {pick.note && <p className="muted lc-note">{pick.note}</p>}
             <div className="lc-xi lc-xi-ph">{pick.list.map((p) => <button key={p} className="lc-xi-p" onClick={() => pick.set(p)}><Pic kind="player" id={p} name={nm(p)} size={28} /><span className="lc-xi-t">{nm(p)}{pick.sub?.(p) && <small className="muted">{pick.sub(p)}</small>}</span></button>)}</div>
-            {!pick.list.length && <p className="muted lc-note">{L("বাছাই করার মতো কেউ নেই। দরকার হলে ইনিংস শেষ করুন।", "No one left to pick.")}</p>}
+            {!pick.list.length && <p className="muted lc-note">{L("বাছাই করার মতো কেউ নেই। নতুন খেলোয়াড় যোগ করুন, বা দরকার হলে ইনিংস শেষ করুন।", "No one left to pick. Add a player or end the innings.")}</p>}
+            <AddToXi key={pick.side + i} team={pick.side === "a" ? m.a : m.b} xi={m.xi?.[pick.side] || []} onAdd={(p) => addXi(pick.side, p)} toast={toast} />
             {balls.length > 0 && <button className="btn ghost block lc-mt" onClick={undo}>{L("শেষ বলটা মুছুন", "Undo last ball")}</button>}
             {!pick.list.length && <button className="btn ghost block lc-mt" onClick={() => push({ t: "end" })}>{L("ইনিংস শেষ করুন", "End innings")}</button>}
             {cur.needOpeners && i <= 2 && !cur.test && <button className="btn ghost block lc-mt" onClick={() => setSheet("rain")}>{L(`এই ইনিংস কত ওভারের? (এখন ${N(cur.maxOv ?? st.S.overs)})`, `Overs this innings (now ${cur.maxOv ?? st.S.overs})`)}</button>}
@@ -465,6 +511,7 @@ export function ScorePage({ id, user, goProfile, toast }) {
       )}
       {guide && <Guide onDone={() => { setGuide(false); try { localStorage.setItem("kk_lc_guide", "1"); } catch { /* ignore */ } }} />}
       {sheet && <ScoreSheet kind={sheet} setKind={setSheet} onClose={() => setSheet(null)} ball={ball} push={push} nm={nm} striker={striker} ns={ns} bowler={bowler} bowlXI={bowlXI} S={st.S}
+        fieldTeam={fs === "a" ? m.a : m.b} addFielder={(p) => addXi(fs, p)} toast={toast}
         i={i} inn={inn} cur={cur} balls={balls} fixBall={fixBall}
         changeBowler={() => { setSel({ ...sel, bowler: null }); setSheet(null); }}
         abandon={async () => { await sb.from("lc_matches").update({ status: "abandoned", updated_at: new Date().toISOString() }).eq("id", id); lgo(`/local/m/${id}`, true); }} />}
@@ -473,7 +520,7 @@ export function ScorePage({ id, user, goProfile, toast }) {
 }
 
 // ── অতিরিক্ত রান, আউট আর অন্যান্য ──
-function ScoreSheet({ kind, setKind, onClose, ball, push, nm, striker, ns, bowler, bowlXI, S, i, inn, cur, balls, fixBall, changeBowler, abandon }) {
+function ScoreSheet({ kind, setKind, onClose, ball, push, nm, striker, ns, bowler, bowlXI, S, i, inn, cur, balls, fixBall, changeBowler, abandon, fieldTeam, addFielder, toast }) {
   const { L, N } = useL();
   const [on, setOn] = useState("legal");          // আউটের বল: বৈধ / ওয়াইড / নো-বল
   const [edit, setEdit] = useState(null);         // ঠিক করার জন্য বাছা বল
@@ -519,7 +566,8 @@ function ScoreSheet({ kind, setKind, onClose, ball, push, nm, striker, ns, bowle
         )}
         {needF && (
           <><b className="lc-mt">{wk === "caught" ? (byWk ? L("উইকেটকিপার কে ছিলেন?", "Who was keeping?") : L("ক্যাচ ধরেছেন কে?", "Caught by?")) : wk === "stumped" ? L("স্টাম্প করেছেন কে?", "Stumped by?") : L("রান আউট করেছেন কে? (ঐচ্ছিক)", "Run out by? (optional)")}</b>
-            <div className="lc-xi">{bowlXI.map((p) => <button key={p} className={"lc-xi-p" + (f === p ? " on" : "")} onClick={() => setF(p)}>{nm(p)}{p === bowler ? L(" (বোলার)", " (bowler)") : ""}</button>)}</div></>
+            <div className="lc-xi">{bowlXI.map((p) => <button key={p} className={"lc-xi-p" + (f === p ? " on" : "")} onClick={() => setF(p)}>{nm(p)}{p === bowler ? L(" (বোলার)", " (bowler)") : ""}</button>)}</div>
+            {addFielder && <AddToXi team={fieldTeam} xi={bowlXI} onAdd={async (p) => { await addFielder(p); setF(p.id); }} toast={toast} label={L("বদলি ফিল্ডার বা নতুন খেলোয়াড়", "Substitute or new player")} />}</>
         )}
         {wk === "runout" && (
           <><b className="lc-mt">{L("আউটের আগে কত রান হয়েছে?", "Runs completed?")}</b>

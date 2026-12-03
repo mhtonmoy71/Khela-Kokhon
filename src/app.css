@@ -2637,3 +2637,7 @@ img.lc-pic { display: block; }
 
 .cmp-teamf .chip { display: inline-flex; align-items: center; gap: 6px; }
 .cmp-teamf .chip .lc-pic { flex: none; }
+/* ম্যাচের মাঝে নতুন খেলোয়াড় */
+.lc-addxi { border-style: dashed; }
+.lc-addxi-box { display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: var(--card2); border: 1px dashed var(--line); }
+.lc-addxi-box small { font-size: 12px; font-weight: 700; }
