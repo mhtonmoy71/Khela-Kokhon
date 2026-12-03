@@ -8,6 +8,7 @@ import { sb, DEMO, useT, Loading, TrophyIcon, UserAvatar, DateStrip, dayRangeUTC
 import { compute, resultText, pointsTable, playerStats, rankings, W_BN, bnNum, settingsOf, followOnMargin, stageName, keepersOf } from "./cricket.js";
 import { play, fxOf, soundOn, setSound } from "./lcFx.js";
 import { makePlayerCard, shareImage } from "./localCard.js";
+import { MatchViz } from "./matchViz.jsx";
 
 // আলাদা অংশ নামাতে না পারলে (পুরোনো খোলা পাতা, সার্ভারে নতুন সংস্করণ): একবার নিজে থেকেই রিলোড, এরর পর্দা নয়
 const CHUNK_RE = /dynamically imported module|Importing a module script failed|error loading dynamically imported|ChunkLoadError|Loading chunk|Unable to preload CSS|Loading CSS chunk/i;
@@ -594,7 +595,7 @@ function MatchView({ id, user, goProfile, toast }) {
           {(m.potm || (canAdmin && m.status === "done")) && <Potm m={m} st={st} nm={nm} canEdit={canAdmin && m.status === "done"} onSet={(pid) => setM({ ...m, potm: pid })} toast={toast} />}
           {tab === "sum" && <Summary m={m} st={st} nm={nm} />}
           {tab === "card" && <Scorecard m={m} st={st} nm={nm} />}
-          {tab === "stats" && <MatchStats m={m} st={st} nm={nm} />}
+          {tab === "stats" && <MatchStats m={m} st={st} nm={nm} balls={balls} />}
           {tab === "squad" && <MatchSquads m={m} st={st} nm={nm} />}
           {tab === "card" && st.card && <p className="sec muted lc-note lc-imp-note">{L(`এই ম্যাচ অন্য অ্যাপ থেকে আনা স্কোরকার্ড${m.card?.src ? ` (${m.card.src})` : ""}; বল ধরে হিসাব নেই। "হিসাবের বাইরে" রান মূল স্কোরকার্ডেও কোনো ব্যাটারের নামে ছিল না।`, "Imported scorecard; no ball-by-ball data.")}</p>}
           {tab === "balls" && <BallByBall st={st} m={m} />}
@@ -618,7 +619,7 @@ function MatchView({ id, user, goProfile, toast }) {
 }
 
 // ═════════ ম্যাচের পরিসংখ্যান: দুই দলের তুলনা আর সেরা পারফরম্যান্স ═════════
-function MatchStats({ m, st, nm }) {
+function MatchStats({ m, st, nm, balls }) {
   const { L, N } = useL();
   const S = useMemo(() => {
     const side = { a: { r: 0, w: 0, legal: 0, f4: 0, f6: 0, dots: 0, ex: 0, bound: 0, hi: 0, ct: 0 }, b: { r: 0, w: 0, legal: 0, f4: 0, f6: 0, dots: 0, ex: 0, bound: 0, hi: 0, ct: 0 } };
@@ -694,6 +695,7 @@ function MatchStats({ m, st, nm }) {
         })}
         <div className="cx-foot muted">{L(`ওভার: ${N(ov(A.legal))} বনাম ${N(ov(B.legal))}`, `Overs: ${ov(A.legal)} v ${ov(B.legal)}`)}</div>
       </div>
+      {!st.card && balls?.length > 0 && <MatchViz m={m} st={st} balls={balls} nm={nm} />}
       <h2 className="lc-ts-h">{L("সেরা পারফরম্যান্স", "Top performers")}</h2>
       {cat && (
         <div className="lc-lb cx-lb">
