@@ -2822,11 +2822,20 @@ function useLiveNow() {
 function Matches({ user, myTeams, comps, preds, onOpen, goProfile }) {
   const { t, lang } = useT();
   const [follow] = useFollowLg();
-  const [day, setDay0] = useState(dayKey(new Date()));
+  // বাছাই করা তারিখ আর লিগ এই সেশনে মনে থাকে: ম্যাচে ঢুকে প্রেডিকশন দিয়ে ফিরলে আবার একই দিনে (অ্যাপ নতুন করে খুললে আজকের দিন)
+  const ss = (k, v) => {
+    try {
+      if (v === undefined) { const x = JSON.parse(sessionStorage.getItem(k) || "null"); return x && Date.now() - x.t < 3 * 3600e3 ? x.v : null; }
+      sessionStorage.setItem(k, JSON.stringify({ v, t: Date.now() }));
+    } catch { /* ignore */ }
+    return null;
+  };
+  const [day, setDay0] = useState(() => ss("kk:day") || dayKey(new Date()));
   const [liveOn, setLiveOn] = useState(false);
   const liveNow = useLiveNow();
-  const setDay = (d) => { setLiveOn(false); setDay0(d); };
-  const [comp, setComp] = useState("ALL");
+  const setDay = (d) => { setLiveOn(false); setDay0(d); ss("kk:day", d); };
+  const [comp, setComp0] = useState(() => ss("kk:comp") || "ALL");
+  const setComp = (c) => { setComp0(c); ss("kk:comp", c); };
   const nav = useNav();
   const fav = myTeams?.fav || [];
   const mineKey = "p:mine:" + fav.join(",");

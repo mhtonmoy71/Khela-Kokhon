@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { sb, Loading } from "./App.jsx";
 import { compute, summaryOf, resultText, battingSide, settingsOf, W_BN, bowlerCap, ballLabel } from "./cricket.js";
-import { lc, lgo, useL, nameMap, sideName, RulesForm, ballCls, PersonPicker, Pic, useFx, FxOverlay, SoundBtn, Confetti } from "./Local.jsx";
+import { Summary, Scorecard, BallByBall, lc, lgo, useL, nameMap, sideName, RulesForm, ballCls, PersonPicker, Pic, useFx, FxOverlay, SoundBtn, Confetti } from "./Local.jsx";
 import { fxOf, play } from "./lcFx.js";
 import { ShotPicker } from "./matchViz.jsx";
 
@@ -134,7 +134,7 @@ function XiStep({ team, side, xi, setXi, need, toast, roles, setRoles }) {
           ))}
         </div>
       )}
-      <div className="lc-mt"><PersonPicker onPick={(x) => addP(() => lc.rpc("lc_player_for_user", { p_user: x.user_id }))} onName={(n) => addP(() => lc.newPlayer(n))}
+      <div className="lc-mt"><PersonPicker onPick={(x) => addP(() => lc.rpc("lc_player_for_user", { p_user: x.user_id }))} onName={(n) => addP(() => lc.newPlayer(n))} onPlayer={(p) => addP(async () => p)} team={team.id}
         exclude={(mem || []).map((p) => p.id).concat((mem || []).map((p) => p.user_id).filter(Boolean))} placeholder={L("আরও খেলোয়াড়: নাম লিখুন", "More players: type a name")} /></div>
     </div>
   );
@@ -272,7 +272,7 @@ function AddToXi({ team, xi, onAdd, toast, label }) {
         </>
       )}
       <small className="muted">{L("নতুন কেউ হলে নাম লিখুন", "Someone new: type a name")}</small>
-      <PersonPicker busy={busy} onPick={(x) => add(() => lc.rpc("lc_player_for_user", { p_user: x.user_id }))} onName={(n) => add(() => lc.newPlayer(n))}
+      <PersonPicker busy={busy} onPick={(x) => add(() => lc.rpc("lc_player_for_user", { p_user: x.user_id }))} onName={(n) => add(() => lc.newPlayer(n))} onPlayer={(p) => add(async () => p)} team={team?.id}
         exclude={xi.concat((mem || []).map((p) => p.user_id).filter(Boolean))} placeholder={L("নাম লিখুন", "Type a name")} />
     </div>
   );
@@ -287,6 +287,7 @@ export function ScorePage({ id, user, goProfile, toast }) {
   const [can, setCan] = useState(null);
   const [sel, setSel] = useState({});
   const [sheet, setSheet] = useState(null);
+  const [card, setCard] = useState(null);   // স্কোর তোলার মাঝে স্কোরকার্ড: sum | card | balls
   const [busy, setBusy] = useState(false);
   const [fx, fire] = useFx();
   const [foSkip, setFoSkip] = useState(false);
@@ -539,7 +540,7 @@ export function ScorePage({ id, user, goProfile, toast }) {
       {pend > 0 && <div className="lc-offline"><i />{L(`নেট নেই। ${N(pend)}টি বল ফোনে জমা আছে, নেট ফিরলে নিজে থেকে সেভ হবে।`, `Offline. ${pend} ball${pend > 1 ? "s" : ""} saved on this phone, will sync automatically.`)}</div>}
       {cele && <div key={cele.at} className={"lc-cele k-" + cele.k} onClick={() => setCele(null)}><Confetti k={cele.at} kind="six" /><div className="lc-cele-in"><Pic kind="player" id={cele.who} name={nm(cele.who)} size={72} /><b>{cele.t}</b><span>{nm(cele.who)}</span><small>{cele.sub}</small></div></div>}
       <div className="lc-board lc-board-score">
-        <div className="lc-board-k"><span className="lc-pill live">{L("স্কোর তুলছেন", "SCORING")}</span>{cur.test && <span className="lc-pill">{L(`দিন ${N(cur.day || 1)}`, `DAY ${cur.day || 1}`)}</span>}<span>{cur.test ? L(`${N(i)} নং ইনিংস`, `Innings ${i}`) : i === 1 ? L("প্রথম ইনিংস", "1st innings") : L("দ্বিতীয় ইনিংস", "2nd innings")}</span></div>
+        <div className="lc-board-k"><span className="lc-pill live">{L("স্কোর তুলছেন", "SCORING")}</span>{cur.test && <span className="lc-pill">{L(`দিন ${N(cur.day || 1)}`, `DAY ${cur.day || 1}`)}</span>}<span>{cur.test ? L(`${N(i)} নং ইনিংস`, `Innings ${i}`) : i === 1 ? L("প্রথম ইনিংস", "1st innings") : L("দ্বিতীয় ইনিংস", "2nd innings")}</span><button className="lc-sc-cardbtn" onClick={() => setCard("card")}><svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="2.5" /><path d="M8 8.5h8M8 12h8M8 15.5h5" /></svg>{L("স্কোরকার্ড", "Scorecard")}</button></div>
         <div className="lc-sc-main">
           <Pic kind="team" id={bs === "a" ? m.team_a : m.team_b} name={sideName(m, bs)} size={44} />
           <div className="lc-sc-num"><small>{sideName(m, bs)}</small><b>{N(inn?.runs || 0)}<em>/{N(inn?.wkts || 0)}</em></b></div>
@@ -630,6 +631,23 @@ export function ScorePage({ id, user, goProfile, toast }) {
           <div className="sheet lc-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="grab" />
             <ShotPicker r={shot} onPick={(sh) => { setShot(null); ball({ r: shot, sh }); }} onSkip={() => { setShot(null); ball({ r: shot }); }} onOff={() => { setShot(null); setWw(false); ball({ r: shot }); }} />
+          </div>
+        </div>
+      )}
+      {card && (
+        <div className="veil" onClick={() => setCard(null)}>
+          <div className="sheet lc-cardsheet" onClick={(e) => e.stopPropagation()}>
+            <div className="grab" />
+            <div className="lc-cardsheet-h">
+              <div className="seg">{[["card", L("স্কোরকার্ড", "Scorecard")], ["sum", L("সংক্ষেপ", "Summary")], ["balls", L("ওভার ধরে", "Overs")]].map(([k, l]) => <button key={k} className={card === k ? "on" : ""} onClick={() => setCard(k)}>{l}</button>)}</div>
+              <button className="lc-x" aria-label={L("বন্ধ", "Close")} onClick={() => setCard(null)}>×</button>
+            </div>
+            <div className="lc-cardsheet-b">
+              {card === "card" && <Scorecard m={m} st={st} nm={nm} />}
+              {card === "sum" && <Summary m={m} st={st} nm={nm} />}
+              {card === "balls" && <BallByBall m={m} st={st} />}
+            </div>
+            <button className="btn block lc-mt" onClick={() => setCard(null)}>{L("স্কোর তোলায় ফিরুন", "Back to scoring")}</button>
           </div>
         </div>
       )}
