@@ -10,7 +10,7 @@ import { useL } from "./Local.jsx";
 import { Field, ZONES, zoneOf } from "./matchViz.jsx";
 
 export const Q = [
-  ["mid", "ঠিকঠাক ব্যাটে", "Middled"], ["edge", "এজ", "Edged"], ["beat", "বিট", "Beaten"], ["miss", "ফসকেছে", "Missed"], ["pad", "প্যাডে", "Hit pad"], ["left", "ছেড়ে দিয়েছে", "Left"],
+  ["mid", "ঠিকঠাক", "Middled"], ["edge", "এজ", "Edged"], ["beat", "বিট", "Beaten"], ["miss", "ফসকেছে", "Missed"], ["pad", "প্যাডে", "Hit pad"], ["left", "ছেড়ে দিয়েছে", "Left"],
 ];
 export const SHOTS = [
   ["def", "ডিফেন্স", "Defence"], ["drive", "ড্রাইভ", "Drive"], ["cut", "কাট", "Cut"], ["pull", "পুল", "Pull"], ["hook", "হুক", "Hook"], ["flick", "ফ্লিক", "Flick"],
@@ -313,3 +313,38 @@ export function Commentary({ m, st, balls, nm, i }) {
 }
 const W_BN2 = { bowled: "বোল্ড", caught: "ক্যাচ", lbw: "এলবিডব্লিউ", stumped: "স্টাম্পড", runout: "রান আউট", hitwicket: "হিট উইকেট", obstruct: "মাঠে বাধা", hittwice: "দুবার বল মারা", timedout: "টাইমড আউট", retiredout: "রিটায়ার্ড আউট" };
 const W_TXT = (k, bn) => (bn ? W_BN2[k] || k : { hitwicket: "hit wicket", runout: "run out", lbw: "lbw", obstruct: "obstructing the field", hittwice: "hit the ball twice", timedout: "timed out", retiredout: "retired out" }[k] || k);
+
+// ═════ স্কোর তোলার সময়: কি-প্যাডের ওপরে ছোট প্যানেল (কিছু আটকায় না; না ছুঁলেও চলে) ═════
+// mode = "ww" হলে শুধু শটের দিক; "det" হলে পিচ, ব্যাটে কেমন লাগল আর শটের ধরন। প্রতিটা ছোঁয়া সাথে সাথে সেভ।
+export function DetailStrip({ mode, d, label, nm, hand, onChange, onMore }) {
+  const { L } = useL();
+  const has = !!d;
+  const batRuns = !d || d.x === "wd" || d.x === "b" || d.x === "lb" ? 0 : d.r || 0;
+  const set = (k, v) => onChange({ [k]: d?.[k] === v ? undefined : v });
+  if (mode === "ww") {
+    return (
+      <div className="ds ds-ww">
+        <div className="ds-h">{has && batRuns > 0 ? <><i className="bd-ball sm">{label}</i><span>{L(`${nm(d.bat)}: শট কোন দিকে? মাঠে ছুঁয়ে দিন`, `${nm(d.bat)}: tap where it went`)}</span></> : <span className="muted">{L("রান হলে এখানে মাঠে ছুঁয়ে শটের দিক দিন (না দিলেও চলে)", "After a scoring shot, tap its direction here (optional)")}</span>}</div>
+        <div className={"ds-field" + (has && batRuns > 0 ? "" : " off")}>
+          <Field onTap={has && batRuns > 0 ? (p) => onChange({ sh: p }) : undefined} size={150} labels="min">
+            {d?.sh && batRuns > 0 && <><line x1="0" y1="0" x2={d.sh[0] * 100} y2={d.sh[1] * 100} stroke="#fde047" strokeWidth="2.6" strokeLinecap="round" /><circle cx={d.sh[0] * 100} cy={d.sh[1] * 100} r="6" fill="#fde047" /></>}
+          </Field>
+          {d?.sh && batRuns > 0 && <small className="ds-ok">{L(...ZONES[zoneOf(d.sh)])} ✓</small>}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className={"ds ds-det" + (has ? "" : " idle")}>
+      <div className="ds-pitch">
+        <Pitch onTap={has ? (p) => onChange({ pm: p }) : undefined} hand={hand} mark={d?.pm} size={112} />
+      </div>
+      <div className="ds-r">
+        <div className="ds-h">{has ? <><i className="bd-ball sm">{label}</i><span>{nm(d.bat)}{d.pm ? <small className="ds-ok">{L(...LENGTHS[lenOf(d.pm)].slice(2))} ✓</small> : <small className="muted">{L("পিচে বল কোথায় পড়ল?", "Where did it pitch?")}</small>}</span></> : <span className="muted">{L("প্রতি বলের পর চাইলে এখানে ছুঁয়ে বিবরণ দিন। না দিলেও চলে।", "Optionally tap details here after each ball.")}</span>}</div>
+        <div className="ds-q">{Q.map(([k, bn, en]) => <button key={k} type="button" disabled={!has} className={d?.q === k ? "on" : ""} onClick={() => set("q", k)}>{L(bn, en)}</button>)}</div>
+        <div className="ds-s">{SHOTS.map(([k, bn, en]) => <button key={k} type="button" disabled={!has || d?.q === "left" || d?.x === "wd"} className={d?.st === k ? "on" : ""} onClick={() => set("st", k)}>{L(bn, en)}</button>)}</div>
+        {has && <button className="link ds-more" onClick={onMore}>{L("শটের দিক, হাতছাড়া সুযোগ, মন্তব্য ›", "Direction, missed chance, note ›")}</button>}
+      </div>
+    </div>
+  );
+}
