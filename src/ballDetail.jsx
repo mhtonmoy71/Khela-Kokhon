@@ -5,9 +5,10 @@
 //  · ব্যাটার ডানহাতি না বাঁহাতি, বোলারের ধরন: ম্যাচের settings.hand / settings.bs-এ একবারই
 //  ছবি: পিচ ম্যাপ, লেংথ আর লাইন ধরে হিসাব, শট ধরে রান, ব্যাটিংয়ে নিয়ন্ত্রণ, পেস বনাম স্পিন
 // ═══════════════════════════════════════════════════════════════
-import { useMemo, useState } from "react";
-import { useL } from "./Local.jsx";
-import { Field, ZONES, zoneOf } from "./matchViz.jsx";
+import { useEffect, useMemo, useState } from "react";
+import { useL, lc, nameMap, lgo, Pic } from "./Local.jsx";
+import { Field, ZONES, zoneOf, Wagon } from "./matchViz.jsx";
+import { ppOvers, settingsOf } from "./cricket.js";
 
 export const Q = [
   ["mid", "ঠিকঠাক", "Middled"], ["edge", "এজ", "Edged"], ["beat", "বিট", "Beaten"], ["miss", "ফসকেছে", "Missed"], ["pad", "প্যাডে", "Hit pad"], ["left", "ছেড়ে দিয়েছে", "Left"],
@@ -233,7 +234,7 @@ export function DetailViz({ m, st, balls, nm }) {
           <div className="bd-card-h"><b>{L("পেস বনাম স্পিন", "Pace vs spin")}</b></div>
           <div className="bd-pvs">
             {pvs.map((x) => (
-              <div key={x.t} className={"bd-pvs-c " + x.t}>
+              <div key={x.t} className={"bd-pvs-c pv-" + x.t}>
                 <small>{x.t === "pace" ? L("পেস", "Pace") : L("স্পিন", "Spin")}</small>
                 <b>{N(x.r)}/{N(x.w)}</b>
                 <span className="muted">{L(`${N(ov(x.legal))} ওভার · ইকো ${N(((x.r * st.S.bpo) / x.legal).toFixed(2))}`, `${ov(x.legal)} ov · econ ${((x.r * st.S.bpo) / x.legal).toFixed(2)}`)}</span>
@@ -345,6 +346,207 @@ export function DetailStrip({ mode, d, label, nm, hand, onChange, onMore }) {
         <div className="ds-s">{SHOTS.map(([k, bn, en]) => <button key={k} type="button" disabled={!has || d?.q === "left" || d?.x === "wd"} className={d?.st === k ? "on" : ""} onClick={() => set("st", k)}>{L(bn, en)}</button>)}</div>
         {has && <button className="link ds-more" onClick={onMore}>{L("শটের দিক, হাতছাড়া সুযোগ, মন্তব্য ›", "Direction, missed chance, note ›")}</button>}
       </div>
+    </div>
+  );
+}
+
+// ═════ খেলোয়াড়ের পাতা: আরও পরিসংখ্যান ═════
+function useNames(ids) {
+  const [n, setN] = useState({});
+  const key = [...new Set(ids)].sort().join(",");
+  useEffect(() => { const x = key ? key.split(",") : []; if (x.length) lc.players(x).then((ps) => setN(nameMap(ps))).catch(() => {}); }, [key]);
+  return (id) => n[id] || "…";
+}
+const PH = [["pp", "পাওয়ারপ্লে", "Powerplay"], ["mid", "মাঝের ওভার", "Middle overs"], ["death", "শেষের ওভার", "Death overs"]];
+const phaseOf = (ov, maxOv, pp) => (pp && ov < pp ? "pp" : maxOv && ov >= maxOv - Math.max(1, Math.round(maxOv * 0.2)) ? "death" : "mid");
+const NOT_BOWLER = ["runout", "retiredout", "obstruct", "timedout"];
+
+export function PlayerExtra({ id, shown, balls }) {
+  const { L, N } = useL();
+  const D = useMemo(() => {
+    // ── স্কোরকার্ড থেকে (আনা ম্যাচেও): কার বলে আউট, কাকে আউট, ক্যারিয়ারের ধারা ──
+    const nem = new Map(), vic = new Map(), prog = [];
+    let cr = 0, cw = 0;
+    const chron = [...shown].sort((a, b) => new Date(a.m.scheduled_at || a.m.created_at) - new Date(b.m.scheduled_at || b.m.created_at));
+    for (const { st } of chron) {
+      let r = 0, w = 0, played = false;
+      for (const inn of st.inns) {
+        for (const b of inn.batters) {
+          if (b.id === id && (b.b || b.r || b.out)) { r += b.r; played = true; if (b.out?.bowl) nem.set(b.out.bowl, (nem.get(b.out.bowl) || 0) + 1); }
+          if (b.out?.bowl === id && !NOT_BOWLER.includes(b.out.k)) { vic.set(b.id, (vic.get(b.id) || 0) + 1); w++; }
+        }
+        if (inn.bowlers.some((x) => x.id === id && (x.legal || x.r))) played = true;
+      }
+      if (played) { cr += r; cw += w; prog.push({ r: cr, w: cw }); }
+    }
+    // ── বল ধরে (শুধু বল-বাই-বল ম্যাচ) ──
+    const byM = new Map(); for (const b of balls || []) { if (!byM.has(b.match_id)) byM.set(b.match_id, []); byM.get(b.match_id).push(b); }
+    const ph = Object.fromEntries(PH.map(([k]) => [k, { r: 0, b: 0, out: 0, d: 0, f: 0, rc: 0, lg: 0, w: 0 }]));
+    const ps = { pace: { r: 0, b: 0, out: 0 }, spin: { r: 0, b: 0, out: 0 } };
+    const vh = { R: { rc: 0, lg: 0, w: 0 }, L: { rc: 0, lg: 0, w: 0 } };
+    const shots = [], pms = [], q = { n: 0, mid: 0, edge: 0, beat: 0 }, bq = { n: 0, edge: 0, beat: 0 };
+    const partners = new Map(); let drops = 0, given = 0, fifty = null, nBall = 0, bf = { b: 0, d: 0, f4: 0, f6: 0 }, bw = { lg: 0, d: 0, f: 0, wd: 0, nb: 0 };
+    for (const { m, st } of shown) {
+      const rows = (byM.get(m.id) || []).slice().sort((a, b) => a.seq - b.seq);
+      for (const inn of st.inns) for (const p of inn.parts || []) if ((p.a === id || p.b === id) && p.a && p.b) { const o = p.a === id ? p.b : p.a; const x = partners.get(o) || { r: 0, b: 0, n: 0, best: 0 }; x.r += p.runs; x.b += p.balls; x.n++; x.best = Math.max(x.best, p.runs); partners.set(o, x); }
+      for (const inn of st.inns) { const me = inn.batters.find((x) => x.id === id); if (me?.b50 && (!fifty || me.b50 < fifty)) fifty = me.b50; }
+      if (!rows.length) continue;
+      const S = settingsOf(m), pp = ppOvers(S), bs = m.settings?.bs || {}, hands = m.settings?.hand || {};
+      const legal = {};
+      for (const row of rows) {
+        const d = row.data; if (d?.t !== "b") continue;
+        const i = d.i || 1, inn = st.inns[i - 1]; const lg = legal[i] || 0;
+        const ov = Math.floor(lg / S.bpo), P = S.format === "test" || i > 2 ? null : phaseOf(ov, inn?.maxOv || S.overs, inn?.pp?.ov ?? pp);
+        const isLegal = d.x !== "wd" && d.x !== "nb"; if (isLegal) legal[i] = lg + 1;
+        const batR = d.x === "wd" || d.x === "b" || d.x === "lb" ? 0 : d.r || 0;
+        const faced = d.x !== "wd";
+        const outMe = d.w && (d.w.out || d.bat) === id;
+        if (d.bat === id) {
+          nBall++;
+          if (faced) { bf.b++; if (!batR) bf.d++; if (batR === 4 && !d.run) bf.f4++; if (batR === 6 && !d.run) bf.f6++; }
+          if (P) { const x = ph[P]; x.r += batR; if (faced) x.b++; if (faced && !batR) x.d++; if ((batR === 4 || batR === 6) && !d.run) x.f++; if (outMe) x.out++; }
+          const k = bs[d.bowl]; if (k) { const x = ps[isSpin(k) ? "spin" : "pace"]; x.r += batR; if (faced) x.b++; if (outMe) x.out++; }
+          if (d.sh && batR > 0) shots.push({ sh: d.sh, r: batR });
+          if (d.q && d.q !== "left") { q.n++; if (d.q === "mid") q.mid++; if (d.q === "edge") q.edge++; if (d.q === "beat" || d.q === "miss") q.beat++; }
+          if (d.drop?.k) given++;
+        } else if (outMe && P) ph[P].out++;
+        if (d.bowl === id) {
+          const rc = batR + (d.x === "wd" ? (S.wd ?? 1) + (d.xr || 0) : d.x === "nb" ? (S.nb ?? 1) : 0);
+          const wk = d.w && !NOT_BOWLER.includes(d.w.k);
+          if (isLegal) { bw.lg++; if (!rc) bw.d++; } if ((batR === 4 || batR === 6) && !d.run) bw.f++; if (d.x === "wd") bw.wd++; if (d.x === "nb") bw.nb++;
+          if (P) { const x = ph[P]; x.rc += rc; if (isLegal) x.lg++; if (wk) x.w++; }
+          const h = hands[d.bat] === "L" ? "L" : "R"; vh[h].rc += rc; if (isLegal) vh[h].lg++; if (wk) vh[h].w++;
+          if (d.pm) pms.push({ pm: d.pm, c: dotCol(d), w: !!d.w });
+          if (d.q && d.q !== "left") { bq.n++; if (d.q === "edge") bq.edge++; if (d.q === "beat" || d.q === "miss") bq.beat++; }
+        }
+        if (d.drop?.f === id) drops++;
+      }
+    }
+    return { nem: [...nem].sort((a, b) => b[1] - a[1]).slice(0, 5), vic: [...vic].sort((a, b) => b[1] - a[1]).slice(0, 5), prog, ph, ps, vh, shots, pms, q, bq,
+      partners: [...partners].sort((a, b) => b[1].r - a[1].r).slice(0, 5), drops, given, fifty, nBall, bf, bw, vhOn: Object.values(shown).some(({ m }) => Object.values(m.settings?.hand || {}).includes("L")) };
+  }, [shown, balls, id]);
+  const nm = useNames([...D.nem.map((x) => x[0]), ...D.vic.map((x) => x[0]), ...D.partners.map((x) => x[0])]);
+  const f1 = (v) => (v == null || !isFinite(v) ? "–" : N(v.toFixed(1))), f2 = (v) => (v == null || !isFinite(v) ? "–" : N(v.toFixed(2)));
+  const ov = (l) => `${Math.floor(l / 6)}${l % 6 ? "." + (l % 6) : ""}`;
+  const phBat = PH.filter(([k]) => D.ph[k].b > 0), phBowl = PH.filter(([k]) => D.ph[k].lg > 0);
+  const People = ({ list, title, unit }) => list.length ? (
+    <div className="card pd-c">
+      <div className="pd-h">{title}</div>
+      {list.map(([pid, n]) => (
+        <button key={pid} className="pd-opp two" onClick={() => lgo(`/local/p/${pid}`)}>
+          <Pic kind="player" id={pid} name={nm(pid)} size={28} />
+          <span className="pd-opp-n"><b>{nm(pid)}</b></span>
+          <span className="pd-opp-v"><b>{N(n)}</b><small className="muted">{unit}</small></span>
+        </button>
+      ))}
+    </div>
+  ) : null;
+  const P = D.prog, pr = P.length >= 4;
+  const maxR = Math.max(1, ...P.map((x) => x.r)), maxW = Math.max(1, ...P.map((x) => x.w));
+  const W = 320, H = 120;
+  const path = (f, mx) => P.map((x, k) => `${k ? "L" : "M"}${(k * W) / Math.max(1, P.length - 1)} ${H - (f(x) / mx) * (H - 10) - 4}`).join(" ");
+  return (
+    <div className="pd">
+      {pr && (
+        <div className="card pd-c">
+          <div className="pd-h">{L("ক্যারিয়ারের ধারা", "Career progression")}<span className="pd-key"><i className="r" />{L("রান", "Runs")}{maxW > 1 && <><i className="w" />{L("উইকেট", "Wkts")}</>}</span></div>
+          <svg viewBox={`0 0 ${W} ${H}`} width="100%" className="pd-prog">
+            <path d={path((x) => x.r, maxR)} className="r" />
+            {maxW > 1 && <path d={path((x) => x.w, maxW)} className="w" />}
+          </svg>
+          <small className="muted">{L(`${N(P.length)} ম্যাচে ${N(P[P.length - 1].r)} রান${P[P.length - 1].w ? `, ${N(P[P.length - 1].w)} উইকেট` : ""}`, `${P[P.length - 1].r} runs${P[P.length - 1].w ? `, ${P[P.length - 1].w} wkts` : ""} in ${P.length} matches`)}</small>
+        </div>
+      )}
+      <People list={D.nem} title={L("যাঁদের বলে বেশি আউট", "Dismissed most by")} unit={L("বার", "times")} />
+      <People list={D.vic} title={L("যাঁদের বেশি আউট করেছেন", "Favourite victims")} unit={L("বার", "times")} />
+      {D.partners.length > 0 && (
+        <div className="card pd-c">
+          <div className="pd-h">{L("সেরা ব্যাটিং সঙ্গী", "Best batting partners")}</div>
+          {D.partners.map(([pid, x]) => (
+            <button key={pid} className="pd-opp two" onClick={() => lgo(`/local/p/${pid}`)}>
+              <Pic kind="player" id={pid} name={nm(pid)} size={28} />
+              <span className="pd-opp-n"><b>{nm(pid)}</b><small className="muted">{L(`${N(x.n)} জুটি · সেরা ${N(x.best)}`, `${x.n} stands · best ${x.best}`)}</small></span>
+              <span className="pd-opp-v"><b>{N(x.r)}</b><small className="muted">{L("রান", "runs")}</small></span>
+            </button>
+          ))}
+        </div>
+      )}
+      {(D.bf.b > 0 || D.bw.lg > 0) && (
+        <div className="card pd-c">
+          <div className="pd-h">{L("বল ধরে হিসাব", "Ball by ball")}<small className="muted">{L("বল-বাই-বল ম্যাচ থেকে", "from ball-by-ball matches")}</small></div>
+          <div className="pd-capg">
+            {D.bf.b > 0 && <div><b>{N(Math.round((D.bf.d * 100) / D.bf.b))}%</b><small className="muted">{L("ডট বল খেলেছেন", "Dot balls faced")}</small></div>}
+            {D.bf.b > 0 && <div><b>{D.bf.f4 + D.bf.f6 ? f1(D.bf.b / (D.bf.f4 + D.bf.f6)) : "–"}</b><small className="muted">{L("বলে একটা বাউন্ডারি", "Balls per boundary")}</small></div>}
+            {D.fifty && <div><b>{N(D.fifty)}</b><small className="muted">{L("বলে দ্রুততম পঞ্চাশ", "Fastest 50 (balls)")}</small></div>}
+            {D.bw.lg > 0 && <div><b>{N(Math.round((D.bw.d * 100) / D.bw.lg))}%</b><small className="muted">{L("ডট বল করেছেন", "Dot balls bowled")}</small></div>}
+            {D.bw.lg > 0 && <div><b>{D.bw.f ? f1(D.bw.lg / D.bw.f) : "–"}</b><small className="muted">{L("বলে একটা বাউন্ডারি দিয়েছেন", "Balls per boundary conceded")}</small></div>}
+            {D.bw.lg > 0 && <div><b>{f2(((D.bw.wd + D.bw.nb) * 6) / D.bw.lg)}</b><small className="muted">{L("ওভারপ্রতি ওয়াইড-নো বল", "Wides+NBs per over")}</small></div>}
+          </div>
+        </div>
+      )}
+      {phBat.length > 1 && (
+        <div className="card pd-c">
+          <div className="pd-h">{L("ম্যাচের ধাপ ধরে ব্যাটিং", "Batting by phase")}</div>
+          {phBat.map(([k, bn, en]) => { const x = D.ph[k]; return (
+            <div key={k} className="pd-row">
+              <div className="pd-row-t"><span>{L(bn, en)}</span><small className="muted">{L(`${N(x.b)} বল · আউট ${N(x.out)} · ডট ${N(Math.round((x.d * 100) / x.b))}%`, `${x.b} b · out ${x.out} · dots ${Math.round((x.d * 100) / x.b)}%`)}</small></div>
+              <div className="pd-bar"><i style={{ width: `${Math.min(100, (x.r * 100) / x.b / 2)}%` }} /><b>{N(x.r)} <small>({L("স্ট্রা.রে.", "SR")} {f1((x.r * 100) / x.b)})</small></b></div>
+            </div>
+          ); })}
+        </div>
+      )}
+      {phBowl.length > 1 && (
+        <div className="card pd-c">
+          <div className="pd-h">{L("ম্যাচের ধাপ ধরে বোলিং", "Bowling by phase")}</div>
+          {phBowl.map(([k, bn, en]) => { const x = D.ph[k]; const e = (x.rc * 6) / x.lg; return (
+            <div key={k} className="pd-row">
+              <div className="pd-row-t"><span>{L(bn, en)}</span><small className="muted">{L(`${N(ov(x.lg))} ওভার · ${N(x.w)} উইকেট`, `${ov(x.lg)} ov · ${x.w} wkts`)}</small></div>
+              <div className="pd-bar"><i className="g" style={{ width: `${Math.min(100, e * 7)}%` }} /><b>{L("ইকো", "Econ")} {f2(e)}</b></div>
+            </div>
+          ); })}
+        </div>
+      )}
+      {D.ps.pace.b > 0 && D.ps.spin.b > 0 && (
+        <div className="card pd-c">
+          <div className="pd-h">{L("পেস বনাম স্পিন (ব্যাটিং)", "Against pace vs spin")}</div>
+          <div className="bd-pvs">{["pace", "spin"].map((t) => { const x = D.ps[t]; return (
+            <div key={t} className={"bd-pvs-c pv-" + t}><small>{t === "pace" ? L("পেসের বিপক্ষে", "v pace") : L("স্পিনের বিপক্ষে", "v spin")}</small><b>{N(x.r)}</b><span className="muted">{L(`${N(x.b)} বল · স্ট্রা.রে. ${f1((x.r * 100) / x.b)} · আউট ${N(x.out)}`, `${x.b} b · SR ${f1((x.r * 100) / x.b)} · out ${x.out}`)}</span></div>
+          ); })}</div>
+        </div>
+      )}
+      {D.vhOn && D.vh.R.lg > 0 && D.vh.L.lg > 0 && (
+        <div className="card pd-c">
+          <div className="pd-h">{L("ডানহাতি বনাম বাঁহাতি ব্যাটার (বোলিং)", "Bowling v right/left-handers")}</div>
+          <div className="bd-pvs">{["R", "L"].map((h) => { const x = D.vh[h]; return (
+            <div key={h} className={"bd-pvs-c pv-" + (h === "R" ? "pace" : "spin")}><small>{h === "R" ? L("ডানহাতির বিপক্ষে", "v RHB") : L("বাঁহাতির বিপক্ষে", "v LHB")}</small><b>{N(x.w)}/{N(x.rc)}</b><span className="muted">{L(`${N(ov(x.lg))} ওভার · ইকো ${f2((x.rc * 6) / x.lg)}`, `${ov(x.lg)} ov · econ ${f2((x.rc * 6) / x.lg)}`)}</span></div>
+          ); })}</div>
+        </div>
+      )}
+      {D.q.n >= 6 && (
+        <div className="card pd-c">
+          <div className="pd-h">{L("ব্যাটিংয়ে নিয়ন্ত্রণ", "Batting control")}</div>
+          <div className="pd-capg"><div><b className="w">{N(Math.round((D.q.mid * 100) / D.q.n))}%</b><small className="muted">{L("ঠিকঠাক ব্যাটে", "Middled")}</small></div><div><b>{N(D.q.edge)}</b><small className="muted">{L("এজ", "Edges")}</small></div><div><b className="l">{N(D.q.beat)}</b><small className="muted">{L("বিট বা ফসকেছে", "Beaten/missed")}</small></div></div>
+        </div>
+      )}
+      {D.bq.n >= 6 && (D.bq.edge + D.bq.beat > 0) && (
+        <div className="card pd-c">
+          <div className="pd-h">{L("বলে ব্যাটারকে ঝামেলায় ফেলা", "Beating the bat")}</div>
+          <div className="pd-capg"><div><b>{N(D.bq.beat)}</b><small className="muted">{L("বার বিট করেছেন", "Times beaten the bat")}</small></div><div><b>{N(D.bq.edge)}</b><small className="muted">{L("বার এজ নিয়েছে", "Edges induced")}</small></div><div><b className="w">{N(Math.round(((D.bq.edge + D.bq.beat) * 100) / D.bq.n))}%</b><small className="muted">{L("বলে ভুল শট", "False-shot %")}</small></div></div>
+        </div>
+      )}
+      {D.shots.length >= 5 && <div className="card pd-c"><Wagon shots={D.shots} title={<div className="pd-h">{L("ক্যারিয়ারের ওয়াগন হুইল", "Career wagon wheel")}<small className="muted">{L(`${N(D.shots.length)} শট`, `${D.shots.length} shots`)}</small></div>} /></div>}
+      {D.pms.length >= 6 && (
+        <div className="card pd-c">
+          <div className="pd-h">{L("বোলিংয়ের পিচ ম্যাপ", "Bowling pitch map")}<small className="muted">{L(`${N(D.pms.length)} বল`, `${D.pms.length} balls`)}</small></div>
+          <Pitch dots={D.pms} size={200} />
+        </div>
+      )}
+      {(D.drops > 0 || D.given > 0) && (
+        <div className="card pd-c">
+          <div className="pd-h">{L("হাতছাড়া সুযোগ", "Missed chances")}</div>
+          <div className="pd-capg">{D.drops > 0 && <div><b className="l">{N(D.drops)}</b><small className="muted">{L("ফিল্ডিংয়ে হাতছাড়া", "Chances missed in the field")}</small></div>}{D.given > 0 && <div><b className="w">{N(D.given)}</b><small className="muted">{L("ব্যাটিংয়ে জীবন পেয়েছেন", "Lives given while batting")}</small></div>}</div>
+        </div>
+      )}
     </div>
   );
 }

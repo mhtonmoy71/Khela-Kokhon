@@ -9,7 +9,7 @@ import { compute, resultText, pointsTable, playerStats, rankings, W_BN, bnNum, s
 import { play, fxOf, soundOn, setSound } from "./lcFx.js";
 import { makePlayerCard, shareImage } from "./localCard.js";
 import { MatchViz, CardViz } from "./matchViz.jsx";
-import { DetailViz, hasDetail, Commentary } from "./ballDetail.jsx";
+import { DetailViz, hasDetail, Commentary, PlayerExtra } from "./ballDetail.jsx";
 
 // আলাদা অংশ নামাতে না পারলে (পুরোনো খোলা পাতা, সার্ভারে নতুন সংস্করণ): একবার নিজে থেকেই রিলোড, এরর পর্দা নয়
 const CHUNK_RE = /dynamically imported module|Importing a module script failed|error loading dynamically imported|ChunkLoadError|Loading chunk|Unable to preload CSS|Loading CSS chunk/i;
@@ -2090,7 +2090,7 @@ function TourPage({ id, user, toast }) {
               </label>
             </div>
           )}
-          {(() => { const its = scope === id ? items : other[scope] || null; return <><Leaderboard key={scope} items={its} names={names} />{its?.length > 0 && <h2 className="lc-ts-h">{L("সামগ্রিক পরিসংখ্যান", "Tournament overview")}</h2>}<TourSummary items={its} names={names} /></>; })()}
+          {(() => { const its = scope === id ? items : other[scope] || null; return <><Leaderboard key={scope} items={its} names={names} />{its?.length > 0 && <h2 className="lc-ts-h">{L("সামগ্রিক পরিসংখ্যান", "Tournament overview")}</h2>}<TourSummary items={its} names={names} />{its?.length > 1 && <Records items={its} names={names} />}</>; })()}
         </div>
       )}
       {tab === "honours" && <Honours seasons={seasons.length ? seasons : [t]} />}
@@ -2402,6 +2402,7 @@ function PlayerPage({ id, user, toast }) {
               </div>
           )}
             <PlayerDeep id={id} shown={shown} teamOf={teamOf} />
+            <PlayerExtra id={id} shown={shown} balls={balls} />
           </div>
           {user && <div className="sec"><DupePairs player={id} toast={toast} compact title={L("এটা কি আরেকটা প্রোফাইলেরও মানুষ?", "Same person as another profile?")} onDone={(to, from) => { if (from === id) lgo(`/local/p/${to}`); else location.reload(); }} /></div>}
           <div className="sec">
@@ -3014,7 +3015,7 @@ export function Leaderboard({ items, names, only }) {
   const cats = R.cats.filter((c) => c.group === g0);
   const cat = cats.find((c) => c.key === key) || cats[0];
   const f1 = (x) => (x == null ? "–" : N(x.toFixed(1))), f2 = (x) => (x == null ? "–" : N(x.toFixed(2)));
-  const val = (r) => cat.key === "hs" ? `${N(r.v)}${r.sub.no ? "*" : ""}` : cat.key === "bb" ? `${N(r.v)}/${N(r.sub.r)}` : cat.dec != null ? N(r.v.toFixed(cat.dec)) + (cat.key === "bpct" ? "%" : "") : N(r.v);
+  const val = (r) => cat.key === "f50fast" || cat.key === "f100fast" ? L(`${N(r.v)} বল`, `${r.v} b`) : cat.key === "dotpct" ? N(Math.round(r.v)) + "%" : cat.key === "hs" ? `${N(r.v)}${r.sub.no ? "*" : ""}` : cat.key === "bb" ? `${N(r.v)}/${N(r.sub.r)}` : cat.dec != null ? N(r.v.toFixed(cat.dec)) + (cat.key === "bpct" ? "%" : "") : N(r.v);
   const sub = (r) => {
     const x = r.sub || {};
     switch (cat.key) {
@@ -3039,6 +3040,13 @@ export function Leaderboard({ items, names, only }) {
       case "w3": case "bsr": return L(`${N(x.w)} উইকেট · ${N(x.o)} ওভার`, `${x.w} wkts · ${x.o} ov`);
       case "won": return L(`${N(x.m)} ম্যাচ · হার ${N(x.l)} · জয়ের হার ${N(x.m ? Math.round(((r.v) * 100) / Math.max(1, r.v + x.l)) : 0)}%`, `${x.m} matches · lost ${x.l} · win ${x.m ? Math.round((r.v * 100) / Math.max(1, r.v + x.l)) : 0}%`);
       case "wk": return L(`ক্যাচ ${N(x.ct)} · স্টাম্পিং ${N(x.st)} · ${N(x.m)} ম্যাচে কিপিং`, `ct ${x.ct} · st ${x.st} · kept in ${x.m}`);
+      case "f50fast": case "f100fast": return L(`${N(x.r)}${x.no ? "*" : ""} রানের ইনিংসে`, `in an innings of ${x.r}${x.no ? "*" : ""}`);
+      case "bpb": return L(`চার ${N(x.f4)} · ছক্কা ${N(x.f6)} · ${N(x.b)} বল`, `${x.f4}×4 · ${x.f6}×6 · ${x.b} balls`);
+      case "no": case "ducks": return L(`${N(x.inns)} ইনিংস · ${N(x.r)} রান`, `${x.inns} inns · ${x.r} runs`);
+      case "spell": return L(`${N(x.o)} ওভারে ${N(x.w)}/${N(x.r)}`, `${x.w}/${x.r} in ${x.o} ov`);
+      case "dotpct": return L(`${N(x.d)} ডট · ${N(x.o)} ওভার`, `${x.d} dots · ${x.o} ov`);
+      case "w5": return L(`${N(x.w)} উইকেট · ${N(x.o)} ওভার`, `${x.w} wkts · ${x.o} ov`);
+      case "ex": return L(`ওয়াইড ${N(x.wd)} · নো-বল ${N(x.nb)} · ${N(x.o)} ওভার`, `wd ${x.wd} · nb ${x.nb} · ${x.o} ov`);
       case "dis": return L(`ক্যাচ ${N(x.ct)} · স্টাম্পিং ${N(x.st)} · রান আউট ${N(x.ro)}`, `ct ${x.ct} · st ${x.st} · ro ${x.ro}`);
       default: return "";
     }
@@ -3101,7 +3109,77 @@ function StatsPage() {
       <div className="lc-topbar"><Back /><span className="lc-topbar-t">{L("র‍্যাংকিং", "Rankings")}</span></div>
       <div className="sec"><h1 className="lc-h1">{L("লোকাল ক্রিকেটের সেরা", "Local cricket's best")}</h1><p className="muted lc-note">{L("অ্যাপে স্কোর করা সব ম্যাচ মিলিয়ে", "Across all matches scored on the app")}</p></div>
       <div className="sec"><Leaderboard items={items} names={names} /></div>
+      {items?.length > 0 && <div className="sec"><Records items={items} names={names} /></div>}
     </>
+  );
+}
+
+// ═════════ রেকর্ড বই: দলের সর্বোচ্চ-সর্বনিম্ন সংগ্রহ, বড় জয়, সেরা জুটি, ছক্কা ═════════
+export function Records({ items, names = {} }) {
+  const { L, N } = useL();
+  const [k, setK] = useStick("rec:k:" + location.pathname, "hi");
+  const R = useMemo(() => {
+    if (!items?.length) return null;
+    const inns = [], wins = [], parts = [], agg = [];
+    for (const { m, st } of items) {
+      const tm = (sd) => (sd === "a" ? m.a : m.b);
+      let tot = 0;
+      for (const inn of st.inns) {
+        if (!inn.legal && !inn.runs) continue;
+        tot += inn.runs;
+        inns.push({ m, t: tm(inn.bat), op: tm(inn.bat === "a" ? "b" : "a"), r: inn.runs, w: inn.wkts, o: inn.oversTxt, all: inn.endReason === "allout", f6: inn.f6 || 0, f4: inn.f4 || 0, ex: inn.extrasTotal || 0, i: inn.i });
+        for (const p of inn.parts || []) if (p.a && p.b && p.runs) parts.push({ m, t: tm(inn.bat), a: p.a, b: p.b, r: p.runs, balls: p.balls, wkt: p.wkt });
+      }
+      if (tot) agg.push({ m, r: tot, w: st.inns.reduce((x, i) => x + i.wkts, 0) });
+      const res = m.summary?.res || st.result;
+      if (res?.winner && (res.by === "runs" || res.by === "wkts")) wins.push({ m, t: tm(res.winner), op: tm(res.winner === "a" ? "b" : "a"), by: res.by, v: res.margin, balls: res.balls });
+    }
+    const t5 = (a, f, asc) => [...a].sort((x, y) => (asc ? f(x) - f(y) : f(y) - f(x))).slice(0, 10);
+    return {
+      hi: t5(inns, (x) => x.r),
+      lo: t5(inns.filter((x) => x.all), (x) => x.r, true),
+      wr: t5(wins.filter((x) => x.by === "runs"), (x) => x.v),
+      ww: t5(wins.filter((x) => x.by === "wkts"), (x) => x.v * 1000 + (x.balls || 0)),
+      pt: t5(parts, (x) => x.r),
+      s6: t5(inns.filter((x) => x.f6), (x) => x.f6),
+      ag: t5(agg, (x) => x.r),
+      ex: t5(inns.filter((x) => x.ex), (x) => x.ex),
+    };
+  }, [items]);
+  if (!R) return null;
+  const when = (m) => (m.scheduled_at || m.created_at ? new Date(m.scheduled_at || m.created_at).toLocaleDateString(L("bn-BD", "en-GB"), { timeZone: "Asia/Dhaka", day: "numeric", month: "short", year: "numeric" }) : "");
+  const nm = (id) => names[id] || "…";
+  const TABS = [
+    ["hi", L("সর্বোচ্চ সংগ্রহ", "Highest totals"), (x) => <>{N(x.r)}/{N(x.w)}</>, (x) => L(`${N(x.o)} ওভার · বিপক্ষে ${x.op?.name || ""}`, `${x.o} ov · v ${x.op?.name || ""}`), (x) => x.t],
+    ["lo", L("সর্বনিম্ন (অলআউট)", "Lowest all-out"), (x) => N(x.r), (x) => L(`${N(x.o)} ওভার · বিপক্ষে ${x.op?.name || ""}`, `${x.o} ov · v ${x.op?.name || ""}`), (x) => x.t],
+    ["wr", L("বড় জয় (রানে)", "Biggest wins (runs)"), (x) => L(`${N(x.v)} রান`, `${x.v} runs`), (x) => L(`বিপক্ষে ${x.op?.name || ""}`, `v ${x.op?.name || ""}`), (x) => x.t],
+    ["ww", L("বড় জয় (উইকেটে)", "Biggest wins (wickets)"), (x) => L(`${N(x.v)} উইকেট`, `${x.v} wkts`), (x) => L(`বিপক্ষে ${x.op?.name || ""}${x.balls ? ` · ${N(x.balls)} বল বাকি` : ""}`, `v ${x.op?.name || ""}${x.balls ? ` · ${x.balls} balls left` : ""}`), (x) => x.t],
+    ["pt", L("সর্বোচ্চ জুটি", "Highest partnerships"), (x) => N(x.r), (x) => L(`${nm(x.a)} ও ${nm(x.b)} · ${N(x.balls)} বল · ${N(x.wkt)} নং উইকেট`, `${nm(x.a)} & ${nm(x.b)} · ${x.balls} b · ${x.wkt} wkt`), (x) => x.t],
+    ["s6", L("এক ইনিংসে বেশি ছক্কা", "Most sixes in an innings"), (x) => N(x.f6), (x) => L(`${N(x.r)}/${N(x.w)} · বিপক্ষে ${x.op?.name || ""}`, `${x.r}/${x.w} · v ${x.op?.name || ""}`), (x) => x.t],
+    ["ag", L("ম্যাচে মোট রান", "Highest match aggregate"), (x) => N(x.r), (x) => L(`${N(x.w)} উইকেট · ${x.m.a?.name} বনাম ${x.m.b?.name}`, `${x.w} wkts · ${x.m.a?.name} v ${x.m.b?.name}`), () => null],
+    ["ex", L("এক ইনিংসে বেশি অতিরিক্ত", "Most extras in an innings"), (x) => N(x.ex), (x) => L(`পেয়েছে ${x.t?.name || ""} · বিপক্ষে ${x.op?.name || ""}`, `to ${x.t?.name || ""} · v ${x.op?.name || ""}`), () => null],
+  ].filter(([key]) => R[key].length);
+  if (!TABS.length) return null;
+  const tab = TABS.find((x) => x[0] === k) || TABS[0];
+  const [, , val, sub, team] = tab;
+  return (
+    <div className="lc-rec">
+      <h2 className="lc-ts-h">{L("রেকর্ড বই", "Record book")}</h2>
+      <div className="lc-chips">{TABS.map(([key, l]) => <button key={key} className={"chip" + (key === tab[0] ? " on" : "")} onClick={() => setK(key)}>{l}</button>)}</div>
+      <div className="card lc-rec-l" key={tab[0]}>
+        {R[tab[0]].map((x, j) => {
+          const t = team(x);
+          return (
+            <button key={j} className="lc-rec-r" style={{ animationDelay: `${j * 30}ms` }} onClick={() => lgo(`/local/m/${x.m.id}`)}>
+              <span className={"lc-rec-k" + (j === 0 ? " g" : "")}>{N(j + 1)}</span>
+              {t ? <Pic kind="team" id={t.id} name={t.name} size={30} /> : null}
+              <span className="lc-rec-n"><b>{t ? t.name : `${x.m.a?.name} ${L("বনাম", "v")} ${x.m.b?.name}`}</b><small className="muted">{sub(x)}{when(x.m) ? ` · ${when(x.m)}` : ""}</small></span>
+              <span className="lc-rec-v">{val(x)}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
