@@ -14,6 +14,7 @@ import { DetailViz, hasDetail, Commentary, PlayerExtra } from "./ballDetail.jsx"
 // আলাদা অংশ নামাতে না পারলে (পুরোনো খোলা পাতা, সার্ভারে নতুন সংস্করণ): একবার নিজে থেকেই রিলোড, এরর পর্দা নয়
 const CHUNK_RE = /dynamically imported module|Importing a module script failed|error loading dynamically imported|ChunkLoadError|Loading chunk|Unable to preload CSS|Loading CSS chunk/i;
 const lazyRetry = (load) => lazy(() => load().catch((e) => {
+  if (window.__kkReload) return new Promise(() => {});   // রিলোড চলছে: খালি import() থেকে এরর দেখানো নয়
   let last = 0; try { last = +(sessionStorage.getItem("kk_chunk_reload") || 0); } catch { /* ignore */ }
   if (CHUNK_RE.test(String(e?.message || e)) && Date.now() - last > 120000) {
     try { sessionStorage.setItem("kk_chunk_reload", String(Date.now())); } catch { /* ignore */ }

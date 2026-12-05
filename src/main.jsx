@@ -65,7 +65,9 @@ async function newerBuild() {
 addEventListener("vite:preloadError", (ev) => {
   let last = 0; try { last = +(sessionStorage.getItem("kk_chunk_reload") || 0); } catch { /* ignore */ }
   if (Date.now() - last < 120000) return;
+  // preventDefault করলে import() খালি (undefined) ফেরত দেয়; রিলোড চলছে এটা জানিয়ে রাখা, যাতে পাতা-লোডার এরর না ছোড়ে
   ev.preventDefault();
+  window.__kkReload = true;
   try { sessionStorage.setItem("kk_chunk_reload", String(Date.now())); } catch { /* ignore */ }
   location.reload();
 });
