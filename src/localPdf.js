@@ -49,7 +49,7 @@ function html(m, st, names, lang, balls) {
       </div>`;
   }).join("");
   const date = new Date(m.scheduled_at || m.created_at).toLocaleDateString(bn ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka", day: "numeric", month: "long", year: "numeric" });
-  const toss = m.toss?.won ? (bn ? `টস: ${side(m.toss.won)}, ${m.toss.chose === "bat" ? "ব্যাটিং" : "বোলিং"} নিয়েছে` : `Toss: ${side(m.toss.won)}, chose to ${m.toss.chose}`) : "";
+  const toss = m.toss?.won && !m.toss.none ? (bn ? `টস: ${side(m.toss.won)}, ${m.toss.chose === "bat" ? "ব্যাটিং" : "বোলিং"} নিয়েছে` : `Toss: ${side(m.toss.won)}, chose to ${m.toss.chose}`) : "";
   return `
     <div style="width:760px;padding:28px 30px;background:#fff;color:#0e1a16;font-family:'Hind Siliguri','Noto Sans Bengali',system-ui,sans-serif">
       <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #00875a;padding-bottom:10px">

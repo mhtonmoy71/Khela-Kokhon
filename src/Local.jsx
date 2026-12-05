@@ -620,7 +620,7 @@ function MatchView({ id, user, goProfile, toast }) {
             : res ? res
             : st?.test && st.cur?.lead != null && !st.cur.over && st.cur.need == null && st.inns.length > 1 ? (st.cur.lead >= 0 ? L(`${sideNm(st.inns[st.cur.i - 1]?.bat)} এগিয়ে ${N(st.cur.lead)} রানে`, `${sideNm(st.inns[st.cur.i - 1]?.bat)} lead by ${st.cur.lead}`) : L(`${sideNm(st.inns[st.cur.i - 1]?.bat)} পিছিয়ে ${N(-st.cur.lead)} রানে`, `${sideNm(st.inns[st.cur.i - 1]?.bat)} trail by ${-st.cur.lead}`))
             : st?.cur?.need != null ? <>{st.cur.superOver ? L("সুপার ওভার · ", "Super over · ") : ""}{L(`জিততে দরকার ${N(st.cur.need)} রান, ${N(st.cur.ballsLeft)} বলে`, `Need ${st.cur.need} from ${st.cur.ballsLeft} balls`)}{st.cur.dls ? <small className="lc-dls">{L(`ডাকওয়ার্থ-লুইস লক্ষ্য ${N(st.cur.target)}`, `DLS target ${st.cur.target}`)}</small> : null}</>
-            : m.toss ? L(`টস জিতে ${sideNm(m.toss.won)} ${m.toss.chose === "bat" ? "ব্যাটিং" : "বোলিং"} নিয়েছে`, `${sideNm(m.toss.won)} won the toss and chose to ${m.toss.chose}`) : ""}
+            : m.toss?.none ? "" : m.toss ? L(`টস জিতে ${sideNm(m.toss.won)} ${m.toss.chose === "bat" ? "ব্যাটিং" : "বোলিং"} নিয়েছে`, `${sideNm(m.toss.won)} won the toss and chose to ${m.toss.chose}`) : ""}
         </div>
       </div>
       <div className="lc-actions">
@@ -1007,7 +1007,7 @@ function TeamDeep({ items, sidesOf, team }) {
       const mine = sidesOf(m); if (mine.length !== 1) continue;
       const me = mine[0], op = me === "a" ? m.b : m.a, res = st.result;
       const out = res?.winner === me ? "w" : res?.winner ? "l" : null;
-      if (m.toss?.won) { const won = m.toss.won === me; if (won) { toss.won++; if (out === "w") toss.wonW++; toss[m.toss.chose === "bat" ? "bat" : "bowl"]++; } else { toss.lost++; if (out === "w") toss.lostW++; } }
+      if (m.toss?.won && !m.toss.none) { const won = m.toss.won === me; if (won) { toss.won++; if (out === "w") toss.wonW++; toss[m.toss.chose === "bat" ? "bat" : "bowl"]++; } else { toss.lost++; if (out === "w") toss.lostW++; } }
       const first = st.inns[0]?.bat === me;
       if (out && !st.test) mode[first ? "f" : "c"][out]++;
       const yr = m.scheduled_at ? new Date(m.scheduled_at).getFullYear() : null;
