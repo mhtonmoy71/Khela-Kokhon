@@ -73,8 +73,16 @@ function TossStep({ m, toss, setToss }) {
   const { L } = useL();
   return (
     <div className="card lc-pad">
+      {toss.none ? (
+        <>
+          <b>{L("কে আগে ব্যাট করবে?", "Who bats first?")}</b>
+          <div className="lc-two">{["a", "b"].map((s) => <button key={s} className={"btn " + (toss.won === s ? "" : "ghost")} onClick={() => setToss({ won: s, chose: "bat", none: true })}>{sideName(m, s)}</button>)}</div>
+          <button className="link lc-mt" onClick={() => setToss({})}>{L("টস হয়েছে, সেটা দেব", "There was a toss")}</button>
+        </>
+      ) : <>
       <b>{L("টস জিতেছে কে?", "Who won the toss?")}</b>
       <div className="lc-two">{["a", "b"].map((s) => <button key={s} className={"btn " + (toss.won === s ? "" : "ghost")} onClick={() => setToss({ ...toss, won: s })}>{sideName(m, s)}</button>)}</div>
+      {!toss.won && <button className="link lc-mt" onClick={() => setToss({ none: true })}>{L("টস হয়নি বা জানা নেই", "No toss / not known")}</button>}
       {toss.won && (
         <>
           <b className="lc-mt">{L("কী নিল?", "Chose to")}</b>
@@ -84,6 +92,7 @@ function TossStep({ m, toss, setToss }) {
           </div>
         </>
       )}
+      </>}
     </div>
   );
 }
@@ -645,16 +654,6 @@ export function ScorePage({ id, user, goProfile, toast }) {
         </div>
       ) : (
         <div className="lc-pad-grid">
-          {ww === undefined && m.settings?.det === undefined && !balls.some((b) => b.data?.t === "b" && (Array.isArray(b.data.sh) || b.data.pm)) && (
-            <div className="lc-wwask lc-mode">
-              <div><b>{L("স্কোরিং কেমন হবে?", "Scoring style")}</b><small>{L("যেকোনোটাতেই প্রতি বলে একটাই চাপ। বাড়তি বিবরণ ঐচ্ছিক, না দিলেও চলে। পরে \"আরও\" থেকে বদলানো যায়।", "One tap per ball either way. Extra detail is optional. Change it later under More.")}</small></div>
-              <div className="lc-mode-l">
-                <button className="rec" onClick={() => setMode("none")}><b>{L("সাধারণ", "Simple")}</b><small>{L("সুপারিশ", "Recommended")}</small></button>
-                <button onClick={() => setMode("ww")}><b>{L("শটের দিক", "Direction")}</b><small>{L("ওয়াগন হুইল", "Wagon wheel")}</small></button>
-                <button onClick={() => setMode("det")}><b>{L("পূর্ণ বিবরণ", "Full detail")}</b><small>{L("পিচ, শট", "Pitch, shot")}</small></button>
-              </div>
-            </div>
-          )}
           {(det || ww) && <DetailStrip mode={det ? "det" : "ww"} d={detRow?.data} label={detLabel} nm={nm} hand={detRow ? hands[detRow.data.bat] : null}
             onChange={(p) => detRow && patchBall(detRow.seq, p)} onMore={() => setDetFull(true)} />}
           {[0, 1, 2, 3, 4, 6].map((r) => <button key={r} className={"lc-k" + (r === 4 ? " four" : r === 6 ? " six" : "")} disabled={busy} onClick={() => runKey(r)}>{r === 0 ? "•" : N(r)}</button>)}
@@ -757,7 +756,7 @@ function ScoreSheet({ kind, setKind, onClose, ball, push, nm, striker, ns, bowle
       : ["bowled", "caught", "lbw", "runout", "stumped", "hitwicket", "retiredout", "obstruct", "hittwice", "timedout"];
     const needF = wk === "caught" || wk === "stumped" || wk === "runout";
     const needWho = wk === "runout" || wk === "obstruct" || wk === "retiredout" || wk === "timedout";
-    const ready = wk && (!needF || f || wk === "runout") && (!needWho || who);
+    const ready = wk && (!needWho || who);   // ফিল্ডারের নাম ঐচ্ছিক
     body = (
       <>
         <b>{L("বলটা কেমন ছিল?", "What kind of ball?")}</b>
@@ -774,7 +773,7 @@ function ScoreSheet({ kind, setKind, onClose, ball, push, nm, striker, ns, bowle
             <div className="lc-seg3 two">{[[false, L("ফিল্ডার", "Fielder")], [true, L("উইকেটকিপার", "Wicketkeeper")]].map(([k, l]) => <button key={l} className={byWk === k ? "on" : ""} onClick={() => setByWk(k)}>{l}</button>)}</div></>
         )}
         {needF && (
-          <><b className="lc-mt">{wk === "caught" ? (byWk ? L("উইকেটকিপার কে ছিলেন?", "Who was keeping?") : L("ক্যাচ ধরেছেন কে?", "Caught by?")) : wk === "stumped" ? L("স্টাম্প করেছেন কে?", "Stumped by?") : L("রান আউট করেছেন কে? (ঐচ্ছিক)", "Run out by? (optional)")}</b>
+          <><b className="lc-mt">{wk === "caught" ? (byWk ? L("উইকেটকিপার কে ছিলেন? (ঐচ্ছিক)", "Who was keeping? (optional)") : L("ক্যাচ ধরেছেন কে? (ঐচ্ছিক)", "Caught by? (optional)")) : wk === "stumped" ? L("স্টাম্প করেছেন কে? (ঐচ্ছিক)", "Stumped by? (optional)") : L("রান আউট করেছেন কে? (ঐচ্ছিক)", "Run out by? (optional)")}</b>
             <div className="lc-xi">{bowlXI.map((p) => <button key={p} className={"lc-xi-p" + (f === p ? " on" : "")} onClick={() => setF(p)}>{nm(p)}{p === bowler ? L(" (বোলার)", " (bowler)") : ""}</button>)}</div>
             {addFielder && <AddToXi team={fieldTeam} xi={bowlXI} onAdd={async (p) => { await addFielder(p); setF(p.id); }} toast={toast} label={L("বদলি ফিল্ডার বা নতুন খেলোয়াড়", "Substitute or new player")} />}</>
         )}
@@ -805,11 +804,11 @@ function ScoreSheet({ kind, setKind, onClose, ball, push, nm, striker, ns, bowle
       </>
     ) : (
       <div className="lc-more">
-        <button className="btn block lc-more-main" onClick={() => setKind("runs")}>{L("ওভারথ্রো, শর্ট রান, দৌড়ে ৪-৫ রান", "Overthrows, short runs, 4-5 run")}</button>
+        <button className="btn ghost block" onClick={() => setKind("runs")}>{L("ওভারথ্রো, শর্ট রান, দৌড়ে ৪-৫ রান", "Overthrows, short runs, 4-5 run")}</button>
         <button className="btn ghost block" onClick={changeBowler}>{L("বোলার বদলান (ওভারের মাঝে)", "Change bowler")}</button>
         {setMode && (
           <div className="lc-more-mode">
-            <small className="muted">{L("স্কোরিং কতটা বিস্তারিত", "Scoring detail")}</small>
+            <small className="muted">{L("বাড়তি বিবরণ (ঐচ্ছিক; সাধারণে শুধু রান আর আউট)", "Extra detail (optional)")}</small>
             <div className="lc-seg3">{[["none", L("সাধারণ", "Simple")], ["ww", L("শটের দিক", "Direction")], ["det", L("পূর্ণ বিবরণ", "Full")]].map(([k, l]) => <button key={k} className={mode === k ? "on" : ""} onClick={() => setMode(k)}>{l}</button>)}</div>
           </div>
         )}
