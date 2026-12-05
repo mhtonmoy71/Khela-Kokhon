@@ -231,6 +231,9 @@ export function compute(m, events) {
       if (isBoundary(e, 4)) { st.f4++; inn.f4++; if (bw) bw.f4++; }
       if (isBoundary(e, 6)) { st.f6++; inn.f6++; if (bw) bw.f6++; }
       if (bat === 0) st.dots++;
+      // কত বলে পঞ্চাশ আর সেঞ্চুরি (দ্রুততম তালিকার জন্য)
+      if (!st.b50 && st.r >= 50) st.b50 = st.b;
+      if (!st.b100 && st.r >= 100) st.b100 = st.b;
     }
     if (bw) {
       bw.r += bowlerRuns;
@@ -577,7 +580,7 @@ export function rankings(items) {
         if (b.r > x.hs || (b.r === x.hs && !b.out)) { x.hs = b.r; x.hsNo = !b.out; }
         if (b.r >= 100) x.f100++; else if (b.r >= 50) x.f50++; else if (b.r >= 30) x.f30++;
         if (b.r === 0 && b.out) x.ducks++;
-        x.innsList.push({ r: b.r, b: b.b, no: !b.out, m: m.id });
+        x.innsList.push({ r: b.r, b: b.b, no: !b.out, m: m.id, b50: b.b50 || null, b100: b.b100 || null });
       }
       for (const w of inn.bowlers) {
         if (!(w.legal || w.wd || w.nb)) continue;
@@ -613,6 +616,8 @@ export function rankings(items) {
   const hsList = all.flatMap((x) => x.innsList.map((i) => ({ id: x.id, v: i.r, no: i.no, sub: { b: i.b, no: i.no } }))).sort((a, b) => b.v - a.v || a.sub.b - b.sub.b).slice(0, 50);
   const bbList = all.flatMap((x) => x.bowlList.filter((i) => i.w > 0).map((i) => ({ id: x.id, v: i.w, sub: { r: i.r, o: ov(i.legal) } }))).sort((a, b) => b.v - a.v || a.sub.r - b.sub.r).slice(0, 50);
   const bat = all.filter((x) => x.inns > 0), bowl = all.filter((x) => x.legal > 0);
+  const fast = (k) => all.flatMap((x) => x.innsList.filter((i) => i[k]).map((i) => ({ id: x.id, v: i[k], sub: { r: i.r, no: i.no } }))).sort((a, b) => a.v - b.v || b.sub.r - a.sub.r).slice(0, 50);
+  const spells = all.flatMap((x) => x.bowlList.filter((i) => i.legal >= 12).map((i) => ({ id: x.id, v: (i.r * 6) / i.legal, sub: { w: i.w, r: i.r, o: ov(i.legal) } }))).sort((a, b) => a.v - b.v || b.sub.w - a.sub.w).slice(0, 50);
   const cats = [
     { key: "mvp", group: "all", bn: "সবচেয়ে মূল্যবান", en: "Most valuable", list: top(all, (x) => x.mvp, (x) => ({ r: x.r, w: x.w })), hint: { bn: "রান, উইকেট, ক্যাচ আর ডট বল মিলিয়ে পয়েন্ট", en: "Points from runs, wickets, catches and dots" } },
     { key: "runs", group: "bat", bn: "সর্বোচ্চ রান", en: "Most runs", list: top(bat, (x) => x.r, (x) => ({ inns: x.inns, avg: x.avg, sr: x.sr })) },
@@ -639,6 +644,15 @@ export function rankings(items) {
     { key: "bsr", group: "bowl", bn: "সেরা বোলিং স্ট্রাইক রেট", en: "Best bowling strike rate", dec: 1, list: top(bowl.filter((x) => x.w >= 3), (x) => x.bsr, (x) => ({ w: x.w, o: ov(x.legal) }), 1), hint: { bn: "কত বল পরপর উইকেট · অন্তত ৩ উইকেট", en: "Balls per wicket · min 3 wickets" } },
     { key: "st", group: "field", bn: "সবচেয়ে বেশি স্টাম্পিং", en: "Most stumpings", list: top(all, (x) => x.st, (x) => ({ m: x.matches })) },
     { key: "ro", group: "field", bn: "সবচেয়ে বেশি রান আউট", en: "Most run outs", list: top(all, (x) => x.ro, (x) => ({ m: x.matches })) },
+    { key: "f50fast", group: "bat", bn: "দ্রুততম পঞ্চাশ", en: "Fastest fifty", list: fast("b50"), hint: { bn: "কত বলে পঞ্চাশ (বল ধরে স্কোর করা ম্যাচ)", en: "Balls taken (ball-by-ball matches)" } },
+    { key: "f100fast", group: "bat", bn: "দ্রুততম সেঞ্চুরি", en: "Fastest hundred", list: fast("b100") },
+    { key: "bpb", group: "bat", bn: "সবচেয়ে কম বলে বাউন্ডারি", en: "Balls per boundary", dec: 1, list: top(bat.filter((x) => x.b >= 30 && x.f4 + x.f6 > 0), (x) => x.b / (x.f4 + x.f6), (x) => ({ f4: x.f4, f6: x.f6, b: x.b }), 1), hint: { bn: "অন্তত ৩০ বল", en: "Min 30 balls" } },
+    { key: "no", group: "bat", bn: "সবচেয়ে বেশি অপরাজিত", en: "Most not outs", list: top(bat, (x) => x.no, (x) => ({ inns: x.inns, r: x.r })) },
+    { key: "ducks", group: "bat", bn: "সবচেয়ে বেশি শূন্য", en: "Most ducks", list: top(bat, (x) => x.ducks, (x) => ({ inns: x.inns, r: x.r })) },
+    { key: "spell", group: "bowl", bn: "এক ইনিংসে সেরা ইকোনমি", en: "Best economy in a spell", dec: 2, list: spells, hint: { bn: "অন্তত ২ ওভার", en: "Min 2 overs" } },
+    { key: "dotpct", group: "bowl", bn: "ডট বলের হার", en: "Dot-ball %", dec: 0, list: top(bowl.filter((x) => x.legal >= 24), (x) => (x.dots * 100) / x.legal, (x) => ({ o: ov(x.legal), d: x.dots })), hint: { bn: "অন্তত ৪ ওভার", en: "Min 4 overs" } },
+    { key: "w5", group: "bowl", bn: "পাঁচ উইকেট", en: "Five-wicket hauls", list: top(bowl, (x) => x.w5, (x) => ({ w: x.w, o: ov(x.legal) })) },
+    { key: "ex", group: "bowl", bn: "সবচেয়ে বেশি ওয়াইড-নো বল", en: "Most wides & no-balls", list: top(bowl, (x) => x.wd + x.nb, (x) => ({ wd: x.wd, nb: x.nb, o: ov(x.legal) })) },
     { key: "dis", group: "field", bn: "সবচেয়ে বেশি আউটে ভূমিকা", en: "Most dismissals", list: top(all, (x) => x.ct + x.st + x.ro, (x) => ({ ct: x.ct, st: x.st, ro: x.ro })) },
   ];
   return { players: P, cats: cats.filter((c) => c.list.length) };
