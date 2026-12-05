@@ -584,7 +584,7 @@ function MatchView({ id, user, goProfile, toast }) {
   };
   const pdf = async () => {
     toast(L("PDF তৈরি হচ্ছে…", "Preparing PDF…"));
-    try { const { downloadScorecard } = await import("./localPdf.js"); await downloadScorecard(m, st, names, lang); }
+    try { const { downloadScorecard } = await import("./localPdf.js"); await downloadScorecard(m, st, names, lang, balls || []); }
     catch { toast(L("PDF তৈরি করা গেল না", "Couldn't create the PDF"), 3000); }
   };
   return (
