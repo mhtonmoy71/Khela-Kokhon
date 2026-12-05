@@ -8,6 +8,7 @@ import { compute, summaryOf, resultText, battingSide, settingsOf, W_BN, bowlerCa
 import { Summary, Scorecard, BallByBall, lc, lgo, useL, nameMap, sideName, RulesForm, ballCls, PersonPicker, Pic, useFx, FxOverlay, SoundBtn, Confetti } from "./Local.jsx";
 import { fxOf, play } from "./lcFx.js";
 import { ShotPicker } from "./matchViz.jsx";
+import { BallDetail, BSTYLE } from "./ballDetail.jsx";
 
 const okr = ({ data, error }) => { if (error) throw error; return data; };
 const buzz = (p = 12) => { try { navigator.vibrate?.(p); } catch { /* ignore */ } };
@@ -295,6 +296,7 @@ export function ScorePage({ id, user, goProfile, toast }) {
   const [pend, setPend] = useState(() => readQ(id).length);
   const [cele, setCele] = useState(null);
   const [shot, setShot] = useState(null);
+  const [detB, setDetB] = useState(null);   // বিবরণ নেওয়ার জন্য সদ্য দেওয়া বল
   const flushing = useRef(false);
   const mRef = useRef(null);
   const load = async () => {
@@ -376,13 +378,31 @@ export function ScorePage({ id, user, goProfile, toast }) {
   }
 
   // শটের দিক রাখা (ওয়াগন হুইল): ম্যাচে একবার জিজ্ঞেস, যেকোনো সময় বদলানো যায়
-  const ww = m.settings?.ww;
-  async function setWw(v) {
-    const settings = { ...(m.settings || {}), ww: v };
+  // পূর্ণ বিবরণ (det): প্রতিটা বলের পর পিচ ম্যাপ, শট, ব্যাটে কেমন লাগল; শটের দিকও সেখানেই
+  const ww = m.settings?.ww, det = !!m.settings?.det;
+  async function setSet(patch) {
+    const settings = { ...(mRef.current?.settings || m.settings || {}), ...patch };
     setM((x) => ({ ...x, settings }));
     await sb.from("lc_matches").update({ settings }).eq("id", id).then(() => {}, () => {});
   }
-  const runKey = (r) => (ww && r > 0 ? setShot(r) : ball({ r }));
+  const setWw = (v) => setSet({ ww: v });
+  const setMode = (k) => setSet({ ww: k === "ww", det: k === "det" });
+  const hands = m.settings?.hand || {}, bstyles = m.settings?.bs || {};
+  const setHand = (pid, v) => setSet({ hand: { ...hands, [pid]: v } });
+  const setBstyle = (pid, v) => setSet({ bs: { ...bstyles, [pid]: v } });
+  const runKey = (r) => (ww && !det && r > 0 ? setShot(r) : ball({ r }));
+  // আগে দেওয়া বলে বিবরণ জুড়ে দেওয়া (নেট না থাকলে ফোনে জমা বলেই)
+  async function patchBall(seq, patch) {
+    if (!patch || !Object.keys(patch).length) return;
+    let data = null;
+    setBalls((bs) => (bs || []).map((b) => (b.seq === seq ? ((data = { ...b.data, ...patch }), { ...b, data }) : b)));
+    const q = readQ(id);
+    if (q.some((r) => r.seq === seq)) { writeQ(id, q.map((r) => (r.seq === seq ? { ...r, data: { ...r.data, ...patch } } : r))); return; }
+    const row = (balls || []).find((b) => b.seq === seq);
+    const full = { ...(row?.data || data || {}), ...patch };
+    const { error } = await sb.from("lc_balls").update({ data: full }).eq("match_id", id).eq("seq", seq);
+    if (error) toast(L("বিবরণ সেভ হয়নি", "Details not saved"), 2500);
+  }
 
   async function saveSummary(newBalls) {
     const ns2 = compute(m, newBalls);
@@ -400,6 +420,7 @@ export function ScorePage({ id, user, goProfile, toast }) {
     const k = fxOf(row.data);
     buzz(k === "six" || k === "out" ? [20, 40, 30] : k === "four" ? [15, 30, 15] : 12);
     if (k) fire(k);
+    if (det && row.data.t === "b") setDetB(row);
     const after = compute(m, next);
     if (after.cur.over) setTimeout(() => fire("win"), 900);
     else milestone(row.data, after);
@@ -540,7 +561,7 @@ export function ScorePage({ id, user, goProfile, toast }) {
       {pend > 0 && <div className="lc-offline"><i />{L(`নেট নেই। ${N(pend)}টি বল ফোনে জমা আছে, নেট ফিরলে নিজে থেকে সেভ হবে।`, `Offline. ${pend} ball${pend > 1 ? "s" : ""} saved on this phone, will sync automatically.`)}</div>}
       {cele && <div key={cele.at} className={"lc-cele k-" + cele.k} onClick={() => setCele(null)}><Confetti k={cele.at} kind="six" /><div className="lc-cele-in"><Pic kind="player" id={cele.who} name={nm(cele.who)} size={72} /><b>{cele.t}</b><span>{nm(cele.who)}</span><small>{cele.sub}</small></div></div>}
       <div className="lc-board lc-board-score">
-        <div className="lc-board-k"><span className="lc-pill live">{L("স্কোর তুলছেন", "SCORING")}</span>{cur.test && <span className="lc-pill">{L(`দিন ${N(cur.day || 1)}`, `DAY ${cur.day || 1}`)}</span>}<span>{cur.test ? L(`${N(i)} নং ইনিংস`, `Innings ${i}`) : i === 1 ? L("প্রথম ইনিংস", "1st innings") : L("দ্বিতীয় ইনিংস", "2nd innings")}</span><button className="lc-sc-cardbtn" onClick={() => setCard("card")}><svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="2.5" /><path d="M8 8.5h8M8 12h8M8 15.5h5" /></svg>{L("স্কোরকার্ড", "Scorecard")}</button></div>
+        <div className="lc-board-k"><span className="lc-pill live">{L("স্কোর তুলছেন", "SCORING")}</span>{inn?.pp?.ov > 0 && inn.legal < inn.pp.ov * st.S.bpo && <span className="lc-pill pp">{L(`পাওয়ারপ্লে ${N(inn.pp.ov)} ওভার`, `POWERPLAY ${inn.pp.ov}`)}</span>}{cur.test && <span className="lc-pill">{L(`দিন ${N(cur.day || 1)}`, `DAY ${cur.day || 1}`)}</span>}<span>{cur.test ? L(`${N(i)} নং ইনিংস`, `Innings ${i}`) : i === 1 ? L("প্রথম ইনিংস", "1st innings") : L("দ্বিতীয় ইনিংস", "2nd innings")}</span><button className="lc-sc-cardbtn" onClick={() => setCard("card")}><svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="2.5" /><path d="M8 8.5h8M8 12h8M8 15.5h5" /></svg>{L("স্কোরকার্ড", "Scorecard")}</button></div>
         <div className="lc-sc-main">
           <Pic kind="team" id={bs === "a" ? m.team_a : m.team_b} name={sideName(m, bs)} size={44} />
           <div className="lc-sc-num"><small>{sideName(m, bs)}</small><b>{N(inn?.runs || 0)}<em>/{N(inn?.wkts || 0)}</em></b></div>
@@ -562,7 +583,7 @@ export function ScorePage({ id, user, goProfile, toast }) {
             return (
               <div key={pid} className={"lc-now2-r" + (pid === striker ? " on" : "")}>
                 <Pic kind="player" id={pid} name={nm(pid)} size={34} />
-                <span className="lc-now2-n">{nm(pid)}{pid === striker && <i className="lc-strike" />}</span>
+                <span className="lc-now2-n">{nm(pid)}{pid === striker && <i className="lc-strike" />}{hands[pid] === "L" && <em className="lc-hand">{L("বাঁহাতি", "LHB")}</em>}</span>
                 <b>{N(b?.r || 0)}</b><small className="muted">({N(b?.b || 0)})</small>
               </div>
             );
@@ -570,7 +591,7 @@ export function ScorePage({ id, user, goProfile, toast }) {
           {bowler && (
             <div className="lc-now2-r bowl">
               <Pic kind="player" id={bowler} name={nm(bowler)} size={34} />
-              <span className="lc-now2-n">{nm(bowler)}</span>
+              <span className="lc-now2-n">{nm(bowler)}{bstyles[bowler] && <em className="lc-hand">{L(...BSTYLE.find((x) => x[0] === bstyles[bowler]).slice(1, 3))}</em>}</span>
               <b>{N(bw?.w || 0)}-{N(bw?.r || 0)}</b><small className="muted">({N(bw?.oversTxt || "0")})</small>
             </div>
           )}
@@ -609,11 +630,14 @@ export function ScorePage({ id, user, goProfile, toast }) {
         </div>
       ) : (
         <div className="lc-pad-grid">
-          {ww === undefined && !balls.some((b) => b.data?.t === "b" && Array.isArray(b.data.sh)) && (
-            <div className="lc-wwask">
-              <div className="lc-wwask-ic"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" /><path d="M20 20 31 9M20 20l-9-12M20 20l14 5M20 20 8 28" /></svg></div>
-              <div><b>{L("ওয়াগন হুইল চালু করবেন?", "Turn on the wagon wheel?")}</b><small>{L("প্রতি রানের পর মাঠের ছবিতে একবার ছুঁয়ে দেখাবেন শট কোন দিকে গেল। ম্যাচ পাতায় ওয়াগন হুইল দেখা যাবে। যেকোনো বলে বাদ দেওয়া যায়।", "After each scoring shot, tap where it went. The match page then shows a wagon wheel. You can skip any ball.")}</small></div>
-              <div className="lc-two"><button className="btn ghost" onClick={() => setWw(false)}>{L("না", "No")}</button><button className="btn" onClick={() => setWw(true)}>{L("চালু করুন", "Turn on")}</button></div>
+          {ww === undefined && m.settings?.det === undefined && !balls.some((b) => b.data?.t === "b" && (Array.isArray(b.data.sh) || b.data.pm)) && (
+            <div className="lc-wwask lc-mode">
+              <div><b>{L("কতটা বিস্তারিত স্কোর তুলবেন?", "How detailed should scoring be?")}</b><small>{L("পরে \"আরও\" থেকে বদলানো যায়।", "You can change this later under More.")}</small></div>
+              <div className="lc-mode-l">
+                <button onClick={() => setMode("none")}><b>{L("সাধারণ", "Simple")}</b><small>{L("শুধু রান, অতিরিক্ত আর আউট", "Runs, extras, wickets")}</small></button>
+                <button onClick={() => setMode("ww")}><b>{L("শটের দিকসহ", "With shot direction")}</b><small>{L("প্রতি রানের পর মাঠে ছুঁয়ে দিন; ওয়াগন হুইল", "Tap the field after each run; wagon wheel")}</small></button>
+                <button className="pro" onClick={() => setMode("det")}><b>{L("পূর্ণ বিবরণ (আন্তর্জাতিক মান)", "Full detail (international)")}</b><small>{L("প্রতি বলে পিচ ম্যাপ, শটের ধরন, ব্যাটে কেমন লাগল, শটের দিক, হাতছাড়া সুযোগ", "Pitch map, shot type, contact, direction, missed chances")}</small></button>
+              </div>
             </div>
           )}
           {[0, 1, 2, 3, 4, 6].map((r) => <button key={r} className={"lc-k" + (r === 4 ? " four" : r === 6 ? " six" : "")} disabled={busy} onClick={() => runKey(r)}>{r === 0 ? "•" : N(r)}</button>)}
@@ -624,6 +648,17 @@ export function ScorePage({ id, user, goProfile, toast }) {
           <button className="lc-k out" onClick={() => setSheet("w")}>{L("আউট", "Out")}</button>
           <button className="lc-k sm" disabled={!balls.length || busy} onClick={undo}>{L("মুছুন", "Undo")}</button>
           <button className="lc-k wide2" onClick={() => setSheet("more")}>{L("আরও", "More")}</button>
+        </div>
+      )}
+      {detB && (
+        <div className="veil" onClick={() => setDetB(null)}>
+          <div className="sheet lc-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="grab" />
+            <BallDetail key={detB.seq} d={detB.data} label={(() => { const x = ballLabel(detB.data, st.S); return x === "0" ? "•" : x; })()} nm={nm}
+              hand={hands[detB.data.bat]} setHand={(v) => setHand(detB.data.bat, v)} bstyle={bstyles[detB.data.bowl]} setBstyle={(v) => setBstyle(detB.data.bowl, v)}
+              fielders={m.xi?.[fs] || []} onSkip={() => setDetB(null)} onOff={() => { setDetB(null); setMode("none"); toast(L("বলের বিবরণ নেওয়া বন্ধ", "Ball details off")); }}
+              onSave={(p) => { const sq = detB.seq; setDetB(null); patchBall(sq, p); }} />
+          </div>
         </div>
       )}
       {shot && (
@@ -645,7 +680,7 @@ export function ScorePage({ id, user, goProfile, toast }) {
             <div className="lc-cardsheet-b">
               {card === "card" && <Scorecard m={m} st={st} nm={nm} />}
               {card === "sum" && <Summary m={m} st={st} nm={nm} />}
-              {card === "balls" && <BallByBall m={m} st={st} />}
+              {card === "balls" && <BallByBall m={m} st={st} balls={balls} nm={nm} />}
             </div>
             <button className="btn block lc-mt" onClick={() => setCard(null)}>{L("স্কোর তোলায় ফিরুন", "Back to scoring")}</button>
           </div>
@@ -655,7 +690,7 @@ export function ScorePage({ id, user, goProfile, toast }) {
       {sheet && <ScoreSheet kind={sheet} setKind={setSheet} onClose={() => setSheet(null)} ball={ball} push={push} nm={nm} striker={striker} ns={ns} bowler={bowler} bowlXI={bowlXI} S={st.S}
         fieldTeam={fs === "a" ? m.a : m.b} addFielder={(p) => addXi(fs, p)} toast={toast}
         i={i} inn={inn} cur={cur} balls={balls} fixBall={fixBall}
-        changeBowler={() => { setSel({ ...sel, bowler: null }); setSheet(null); }} ww={!!ww} setWw={(v) => { setWw(v); setSheet(null); toast(v ? L("ওয়াগন হুইল চালু", "Wagon wheel on") : L("ওয়াগন হুইল বন্ধ", "Wagon wheel off")); }}
+        changeBowler={() => { setSel({ ...sel, bowler: null }); setSheet(null); }} mode={det ? "det" : ww ? "ww" : "none"} setMode={(k) => { setMode(k); setSheet(null); toast(k === "det" ? L("পূর্ণ বিবরণ চালু", "Full detail on") : k === "ww" ? L("শটের দিক নেওয়া চালু", "Shot direction on") : L("সাধারণ স্কোরিং", "Simple scoring")); }}
         abandon={async () => { await sb.from("lc_matches").update({ status: "abandoned", updated_at: new Date().toISOString() }).eq("id", id); lgo(`/local/m/${id}`, true); }} />}
     </>
   );
@@ -678,12 +713,17 @@ function Pulse({ inn, cur, S, i }) {
 }
 
 // ── অতিরিক্ত রান, আউট আর অন্যান্য ──
-function ScoreSheet({ kind, setKind, onClose, ball, push, nm, striker, ns, bowler, bowlXI, S, i, inn, cur, balls, fixBall, changeBowler, abandon, fieldTeam, addFielder, toast, ww, setWw }) {
+function ScoreSheet({ kind, setKind, onClose, ball, push, nm, striker, ns, bowler, bowlXI, S, i, inn, cur, balls, fixBall, changeBowler, abandon, fieldTeam, addFielder, toast, mode, setMode }) {
   const { L, N } = useL();
   const [on, setOn] = useState("legal");          // আউটের বল: বৈধ / ওয়াইড / নো-বল
   const [edit, setEdit] = useState(null);         // ঠিক করার জন্য বাছা বল
   const [ov, setOv] = useState(() => cur?.maxOv || S.overs || 0);
-  const [bye, setBye] = useState(false);
+  const [bye, setBye] = useState(null);           // নো-বলে দৌড়ানো রান: null = ব্যাট থেকে, "b" = বাই, "lb" = লেগ বাই
+  const [src, setSrc] = useState("bat");          // রানের শিট: ব্যাট / বাই / লেগ বাই
+  const [rn, setRn] = useState(1);                // দৌড়ে নেওয়া রান
+  const [ot, setOt] = useState(0);                // ওভারথ্রো
+  const [sh1, setSh1] = useState(0);              // শর্ট রান
+  const [xd, setXd] = useState(false);            // রান আউটের আগে ব্যাটাররা পার হয়েছিলেন
   const [wk, setWk] = useState(null);
   const [f, setF] = useState(null);
   const [byWk, setByWk] = useState(false);       // ক্যাচ উইকেটকিপারের (লোকাল ক্রিকেটে কিপার বদলায়, তাই প্রতি ক্যাচে)
@@ -697,8 +737,8 @@ function ScoreSheet({ kind, setKind, onClose, ball, push, nm, striker, ns, bowle
   else if (kind === "nb") body = (
     <>
       <b>{L(`নো-বল (${N(S.nb)} রান)। ব্যাট থেকে কত রান?`, "No-ball. Runs off the bat?")}</b>
-      <label className="lc-sw"><input type="checkbox" checked={bye} onChange={(e) => setBye(e.target.checked)} />{L("রান ব্যাট থেকে নয় (বাই/লেগ বাই)", "Runs were byes")}</label>
-      <Row opts={[0, 1, 2, 3, 4, 6]} onPick={(n) => ball(bye ? { x: "nb", xr: n } : { x: "nb", r: n })} />
+      <div className="lc-seg3">{[[null, L("ব্যাট থেকে", "Off the bat")], ["b", L("বাই", "Byes")], ["lb", L("লেগ বাই", "Leg byes")]].map(([k, l]) => <button key={l} className={bye === k ? "on" : ""} onClick={() => setBye(k)}>{l}</button>)}</div>
+      <Row opts={bye ? [0, 1, 2, 3, 4] : [0, 1, 2, 3, 4, 6]} onPick={(n) => ball(bye ? { x: "nb", xr: n, ...(bye === "lb" ? { xk: "lb" } : {}) } : { x: "nb", r: n })} />
     </>
   );
   else if (kind === "b" || kind === "lb") body = <><b>{kind === "b" ? L("বাই: কত রান?", "Byes: how many?") : L("লেগ বাই: কত রান?", "Leg byes: how many?")}</b><p className="muted lc-note">{kind === "b" ? L("বল ব্যাটে বা শরীরে না লেগে রান।", "Runs without the ball touching bat or body.") : L("বল শরীরে লেগে রান (ব্যাটে নয়)।", "Runs off the body, not the bat.")}</p><Row opts={[1, 2, 3, 4]} onPick={(n) => ball({ x: kind, xr: n })} /></>;
@@ -731,15 +771,19 @@ function ScoreSheet({ kind, setKind, onClose, ball, push, nm, striker, ns, bowle
         )}
         {wk === "runout" && (
           <><b className="lc-mt">{L("আউটের আগে কত রান হয়েছে?", "Runs completed?")}</b>
-            <div className="lc-xi">{[0, 1, 2, 3].map((n) => <button key={n} className={"lc-xi-p" + (ran === n ? " on" : "")} onClick={() => setRan(n)}>{N(n)}</button>)}</div></>
+            <div className="lc-xi">{[0, 1, 2, 3].map((n) => <button key={n} className={"lc-xi-p" + (ran === n ? " on" : "")} onClick={() => setRan(n)}>{N(n)}</button>)}</div>
+            <b className="lc-mt">{L("আউটের সময় দুই ব্যাটার কি একে অপরকে পার হয়ে গিয়েছিলেন?", "Had the batters crossed?")}</b>
+            <p className="muted lc-note">{L("পার হলে অপর ব্যাটার যে প্রান্তে যাচ্ছিলেন সেখানেই থাকবেন। এতে ঠিক হয় পরের বলে কে স্ট্রাইকে।", "Decides who faces the next ball.")}</p>
+            <div className="lc-seg3 two">{[[false, L("না", "No")], [true, L("হ্যাঁ, পার হয়েছিলেন", "Yes, crossed")]].map(([k, l]) => <button key={l} className={xd === k ? "on" : ""} onClick={() => setXd(k)}>{l}</button>)}</div></>
         )}
         <button className="btn block lc-mt out-btn" disabled={!ready} onClick={() => {
           const w = { k: wk, out: needWho ? who : striker, f: f || null, ...(wk === "caught" ? { wk: byWk } : {}) };
           const n = wk === "runout" ? ran : 0;
+          const cr = wk === "runout" ? { cross: (n + (xd ? 1 : 0)) % 2 === 1 } : {};
           // ওয়াইডে দৌড়ানো রান ওয়াইডের অতিরিক্ত; নো-বলে ব্যাটের রান
-          if (on === "wd") ball({ x: "wd", xr: n, w });
-          else if (on === "nb") ball({ x: "nb", r: n, run: true, w });
-          else ball({ r: n, run: wk === "runout" ? true : undefined, w });
+          if (on === "wd") ball({ x: "wd", xr: n, w, ...cr });
+          else if (on === "nb") ball({ x: "nb", r: n, run: true, w, ...cr });
+          else ball({ r: n, run: wk === "runout" ? true : undefined, w, ...cr });
         }}>{L("আউট দিন", "Confirm out")}</button>
       </>
     );
@@ -752,13 +796,20 @@ function ScoreSheet({ kind, setKind, onClose, ball, push, nm, striker, ns, bowle
       </>
     ) : (
       <div className="lc-more">
-        <button className="btn ghost block" onClick={() => ball({ r: 5, run: true })}>{L("৫ রান (দৌড়ে)", "5 runs")}</button>
-        <button className="btn ghost block" onClick={() => ball({ r: 4, run: true })}>{L("৪ রান দৌড়ে (বাউন্ডারি নয়)", "4 runs (run)")}</button>
+        <button className="btn block lc-more-main" onClick={() => setKind("runs")}>{L("ওভারথ্রো, শর্ট রান, দৌড়ে ৪-৫ রান", "Overthrows, short runs, 4-5 run")}</button>
         <button className="btn ghost block" onClick={changeBowler}>{L("বোলার বদলান (ওভারের মাঝে)", "Change bowler")}</button>
-        {setWw && <button className="btn ghost block" onClick={() => setWw(!ww)}>{ww ? L("ওয়াগন হুইল বন্ধ করুন (শটের দিক আর জিজ্ঞেস নয়)", "Turn off wagon wheel") : L("ওয়াগন হুইল চালু করুন (শটের দিক রাখা)", "Turn on wagon wheel")}</button>}
+        {setMode && (
+          <div className="lc-more-mode">
+            <small className="muted">{L("স্কোরিং কতটা বিস্তারিত", "Scoring detail")}</small>
+            <div className="lc-seg3">{[["none", L("সাধারণ", "Simple")], ["ww", L("শটের দিক", "Direction")], ["det", L("পূর্ণ বিবরণ", "Full")]].map(([k, l]) => <button key={k} className={mode === k ? "on" : ""} onClick={() => setMode(k)}>{l}</button>)}</div>
+          </div>
+        )}
         <button className="btn ghost block" onClick={() => push({ t: "ret", p: striker })}>{L(`${nm(striker)} রিটায়ার্ড হার্ট`, `${nm(striker)} retired hurt`)}</button>
         {ns && <button className="btn ghost block" onClick={() => push({ t: "ret", p: ns })}>{L(`${nm(ns)} রিটায়ার্ড হার্ট`, `${nm(ns)} retired hurt`)}</button>}
-        <button className="btn ghost block" onClick={() => push({ t: "pen", r: 5 })}>{L("পেনাল্টি ৫ রান (ব্যাটিং দল)", "5 penalty runs")}</button>
+        <div className="lc-two">
+          <button className="btn ghost" onClick={() => push({ t: "pen", r: 5 })}>{L("পেনাল্টি ৫: ব্যাটিং দল", "5 pen: batting side")}</button>
+          <button className="btn ghost" onClick={() => push({ t: "pen", r: 5, to: "field" })}>{L("পেনাল্টি ৫: ফিল্ডিং দল", "5 pen: fielding side")}</button>
+        </div>
         {cur?.test ? (
           <>
             <button className="btn ghost block" onClick={() => setConfirm("dec")}>{L("ইনিংস ঘোষণা (ডিক্লেয়ার)", "Declare the innings")}</button>
@@ -774,6 +825,27 @@ function ScoreSheet({ kind, setKind, onClose, ball, push, nm, striker, ns, bowle
         <button className="btn ghost block" onClick={() => setConfirm("end")}>{L("ইনিংস শেষ", "End innings")}</button>
         <button className="btn ghost block lc-danger" onClick={() => setConfirm("abandon")}>{L("ম্যাচ পরিত্যক্ত", "Abandon match")}</button>
       </div>
+    );
+  }
+  if (kind === "runs") {
+    const otB = ot === 4;                                   // ওভারথ্রো সীমানায় গেলে দৌড় নয়
+    const counted = Math.max(0, rn - sh1) + ot;
+    const crossN = rn + (otB ? 0 : ot);
+    const swap = crossN % 2 === 1;
+    const ev = src === "bat" ? { r: counted, run: true } : { x: src, xr: counted };
+    body = (
+      <>
+        <b>{L("রান কোথা থেকে?", "Where did the runs come from?")}</b>
+        <div className="lc-seg3">{[["bat", L("ব্যাট থেকে", "Off the bat")], ["b", L("বাই", "Byes")], ["lb", L("লেগ বাই", "Leg byes")]].map(([k, l]) => <button key={k} className={src === k ? "on" : ""} onClick={() => setSrc(k)}>{l}</button>)}</div>
+        <b className="lc-mt">{L("দৌড়ে কত রান নিয়েছেন?", "Runs run")}</b>
+        <div className="lc-xi">{[0, 1, 2, 3, 4, 5].map((n) => <button key={n} className={"lc-xi-p" + (rn === n ? " on" : "")} onClick={() => { setRn(n); if (sh1 > n) setSh1(0); }}>{N(n)}</button>)}</div>
+        <b className="lc-mt">{L("ওভারথ্রো থেকে কত?", "Overthrows")}</b>
+        <div className="lc-xi">{[0, 1, 2, 3, 4].map((n) => <button key={n} className={"lc-xi-p" + (ot === n ? " on" : "")} onClick={() => setOt(n)}>{n === 4 ? L("৪ (সীমানায়)", "4 (boundary)") : N(n)}</button>)}</div>
+        <b className="lc-mt">{L("শর্ট রান (আম্পায়ার কত রান কেটেছেন)", "Short runs (disallowed)")}</b>
+        <div className="lc-xi">{[0, 1, 2].filter((n) => n <= rn).map((n) => <button key={n} className={"lc-xi-p" + (sh1 === n ? " on" : "")} onClick={() => setSh1(n)}>{n ? N(n) : L("নেই", "None")}</button>)}</div>
+        <div className="lc-runsum"><b>{L(`মোট ${N(counted)} রান`, `${counted} run${counted === 1 ? "" : "s"}`)}</b><small>{src === "bat" ? L("ব্যাটারের নামে", "to the batter") : src === "b" ? L("বাই, অতিরিক্তে", "as byes") : L("লেগ বাই, অতিরিক্তে", "as leg byes")} · {swap ? L("স্ট্রাইক বদলাবে", "strike changes") : L("স্ট্রাইক একই থাকবে", "same striker")}</small></div>
+        <button className="btn block lc-mt" disabled={!counted && !sh1} onClick={() => ball({ ...ev, ...(ot ? { ot } : {}), ...(sh1 ? { short: sh1 } : {}), cross: swap })}>{L("দিন", "Add")}</button>
+      </>
     );
   }
   if (kind === "rain") {

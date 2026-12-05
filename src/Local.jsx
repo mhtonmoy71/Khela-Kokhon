@@ -5,10 +5,11 @@
 // ═══════════════════════════════════════════════════════════════
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import { sb, DEMO, useT, Loading, TrophyIcon, UserAvatar, DateStrip, dayRangeUTC, dayKey } from "./App.jsx";
-import { compute, resultText, pointsTable, playerStats, rankings, W_BN, bnNum, settingsOf, followOnMargin, stageName, keepersOf } from "./cricket.js";
+import { compute, resultText, pointsTable, playerStats, rankings, W_BN, bnNum, settingsOf, followOnMargin, stageName, keepersOf, ppOvers } from "./cricket.js";
 import { play, fxOf, soundOn, setSound } from "./lcFx.js";
 import { makePlayerCard, shareImage } from "./localCard.js";
 import { MatchViz, CardViz } from "./matchViz.jsx";
+import { DetailViz, hasDetail, Commentary } from "./ballDetail.jsx";
 
 // আলাদা অংশ নামাতে না পারলে (পুরোনো খোলা পাতা, সার্ভারে নতুন সংস্করণ): একবার নিজে থেকেই রিলোড, এরর পর্দা নয়
 const CHUNK_RE = /dynamically imported module|Importing a module script failed|error loading dynamically imported|ChunkLoadError|Loading chunk|Unable to preload CSS|Loading CSS chunk/i;
@@ -641,7 +642,7 @@ function MatchView({ id, user, goProfile, toast }) {
           {tab === "stats" && <MatchStats m={m} st={st} nm={nm} balls={balls} />}
           {tab === "squad" && <MatchSquads m={m} st={st} nm={nm} />}
           {tab === "card" && st.card && <p className="sec muted lc-note lc-imp-note">{L(`এই ম্যাচ অন্য অ্যাপ থেকে আনা স্কোরকার্ড${m.card?.src ? ` (${m.card.src})` : ""}; বল ধরে হিসাব নেই। "হিসাবের বাইরে" রান মূল স্কোরকার্ডেও কোনো ব্যাটারের নামে ছিল না।`, "Imported scorecard; no ball-by-ball data.")}</p>}
-          {tab === "balls" && <BallByBall st={st} m={m} />}
+          {tab === "balls" && <BallByBall st={st} m={m} balls={balls} nm={nm} />}
         </>
       )}
       {canAdmin && <div className="sec"><AdminBox scope="match" id={m.id} toast={toast} title={L("এই ম্যাচের অ্যাডমিন ও স্কোরার", "Match admins & scorers")} /></div>}
@@ -739,6 +740,7 @@ function MatchStats({ m, st, nm, balls }) {
         <div className="cx-foot muted">{L(`ওভার: ${N(ov(A.legal))} বনাম ${N(ov(B.legal))}`, `Overs: ${ov(A.legal)} v ${ov(B.legal)}`)}</div>
       </div>
       {!st.card && balls?.length > 0 && <MatchViz m={m} st={st} balls={balls} nm={nm} />}
+      {!st.card && hasDetail(balls) && <DetailViz m={m} st={st} balls={balls} nm={nm} />}
       <CardViz m={m} st={st} nm={nm} balls={balls} />
       <h2 className="lc-ts-h">{L("সেরা পারফরম্যান্স", "Top performers")}</h2>
       {cat && (
@@ -1262,7 +1264,7 @@ export function Summary({ m, st, nm }) {
               <div className="lc-isum-h">
                 <Pic kind="team" id={tm(inn.bat)?.id} name={tm(inn.bat)?.name} size={30} />
                 <span className="lc-isum-n"><b>{tm(inn.bat)?.name}</b><small className="muted">{st.test ? L(`${N(Math.ceil(inn.i / 2))} নং ইনিংস`, `Innings ${Math.ceil(inn.i / 2)}`) : now ? L("এখন ব্যাট করছে", "Batting now") : L(`${N(inn.i)} নং ইনিংস`, `Innings ${inn.i}`)}</small></span>
-                <span className="lc-isum-s"><b>{N(inn.runs)}{inn.wkts < st.maxW ? <em>/{N(inn.wkts)}</em> : null}</b>{inn.legal ? <small>{L(`${N(ov(inn.legal))} ওভার`, `${ov(inn.legal)} ov`)} · {L("রা.রে.", "RR")} {N(inn.rr.toFixed(2))}</small> : null}</span>
+                <span className="lc-isum-s"><b>{N(inn.runs)}{inn.wkts < st.maxW ? <em>/{N(inn.wkts)}</em> : null}</b>{inn.legal ? <small>{L(`${N(ov(inn.legal))} ওভার`, `${ov(inn.legal)} ov`)} · {L("রা.রে.", "RR")} {N(inn.rr.toFixed(2))}</small> : null}{inn.pp?.ov > 0 && inn.legal ? <small className="lc-isum-pp">{L(`পাওয়ারপ্লে ${N(inn.pp.r)}/${N(inn.pp.w)}`, `Powerplay ${inn.pp.r}/${inn.pp.w}`)}</small> : null}</span>
               </div>
               <div className="lc-isum-g">
                 <div>
@@ -1480,10 +1482,18 @@ export function Scorecard({ m, st, nm }) {
   );
 }
 
-export function BallByBall({ st, m }) {
+export function BallByBall({ st, m, balls, nm }) {
   const { L, N } = useL();
+  const [ci, setCi] = useState(st.inns[st.inns.length - 1]?.i || 1);
   return (
     <div className="sec">
+      {balls?.length > 0 && nm && (
+        <div className="card lc-bbb">
+          <div className="lc-inn-h"><b>{L("ধারাভাষ্য", "Commentary")}</b>
+            {st.inns.length > 1 && <span className="lc-chips">{st.inns.map((x) => <button key={x.i} className={"chip" + (ci === x.i ? " on" : "")} onClick={() => setCi(x.i)}>{sideName(m, x.bat)}</button>)}</span>}</div>
+          <Commentary m={m} st={st} balls={balls} nm={nm} i={ci} />
+        </div>
+      )}
       {[...st.inns].reverse().map((inn) => (
         <div key={inn.i} className="card lc-bbb">
           <div className="lc-inn-h"><b>{sideName(m, inn.bat)}</b><span>{N(inn.runs)}/{N(inn.wkts)}</span></div>
@@ -1900,6 +1910,12 @@ export function RulesForm({ value, onChange }) {
             <button type="button" className={"chip" + (v.maxBo === 0 ? " on" : "")} onClick={() => set("maxBo", 0)}>{L("সীমা নেই", "No limit")}</button>
           </div>
           <NumChips value={v.maxBo > 0 ? v.maxBo : null} opts={[1, 2, 3, 4, 5, 10]} max={50} onPick={(n) => set("maxBo", n)} />
+          <label className="lc-lbl">{L("পাওয়ারপ্লে (শুরুর ওভার)", "Powerplay overs")}</label>
+          <div className="lc-chips wrap">
+            <button type="button" className={"chip" + (v.pp == null ? " on" : "")} onClick={() => set("pp", null)}>{L(`নিয়ম মতো (${N(ppOvers(v))})`, `Standard (${ppOvers(v)})`)}</button>
+            <button type="button" className={"chip" + (v.pp === 0 ? " on" : "")} onClick={() => set("pp", 0)}>{L("নেই", "None")}</button>
+          </div>
+          <NumChips value={v.pp > 0 ? v.pp : null} opts={[2, 3, 4, 6, 10]} max={Math.max(1, v.overs || 20)} onPick={(n) => set("pp", n)} />
           <label className="lc-sw"><input type="checkbox" checked={!!v.freeHit} onChange={(e) => set("freeHit", e.target.checked)} />{L("নো-বলের পরের বলে ফ্রি হিট", "Free hit after a no-ball")}</label>
         </>
       )}

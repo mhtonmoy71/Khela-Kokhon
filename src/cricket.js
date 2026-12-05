@@ -7,9 +7,13 @@
 //        i = ইনিংস (১, ২; সুপার ওভার ৩, ৪) · bat = স্ট্রাইকার · ns = নন-স্ট্রাইকার · bowl = বোলার
 //        r = ব্যাট থেকে রান · x = "wd" | "nb" | "b" | "lb" · xr = বাই/লেগ বাই/ওয়াইডে দৌড়ে নেওয়া রান
 //        run = r দৌড়ে নেওয়া (৪ মানেই বাউন্ডারি নয়)
+//        xk = "lb" নো-বলে দৌড়ানো রান লেগ বাই (না থাকলে বাই) · ot = এর মধ্যে ওভারথ্রোর রান · short = শর্ট রান (কত রান কাটা গেল)
+//        cross = ব্যাটাররা প্রান্ত বদলেছেন কি না (দেওয়া থাকলে স্ট্রাইক এটা দেখে; শর্ট রান, রান আউটে ক্রস করা)
+//        বলের বিবরণ (ঐচ্ছিক, শুধু ছবি আর পরিসংখ্যানে): sh = শটের দিক [x,y] · pm = বল কোথায় পড়ল [x,y] (পিচে)
+//        st = শটের ধরন · q = ব্যাটে কেমন লাগল (mid | edge | beat | miss | left | pad) · drop = {k: catch|runout|stump, f} হাতছাড়া সুযোগ · note = মন্তব্য
 //        w = {k, out, f} আউট: k = bowled | caught | lbw | stumped | runout | hitwicket | obstruct | hittwice | timedout | retiredout
 //   রিটায়ার্ড হার্ট {t:"ret", i, p}       (পরে আবার নামতে পারেন)
-//   পেনাল্টি রান   {t:"pen", i, r}        (ব্যাটিং দলকে)
+//   পেনাল্টি রান   {t:"pen", i, r, to?}   (ব্যাটিং দলকে; to = "field" হলে ফিল্ডিং দলকে: তাদের পরের ইনিংসে, না থাকলে আগের ইনিংসে)
 //   ইনিংস শেষ     {t:"end", i}            (ঘোষণা বা অন্য কারণে)
 //
 //  নিয়ম (lc_matches.settings): overs, bpo (ওভারে বল, ৬), players (দলে, ১১), wd / nb (ওয়াইড ও নো-বলের রান, ১),
@@ -156,6 +160,8 @@ export function compute(m, events) {
         inn.maxOv = k === 2 && inns[0]?.maxOv ? inns[0].maxOv : S.overs || 0;
       }
       inn.rStart = inn.maxOv ? dlRes(inn.maxOv, 0) : 100;
+      inn.pp = { ov: k <= 2 ? ppOvers(S) : 0, r: 0, w: 0 };
+      if (penDue[inn.bat]) { inn.runs += penDue[inn.bat]; inn.extras.pen += penDue[inn.bat]; penDue[inn.bat] = 0; }
       inn.rLost = 0;
       inns.push(inn);
     }
@@ -163,6 +169,7 @@ export function compute(m, events) {
   };
   const ovLeft = (inn, maxOv) => Math.max(0, maxOv - inn.legal / S.bpo);
   let part = null;
+  const penDue = { a: 0, b: 0 };   // ফিল্ডিং দলের পেনাল্টি, তাদের পরের ইনিংস শুরু হলে যোগ হবে
   let freeHitNext = false;
   let last = null;
 
@@ -186,6 +193,15 @@ export function compute(m, events) {
       continue;
     }
     if (e.t === "end") { inn.done = true; inn.endReason = e.reason === "rain" ? "rain" : e.reason === "dec" ? "dec" : inn.endReason || "end"; continue; }
+    if (e.t === "pen" && e.to === "field") {
+      const fside = other(inn.bat);
+      const later = inns.find((x) => x.bat === fside && x.i > i);
+      const earlier = [...inns].reverse().find((x) => x.bat === fside && x.i < i);
+      // সীমিত ওভারে প্রথম ইনিংসে হলে দ্বিতীয় ইনিংস শুরু হলে যোগ; নইলে আগের ইনিংসে
+      const tgt = later || (TEST ? (i < 4 ? null : earlier) : i % 2 === 1 ? null : earlier);
+      if (tgt) { tgt.runs += e.r || 0; tgt.extras.pen += e.r || 0; } else penDue[fside] += e.r || 0;
+      continue;
+    }
     if (e.t === "pen") { inn.runs += e.r || 0; inn.extras.pen += e.r || 0; inn.overs[inn.overs.length - 1].push(ballLabel(e, S)); inn.overTot[inn.overTot.length - 1] += e.r || 0; continue; }
     if (e.t === "ret") { const b = batterOf(inn, e.p); if (b) b.retired = true; continue; }
     if (e.t !== "b") continue;
@@ -198,13 +214,15 @@ export function compute(m, events) {
     if (!part || part.key !== pk || part.i !== i) { part = { key: pk, i, a: e.bat, b: e.ns, runs: 0, balls: 0, wkt: inn.wkts + 1 }; inn.parts.push(part); }
 
     const bat = e.r || 0, xr = e.xr || 0;
+    const inPP = inn.pp?.ov && inn.legal < inn.pp.ov * S.bpo;
     let total = bat, bowlerRuns = bat, legal = true;
     if (e.x === "wd") { const ex = (S.wd ?? 1) + xr; total = ex; bowlerRuns = ex; legal = false; inn.extras.wd += ex; if (bw) bw.wd += ex; }
-    else if (e.x === "nb") { const pen = S.nb ?? 1; total = pen + bat + xr; bowlerRuns = pen + bat; legal = false; inn.extras.nb += pen; inn.extras.b += xr; if (bw) bw.nb += 1; }
+    else if (e.x === "nb") { const pen = S.nb ?? 1; total = pen + bat + xr; bowlerRuns = pen + bat; legal = false; inn.extras.nb += pen; inn.extras[e.xk === "lb" ? "lb" : "b"] += xr; if (bw) bw.nb += 1; }
     else if (e.x === "b" || e.x === "lb") { total = xr; bowlerRuns = 0; inn.extras[e.x] += xr; }
 
     inn.runs += total;
     part.runs += total;
+    if (inPP) inn.pp.r += total;
     if (e.x !== "wd") { part.balls++; }
     // ব্যাটার: ব্যাটের রান আর বল (ওয়াইড বাদে সব বলে বল খেলা)
     if (st && e.x !== "wd") {
@@ -232,6 +250,7 @@ export function compute(m, events) {
         if (ob) ob.out = { k: e.w.k, bowl: BOWLER_W.has(e.w.k) ? e.bowl : null, f: e.w.f || null, ...(e.w.wk != null ? { wk: !!e.w.wk } : {}) };
         if (bw && BOWLER_W.has(e.w.k)) bw.w++;
         inn.wkts++;
+        if (inPP) inn.pp.w++;
         inn.fow.push({ w: inn.wkts, r: inn.runs, over: oversTxt(inn.legal, S.bpo), id: outId });
       }
     }
@@ -377,7 +396,7 @@ function current(m, inns, S, last, freeHit, evs, superOver, T, res0) {
   const retired = new Set(inn.batters.filter((b) => b.retired).map((b) => b.id));
   let striker = lb?.bat || null, ns = lb?.ns || null;
   if (lb) {
-    if (ranRuns(lb) % 2 === 1) [striker, ns] = [ns, striker];
+    if (lb.cross != null ? lb.cross : ranRuns(lb) % 2 === 1) [striker, ns] = [ns, striker];
     const overDone = lb.x !== "wd" && lb.x !== "nb" && inn.legal > 0 && inn.legal % S.bpo === 0;
     if (overDone) [striker, ns] = [ns, striker];
     // আউট হওয়া ব্যাটারের জায়গা খালি
@@ -404,6 +423,9 @@ function current(m, inns, S, last, freeHit, evs, superOver, T, res0) {
       lead: totOf(inns, inn.bat) - totOf(inns, other(inn.bat)) } : {}),
   };
 }
+
+// পাওয়ারপ্লে কত ওভার (নিয়মে না থাকলে মোট ওভারের ৩০%, সর্বোচ্চ ১০; ০ = নেই; টেস্টে নেই)
+export const ppOvers = (S) => (S.format === "test" || S.pp === 0 ? 0 : S.pp || (S.overs ? Math.min(10, Math.round(S.overs * 0.3)) : 0));
 
 // বোলারের সর্বোচ্চ ওভার (নিয়মে না থাকলে মোট ওভারের পাঁচ ভাগের এক ভাগ, ভগ্নাংশ ওপরে; ০ = সীমা নেই)
 export const bowlerCap = (S) => (S.maxBo === 0 ? 0 : S.maxBo || (S.overs ? Math.ceil(S.overs / 5) : 0));
