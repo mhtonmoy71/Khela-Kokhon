@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { sb, Loading } from "./App.jsx";
 import { compute, summaryOf, resultText, battingSide, settingsOf, W_BN, bowlerCap, ballLabel } from "./cricket.js";
-import { Summary, Scorecard, BallByBall, lc, lgo, useL, nameMap, sideName, RulesForm, ballCls, PersonPicker, Pic, useFx, FxOverlay, SoundBtn, Confetti } from "./Local.jsx";
+import { MatchTabs, lc, lgo, useL, nameMap, sideName, RulesForm, ballCls, PersonPicker, Pic, useFx, FxOverlay, SoundBtn, Confetti } from "./Local.jsx";
 import { fxOf, play } from "./lcFx.js";
 import { BallDetail, DetailStrip, BSTYLE } from "./ballDetail.jsx";
 
@@ -691,13 +691,11 @@ export function ScorePage({ id, user, goProfile, toast }) {
           <div className="sheet lc-cardsheet" onClick={(e) => e.stopPropagation()}>
             <div className="grab" />
             <div className="lc-cardsheet-h">
-              <div className="seg">{[["card", L("স্কোরকার্ড", "Scorecard")], ["sum", L("সংক্ষেপ", "Summary")], ["balls", L("ওভার ধরে", "Overs")]].map(([k, l]) => <button key={k} className={card === k ? "on" : ""} onClick={() => setCard(k)}>{l}</button>)}</div>
+              <div className="lc-cardsheet-t"><b>{L("দর্শকেরা যা দেখছেন", "What viewers see")}</b><a className="link" href={`/local/m/${id}`} target="_blank" rel="noopener">{L("পাবলিক পাতা খুলুন", "Open public page")}</a></div>
               <button className="lc-x" aria-label={L("বন্ধ", "Close")} onClick={() => setCard(null)}>×</button>
             </div>
             <div className="lc-cardsheet-b">
-              {card === "card" && <Scorecard m={m} st={st} nm={nm} />}
-              {card === "sum" && <Summary m={m} st={st} nm={nm} />}
-              {card === "balls" && <BallByBall m={m} st={st} balls={balls} nm={nm} />}
+              <MatchTabs m={m} st={st} balls={balls} nm={nm} tab={card} setTab={setCard} />
             </div>
             <button className="btn block lc-mt" onClick={() => setCard(null)}>{L("স্কোর তোলায় ফিরুন", "Back to scoring")}</button>
           </div>

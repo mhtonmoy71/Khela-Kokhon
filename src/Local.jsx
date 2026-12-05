@@ -631,18 +631,9 @@ function MatchView({ id, user, goProfile, toast }) {
       </div>
       {m.status !== "scheduled" && st && (
         <>
-          <div className="mp-tabs afp-tabs" role="tablist">
-            {[["sum", m.status === "live" ? L("লাইভ", "Live") : L("সংক্ষেপ", "Summary")], ["card", L("স্কোরকার্ড", "Scorecard")], ["stats", L("পরিসংখ্যান", "Stats")], ...(m.xi?.a?.length || m.xi?.b?.length ? [["squad", L("স্কোয়াড", "Squads")]] : []), ...(st.card ? [] : [["balls", L("ওভার ধরে", "Overs")]])].map(([k, l]) => (
-              <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>
-            ))}
-          </div>
-          {(m.potm || (canAdmin && m.status === "done")) && <Potm m={m} st={st} nm={nm} canEdit={canAdmin && m.status === "done"} onSet={(pid) => setM({ ...m, potm: pid })} toast={toast} />}
-          {tab === "sum" && <Summary m={m} st={st} nm={nm} />}
-          {tab === "card" && <Scorecard m={m} st={st} nm={nm} />}
-          {tab === "stats" && <MatchStats m={m} st={st} nm={nm} balls={balls} />}
-          {tab === "squad" && <MatchSquads m={m} st={st} nm={nm} />}
-          {tab === "card" && st.card && <p className="sec muted lc-note lc-imp-note">{L(`এই ম্যাচ অন্য অ্যাপ থেকে আনা স্কোরকার্ড${m.card?.src ? ` (${m.card.src})` : ""}; বল ধরে হিসাব নেই। "হিসাবের বাইরে" রান মূল স্কোরকার্ডেও কোনো ব্যাটারের নামে ছিল না।`, "Imported scorecard; no ball-by-ball data.")}</p>}
-          {tab === "balls" && <BallByBall st={st} m={m} balls={balls} nm={nm} />}
+          <MatchTabs m={m} st={st} balls={balls} nm={nm} tab={tab} setTab={setTab}>
+            {(m.potm || (canAdmin && m.status === "done")) && <Potm m={m} st={st} nm={nm} canEdit={canAdmin && m.status === "done"} onSet={(pid) => setM({ ...m, potm: pid })} toast={toast} />}
+          </MatchTabs>
         </>
       )}
       {canAdmin && <div className="sec"><AdminBox scope="match" id={m.id} toast={toast} title={L("এই ম্যাচের অ্যাডমিন ও স্কোরার", "Match admins & scorers")} /></div>}
@@ -658,6 +649,27 @@ function MatchView({ id, user, goProfile, toast }) {
         </div>
       )}
       {!user && m.status !== "done" && <div className="sec"><p className="muted lc-note">{L("স্কোরার হলে লগইন করুন।", "Scorer? Log in.")} <button className="link" onClick={goProfile}>{L("লগইন", "Log in")}</button></p></div>}
+    </>
+  );
+}
+
+// ম্যাচের পাবলিক ট্যাব (দর্শকের পাতা আর স্কোর তোলার মাঝে একই জিনিস); children বসে ট্যাবের নিচে, বিষয়ের ওপরে
+export function MatchTabs({ m, st, balls, nm, tab, setTab, children }) {
+  const { L } = useL();
+  const T = [["sum", m.status === "live" ? L("লাইভ", "Live") : L("সংক্ষেপ", "Summary")], ["card", L("স্কোরকার্ড", "Scorecard")], ["stats", L("পরিসংখ্যান", "Stats")], ...(m.xi?.a?.length || m.xi?.b?.length ? [["squad", L("স্কোয়াড", "Squads")]] : []), ...(st.card ? [] : [["balls", L("ওভার ধরে", "Overs")]])];
+  const t = T.some((x) => x[0] === tab) ? tab : "sum";
+  return (
+    <>
+      <div className="mp-tabs afp-tabs" role="tablist">
+        {T.map(([k, l]) => <button key={k} className={t === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}
+      </div>
+      {children}
+      {t === "sum" && <Summary m={m} st={st} nm={nm} />}
+      {t === "card" && <Scorecard m={m} st={st} nm={nm} />}
+      {t === "stats" && <MatchStats m={m} st={st} nm={nm} balls={balls} />}
+      {t === "squad" && <MatchSquads m={m} st={st} nm={nm} />}
+      {t === "card" && st.card && <p className="sec muted lc-note lc-imp-note">{L(`এই ম্যাচ অন্য অ্যাপ থেকে আনা স্কোরকার্ড${m.card?.src ? ` (${m.card.src})` : ""}; বল ধরে হিসাব নেই। "হিসাবের বাইরে" রান মূল স্কোরকার্ডেও কোনো ব্যাটারের নামে ছিল না।`, "Imported scorecard; no ball-by-ball data.")}</p>}
+      {t === "balls" && <BallByBall st={st} m={m} balls={balls} nm={nm} />}
     </>
   );
 }
