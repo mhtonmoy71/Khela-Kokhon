@@ -1647,6 +1647,89 @@ export function DupePairs({ player, team, toast, onDone, title, compact }) {
   );
 }
 
+// ═════════ নিজে খুঁজে দুই প্রোফাইল মেলানো (খেলোয়াড়ের পাতা থেকে) ═════════
+function MergeSheet({ id, toast, onClose, onDone }) {
+  const { L, N } = useL();
+  const [me, setMe] = useState(null);
+  const [q, setQ] = useState("");
+  const [res, setRes] = useState(null);
+  const [pick, setPick] = useState(null);
+  const [together, setTogether] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { lc.rpc("lc_player_brief", { p: id }).then((b) => { setMe(b); setQ(b?.name || ""); }).catch(() => setMe(false)); }, [id]);
+  useEffect(() => {
+    const t = q.trim(); if (t.length < 2) { setRes([]); return; }
+    let a = true; setRes(null);
+    const h = setTimeout(() => lc.rpc("lc_player_suggest", { p_q: t, p_team: null }).then((r) => a && setRes((r || []).filter((x) => x.id !== id))).catch(() => a && setRes([])), 300);
+    return () => { a = false; clearTimeout(h); };
+  }, [q, id]);
+  // একই ম্যাচে দুজন থাকলে কখনোই একই মানুষ নন
+  useEffect(() => {
+    if (!pick) return; setTogether(null);
+    Promise.all([lc.rpc("lc_player_matches", { p_player: id }), lc.rpc("lc_player_matches", { p_player: pick.id })])
+      .then(([x, y]) => { const s = new Set((x || []).map((m) => m.id)); setTogether((y || []).some((m) => s.has(m.id))); }).catch(() => setTogether(false));
+  }, [pick, id]);
+  async function merge(from, to) {
+    setBusy(true);
+    const r = await lc.rpc("lc_merge_player", { p_from: from.id, p_to: to.id }).catch(() => null);
+    setBusy(false);
+    if (r?.ok) { toast(L(`${from.name}-এর সব ম্যাচ এখন ${to.name}-এর প্রোফাইলে`, "Merged")); onDone(to.id, from.id); return; }
+    toast(r?.error === "registered" ? L(`${from.name} অ্যাপে নিজের অ্যাকাউন্টে যুক্ত, তাই তাঁর নামটাই রাখতে হবে`, "That profile belongs to an account; keep that one instead")
+      : r?.error === "forbidden" ? L("যে প্রোফাইলটা মুছে যাবে, তার দলের অ্যাডমিন হলে তবেই মেলানো যায়", "You need to be an admin of that player's team")
+      : L("মেলানো গেল না", "Couldn't merge"), 4000);
+  }
+  const Side = ({ p }) => (
+    <div className="lc-dp-p">
+      <Pic kind="player" id={p.id} name={p.name} size={48} />
+      <b>{p.name}</b>
+      <small className="muted">{(p.teams || []).slice(0, 2).join(", ") || L("দল নেই", "No team")}</small>
+      <small><b>{N(p.matches || 0)}</b> {L("ম্যাচ", "matches")}{p.user_id ? <em className="lc-tag">{L("অ্যাপে আছেন", "On app")}</em> : null}</small>
+    </div>
+  );
+  return (
+    <div className="veil" onClick={onClose}>
+      <div className="sheet lc-merge" onClick={(e) => e.stopPropagation()}>
+        <div className="grab" />
+        <div className="lc-merge-h"><b className="lc-merge-t">{L("একই খেলোয়াড়ের দুই প্রোফাইল মেলান", "Merge two profiles of one player")}</b><button className="lc-x" aria-label={L("বন্ধ", "Close")} onClick={onClose}>×</button></div>
+        {!pick ? (
+          <>
+            <p className="muted lc-note">{L("একই মানুষের নামে দুটো প্রোফাইল হয়ে গেলে অন্যটা খুঁজে বের করুন। মেলালে দুই প্রোফাইলের সব রান, উইকেট আর ম্যাচ এক ক্যারিয়ারে চলে আসবে।", "If one person has two profiles, find the other one. Merging combines both careers.")}</p>
+            <div className="lc-pp"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("অন্য প্রোফাইলের নাম লিখুন", "Type the other profile's name")} maxLength={60} autoFocus /></div>
+            <div className="lc-pp-list lc-merge-l">
+              {res === null ? <div className="lc-pp-row muted">{L("খুঁজছি…", "Searching…")}</div>
+                : !res.length ? <div className="lc-pp-row muted">{q.trim().length < 2 ? L("অন্তত দুই অক্ষর লিখুন", "Type at least two letters") : L("এই নামে আর কাউকে পাওয়া গেল না। নামের অন্য বানানে চেষ্টা করুন।", "No one else found. Try another spelling.")}</div>
+                : res.map((x) => (
+                  <button key={x.id} type="button" className="lc-pp-row lc-pp-old" onClick={() => setPick(x)}>
+                    <Pic kind="player" id={x.id} name={x.name} size={36} />
+                    <span className="lc-pp-n"><b>{x.name}</b><small className="muted">{[(x.teams || []).slice(0, 2).join(", "), x.matches ? L(`${N(x.matches)} ম্যাচ`, `${x.matches} matches`) : L("এখনো ম্যাচ নেই", "no matches yet")].filter(Boolean).join(" · ")}</small></span>
+                    <span className="lc-pp-yes">{L("বাছুন", "Pick")}</span>
+                  </button>
+                ))}
+            </div>
+          </>
+        ) : (
+          <>
+            {me && <div className="card lc-dp-c lc-mt"><div className="lc-dp-row"><Side p={me} /><span className="lc-dp-eq">=?</span><Side p={pick} /></div></div>}
+            {together === null ? <Loading /> : together ? (
+              <p className="lc-merge-no">{L("এই দুজন একই ম্যাচে খেলেছেন, তাই একই মানুষ হতে পারেন না। মেলানো যাবে না।", "These two played in the same match, so they can't be the same person.")}</p>
+            ) : (
+              <div className="lc-dp-ask">
+                <b>{L("কোন নামটা থাকবে?", "Which name stays?")}</b>
+                <div className="lc-two">
+                  {me && <button className="btn" disabled={busy} onClick={() => merge(pick, me)}>{me.name}</button>}
+                  <button className="btn" disabled={busy || !me} onClick={() => merge(me, pick)}>{pick.name}</button>
+                </div>
+                <small className="muted">{L("অন্য প্রোফাইলের সব রান, উইকেট আর ম্যাচ এই নামে চলে আসবে, অন্যটা মুছে যাবে। পরে আলাদা করা যাবে না।", "The other profile's matches move here and it is removed. This can't be undone.")}</small>
+              </div>
+            )}
+            <button className="btn ghost block lc-mt" onClick={() => setPick(null)}>{L("অন্য কাউকে খুঁজুন", "Pick someone else")}</button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ═════════ সব সম্ভাব্য একই খেলোয়াড় (অ্যাডমিনের জন্য) ═════════
 function SyncPage({ user, toast, goProfile }) {
   const { L } = useL();
@@ -2211,6 +2294,7 @@ function AddFixture({ t, teams, onClose, onDone, toast }) {
 function PlayerPage({ id, user, toast }) {
   const { L, N } = useL();
   const [p, setP] = useStick("p:" + id, null);
+  const [mergeOpen, setMergeOpen] = useState(false);
   const [ms, setMs] = useStick("p:ms:" + id, null);
   const [balls, setBalls] = useStick("p:balls:" + id, null);
   const [teamF, setTeamF] = useStick("p:f:" + id, "all");
@@ -2310,7 +2394,8 @@ function PlayerPage({ id, user, toast }) {
           {p.user_id && <span className="lc-tag lc-tag-l">{L("খেলা কখনে যুক্ত", "On Khela Kokhon")}</span>}
           {s && s.matches > 0 && <button className="lc-card-btn" onClick={() => openCard(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" /></svg>{L("ক্যারিয়ার শেয়ার", "Share career")}</button>}
           {s && s.matches > 0 && <button className="lc-card-btn ghost" onClick={() => setDl(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14" /></svg>{L("সব পরিসংখ্যান", "All stats")}</button>}
-          {s && s.matches > 0 && <button className="lc-card-btn ghost" onClick={() => lgo(`/local/compare?p=${id}`)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16M16 4v16M3 9l5-5 5 5M11 15l5 5 5-5" /></svg>{L("তুলনা করুন", "Compare")}</button>}</div>
+          {s && s.matches > 0 && <button className="lc-card-btn ghost" onClick={() => lgo(`/local/compare?p=${id}`)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16M16 4v16M3 9l5-5 5 5M11 15l5 5 5-5" /></svg>{L("তুলনা করুন", "Compare")}</button>}
+          {user && <button className="lc-card-btn ghost" onClick={() => setMergeOpen(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v5a5 5 0 0 0 5 5 5 5 0 0 1 5 5v1M17 4v5a5 5 0 0 1-5 5M4 7l3-3 3 3M14 7l3-3 3 3" /></svg>{L("অন্য প্রোফাইলের সঙ্গে মেলান", "Merge with a profile")}</button>}</div>
       </div>
       {dl && (
         <div className="veil" onClick={() => setDl(false)}>
@@ -2416,6 +2501,7 @@ function PlayerPage({ id, user, toast }) {
             <PlayerDeep id={id} shown={shown} teamOf={teamOf} />
             <PlayerExtra id={id} shown={shown} balls={balls} />
           </div>
+          {mergeOpen && <MergeSheet id={id} toast={toast} onClose={() => setMergeOpen(false)} onDone={(to, from) => { setMergeOpen(false); if (from === id) lgo(`/local/p/${to}`); else location.reload(); }} />}
           {user && <div className="sec"><DupePairs player={id} toast={toast} compact title={L("এটা কি আরেকটা প্রোফাইলেরও মানুষ?", "Same person as another profile?")} onDone={(to, from) => { if (from === id) lgo(`/local/p/${to}`); else location.reload(); }} /></div>}
           <div className="sec">
             <div className="sec-h"><h2>{L("ম্যাচ", "Matches")}</h2></div>
