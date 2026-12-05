@@ -1817,6 +1817,32 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .lc-pp-n small { font-size: 12px; }
 .lc-pp-hint { padding: 8px 12px; font-size: 12.5px; color: var(--amber); background: var(--card2); }
 .lc-pp-plus { width: 32px; height: 32px; flex: none; border-radius: 50%; background: var(--greenDim); color: var(--green); display: grid; place-items: center; font-size: 20px; font-weight: 700; }
+.lc-pp-sec { padding: 8px 12px 6px; font-size: 12px; font-weight: 700; color: var(--muted); background: var(--card2); border-bottom: 1px solid var(--line); letter-spacing: .1px; }
+.lc-pp-old { background: linear-gradient(90deg, var(--greenDim), transparent 70%); }
+.lc-pp-old .lc-pp-n { flex: 1; }
+.lc-pp-old.mine { box-shadow: inset 3px 0 0 var(--green); }
+.lc-pp-tag { font-style: normal; font-size: 10.5px; font-weight: 700; margin-left: 6px; padding: 1px 7px; border-radius: 99px; background: var(--green); color: #fff; vertical-align: 1px; }
+.lc-pp-yes { flex: none; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--green); color: var(--green); font-size: 12.5px; font-weight: 700; }
+.lc-pp-old:active .lc-pp-yes { background: var(--green); color: #fff; }
+
+/* একই খেলোয়াড় দুবার? */
+.lc-dp { display: grid; gap: 10px; }
+.lc-dp > .lc-ts-h { margin: 0; }
+.lc-dp > .lc-note { margin: -4px 0 2px; }
+.lc-dp-c { padding: 14px; animation: lcDpIn .35s ease both; }
+@keyframes lcDpIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.lc-dp-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; }
+.lc-dp-p { display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; min-width: 0; padding: 6px 4px; border-radius: 12px; }
+.lc-dp-p:active { background: var(--card2); }
+.lc-dp-p b { font-size: 15px; margin-top: 4px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-dp-p small { font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-dp-p .lc-tag { margin-left: 5px; }
+.lc-dp-eq { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--card2); border: 1px solid var(--line); color: var(--amber); font-weight: 800; font-size: 13px; }
+.lc-dp-ev { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; }
+.lc-dp-ev span { font-size: 11.5px; padding: 3px 9px; border-radius: 99px; background: var(--card2); color: var(--muted); border: 1px solid var(--line); }
+.lc-dp-ask { display: grid; gap: 8px; margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--card2); text-align: center; }
+.lc-dp-ask .link { justify-self: center; }
+.lc-dp + .lc-dp-none { display: none; }
 .lc-adm-alt { font-size: 13px; justify-self: start; }
 
 /* আপনিই কি এই খেলোয়াড়? */
@@ -1853,7 +1879,7 @@ body:has(.main .card > .spin:only-child) .main { min-height: 75vh; }
 .lc-board { margin: 8px 16px 0; padding: 14px 16px 14px; border-radius: 22px; color: #fff; position: relative; overflow: hidden;
   background: radial-gradient(120% 140% at 100% 0%, rgba(255,255,255,.10), transparent 55%), linear-gradient(140deg, var(--cr1), var(--cr2) 55%, var(--cr3));
   box-shadow: 0 14px 34px rgba(4,36,27,.28); }
-.lc-board::after { content: ""; position: absolute; right: -40px; bottom: -60px; width: 200px; height: 200px; border-radius: 50%; border: 22px solid rgba(255,255,255,.04); }
+.lc-board::after { content: ""; position: absolute; right: -40px; bottom: -60px; width: 200px; height: 200px; border-radius: 50%; border: 22px solid rgba(255,255,255,.04); pointer-events: none; }
 .lc-board-k { display: flex; align-items: center; gap: 8px; font-size: 12px; opacity: .85; margin-bottom: 8px; flex-wrap: wrap; }
 .lc-pill { font-size: 10.5px; font-weight: 800; letter-spacing: .8px; padding: 3px 8px; border-radius: 20px; background: rgba(255,255,255,.14); }
 .lc-pill.live { background: #e5383b; display: inline-flex; align-items: center; gap: 5px; }
@@ -2792,3 +2818,50 @@ img.lc-pic { display: block; }
 .mv-wk { display: flex; gap: 3px; justify-content: flex-end; flex-wrap: wrap; }
 .mv-wk i { width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff8a8a, #c81e1e 60%); animation: qzPop .4s ease both; }
 .mv-ctb-n2 { display: grid; gap: 1px; } .mv-ctb-n2 small { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* সংক্ষেপ: রান-দৌড়, ইনিংস কার্ড, মূল তথ্য */
+.lc-race { display: grid; gap: 8px; }
+.lc-race-r { display: grid; grid-template-columns: minmax(0, 38%) 1fr auto; align-items: center; gap: 10px; font-size: 13px; }
+.lc-race-t { display: flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+.lc-race-bar { height: 8px; border-radius: 99px; background: var(--card2); overflow: hidden; }
+.lc-race-bar i { display: block; height: 100%; border-radius: inherit; background: var(--muted); opacity: .55; animation: lcGrow .8s cubic-bezier(.2,.8,.2,1) both; transform-origin: left; }
+.lc-race-r.win .lc-race-bar i { background: var(--green); opacity: 1; }
+.lc-race-r b { font-family: Inter, 'Hind Siliguri', sans-serif; font-variant-numeric: tabular-nums; font-size: 14px; }
+@keyframes lcGrow { from { transform: scaleX(0); } }
+.lc-isums { display: grid; gap: 10px; }
+.lc-isum { padding: 12px 14px; animation: lcDpIn .35s ease both; }
+.lc-isum.now { box-shadow: inset 0 0 0 1.5px var(--green), var(--shadow); }
+.lc-isum-h { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.lc-isum-n { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lc-isum-n b { font-size: 15px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lc-isum-n small { font-size: 11.5px; }
+.lc-isum-s { display: flex; flex-direction: column; align-items: flex-end; }
+.lc-isum-s b { font-family: Inter, 'Hind Siliguri', sans-serif; font-size: 22px; font-weight: 800; line-height: 1.1; }
+.lc-isum-s b em { font-style: normal; font-weight: 600; color: var(--muted); font-size: 17px; }
+.lc-isum-s small { font-size: 11.5px; color: var(--muted); }
+.lc-isum-g { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; padding-top: 8px; }
+.lc-isum-g > div { display: grid; align-content: start; }
+.lc-isum-g > div + div { border-left: 1px solid var(--line); padding-left: 14px; }
+.lc-isum-p { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 5px 0; font-size: 13px; text-align: left; min-width: 0; }
+.lc-isum-p span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+.lc-isum-p b { flex: none; font-family: Inter, 'Hind Siliguri', sans-serif; font-variant-numeric: tabular-nums; }
+.lc-isum-p b small { font-weight: 500; color: var(--muted); font-size: 11px; }
+.lc-facts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.lc-fact { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px; text-align: left; min-width: 0; animation: lcDpIn .35s ease both; color: var(--text); }
+.lc-fact small { font-size: 11.5px; }
+.lc-fact b { font-family: Inter, 'Hind Siliguri', sans-serif; font-size: 22px; font-weight: 800; line-height: 1.15; }
+.lc-fact b small { font-size: 12px; font-weight: 500; color: var(--muted); }
+.lc-fact span { font-size: 12.5px; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lc-fact:disabled { opacity: 1; }
+
+/* স্কোর তোলার মাঝে স্কোরকার্ড */
+.lc-sc-cardbtn { position: relative; z-index: 2; margin-left: auto; display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 99px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.18); color: inherit; font-size: 12.5px; font-weight: 700; }
+.lc-sc-cardbtn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.lc-sc-cardbtn:active { transform: scale(.96); }
+.lc-cardsheet { max-width: 640px; height: 92vh; display: flex; flex-direction: column; padding-left: 0; padding-right: 0; }
+.lc-cardsheet-h { display: flex; align-items: center; gap: 10px; padding: 4px 16px 10px; }
+.lc-cardsheet-h .seg { flex: 1; display: flex; }
+.lc-cardsheet-h .seg button { flex: 1; white-space: nowrap; }
+.lc-cardsheet-b { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+.lc-cardsheet > .btn { margin: 10px 16px 0; width: calc(100% - 32px); }
+.lc-dp-ask .lc-two:has(> :only-child) { grid-template-columns: 1fr; }
