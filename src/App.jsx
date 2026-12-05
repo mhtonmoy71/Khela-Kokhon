@@ -6669,7 +6669,9 @@ function useActivity(userId) {
 // পাতার আলাদা অংশ (কুইজ, প্রশ্ন, তথ্য) নামাতে না পারলে: সাধারণত পুরোনো খোলা ট্যাব, আর সার্ভারে নতুন সংস্করণ এসে পুরোনো ফাইল সরে গেছে।
 // তখন একবার নিজে থেকেই নতুন সংস্করণ নামিয়ে আনা (বারবার নয়: ২ মিনিটে একবার), এরর পর্দা না দেখিয়ে
 const CHUNK_RE = /dynamically imported module|Importing a module script failed|error loading dynamically imported|ChunkLoadError|Loading chunk|Unable to preload CSS|Loading CSS chunk/i;
-const lazyPick = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })).catch((e) => {
+// রিলোড চলার মাঝে import() খালি ফিরলে এরর নয়, রিলোড হওয়া পর্যন্ত লোডিং
+const lazyPick = (load, name) => lazy(() => load().then((m) => (m ? { default: m[name] } : new Promise(() => {}))).catch((e) => {
+  if (window.__kkReload) return new Promise(() => {});
   const last = +(sessionStorage.getItem("kk_chunk_reload") || 0);
   if (CHUNK_RE.test(String(e?.message || e)) && Date.now() - last > 120000) {
     try { sessionStorage.setItem("kk_chunk_reload", String(Date.now())); } catch { /* ignore */ }
