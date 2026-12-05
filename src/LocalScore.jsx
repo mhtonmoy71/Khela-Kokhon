@@ -7,8 +7,7 @@ import { sb, Loading } from "./App.jsx";
 import { compute, summaryOf, resultText, battingSide, settingsOf, W_BN, bowlerCap, ballLabel } from "./cricket.js";
 import { Summary, Scorecard, BallByBall, lc, lgo, useL, nameMap, sideName, RulesForm, ballCls, PersonPicker, Pic, useFx, FxOverlay, SoundBtn, Confetti } from "./Local.jsx";
 import { fxOf, play } from "./lcFx.js";
-import { ShotPicker } from "./matchViz.jsx";
-import { BallDetail, BSTYLE } from "./ballDetail.jsx";
+import { BallDetail, DetailStrip, BSTYLE } from "./ballDetail.jsx";
 
 const okr = ({ data, error }) => { if (error) throw error; return data; };
 const buzz = (p = 12) => { try { navigator.vibrate?.(p); } catch { /* ignore */ } };
@@ -295,8 +294,9 @@ export function ScorePage({ id, user, goProfile, toast }) {
   const [guide, setGuide] = useState(() => { try { return !localStorage.getItem("kk_lc_guide"); } catch { return false; } });
   const [pend, setPend] = useState(() => readQ(id).length);
   const [cele, setCele] = useState(null);
-  const [shot, setShot] = useState(null);
-  const [detB, setDetB] = useState(null);   // বিবরণ নেওয়ার জন্য সদ্য দেওয়া বল
+  const [detB, setDetB] = useState(null);   // কি-প্যাডের ওপরের প্যানেলে যে বলের বিবরণ (seq)
+  const [detFull, setDetFull] = useState(false);   // পূর্ণ বিবরণের শিট (দিক, সুযোগ, মন্তব্য)
+  const inflight = useRef(new Set());
   const flushing = useRef(false);
   const mRef = useRef(null);
   const load = async () => {
@@ -319,6 +319,8 @@ export function ScorePage({ id, user, goProfile, toast }) {
     return () => { document.removeEventListener("visibilitychange", get); lock?.release?.().catch(() => {}); };
   }, []);
   mRef.current = m;
+  const ballsRef = useRef(null);
+  ballsRef.current = balls;
   // জমা বল পাঠানো: নেট ফিরলে, আর জমা থাকলে প্রতি ৮ সেকেন্ডে
   async function flush() {
     if (flushing.current) return;
@@ -390,16 +392,19 @@ export function ScorePage({ id, user, goProfile, toast }) {
   const hands = m.settings?.hand || {}, bstyles = m.settings?.bs || {};
   const setHand = (pid, v) => setSet({ hand: { ...hands, [pid]: v } });
   const setBstyle = (pid, v) => setSet({ bs: { ...bstyles, [pid]: v } });
-  const runKey = (r) => (ww && !det && r > 0 ? setShot(r) : ball({ r }));
+  const runKey = (r) => ball({ r });
   // আগে দেওয়া বলে বিবরণ জুড়ে দেওয়া (নেট না থাকলে ফোনে জমা বলেই)
   async function patchBall(seq, patch) {
     if (!patch || !Object.keys(patch).length) return;
+    // বলটা এখনো সার্ভারে যাচ্ছে: একটু পরে
+    if (inflight.current.has(seq)) { setTimeout(() => patchBall(seq, patch), 500); return; }
+    const clean = (o) => { const x = { ...o }; for (const k of Object.keys(x)) if (x[k] === undefined) delete x[k]; return x; };
     let data = null;
-    setBalls((bs) => (bs || []).map((b) => (b.seq === seq ? ((data = { ...b.data, ...patch }), { ...b, data }) : b)));
+    setBalls((bs) => (bs || []).map((b) => (b.seq === seq ? ((data = clean({ ...b.data, ...patch })), { ...b, data }) : b)));
     const q = readQ(id);
-    if (q.some((r) => r.seq === seq)) { writeQ(id, q.map((r) => (r.seq === seq ? { ...r, data: { ...r.data, ...patch } } : r))); return; }
-    const row = (balls || []).find((b) => b.seq === seq);
-    const full = { ...(row?.data || data || {}), ...patch };
+    if (q.some((r) => r.seq === seq)) { writeQ(id, q.map((r) => (r.seq === seq ? { ...r, data: clean({ ...r.data, ...patch }) } : r))); return; }
+    const row = (ballsRef.current || []).find((b) => b.seq === seq);
+    const full = clean({ ...(row?.data || data || {}), ...patch });
     const { error } = await sb.from("lc_balls").update({ data: full }).eq("match_id", id).eq("seq", seq);
     if (error) toast(L("বিবরণ সেভ হয়নি", "Details not saved"), 2500);
   }
@@ -420,13 +425,15 @@ export function ScorePage({ id, user, goProfile, toast }) {
     const k = fxOf(row.data);
     buzz(k === "six" || k === "out" ? [20, 40, 30] : k === "four" ? [15, 30, 15] : 12);
     if (k) fire(k);
-    if (det && row.data.t === "b") setDetB(row);
+    if ((det || ww) && row.data.t === "b") { setDetB(seq); setDetFull(false); }
     const after = compute(m, next);
     if (after.cur.over) setTimeout(() => fire("win"), 900);
     else milestone(row.data, after);
     // আগে থেকে বল জমা থাকলে এটাও লাইনে (ক্রম ঠিক রাখতে)
     if (readQ(id).length) { const q = [...readQ(id), row]; writeQ(id, q); setPend(q.length); setBalls(next.map((b) => (b.seq === seq ? { ...b, pending: true } : b))); setBusy(false); return; }
+    inflight.current.add(seq);
     const { error } = await sb.from("lc_balls").insert({ match_id: id, seq, data: row.data });
+    inflight.current.delete(seq);
     if (error && isNet(error)) {
       const q = [...readQ(id), row]; writeQ(id, q); setPend(q.length);
       setBalls(next.map((b) => (b.seq === seq ? { ...b, pending: true } : b)));
@@ -553,6 +560,9 @@ export function ScorePage({ id, user, goProfile, toast }) {
   }
 
   const bw = inn?.bowlers.find((x) => x.id === bowler);
+  // প্যানেলে শেষ দেওয়া বল (একই ইনিংসের, মুছে না ফেলা)
+  const detRow = detB != null ? balls.find((b) => b.seq === detB && b.data?.t === "b" && (b.data.i || 1) === i) : null;
+  const detLabel = detRow ? (() => { const x = ballLabel(detRow.data, st.S); return x === "0" ? "•" : x; })() : "";
   return (
     <>
       <FxOverlay fx={fx} />
@@ -583,7 +593,7 @@ export function ScorePage({ id, user, goProfile, toast }) {
             return (
               <div key={pid} className={"lc-now2-r" + (pid === striker ? " on" : "")}>
                 <Pic kind="player" id={pid} name={nm(pid)} size={34} />
-                <span className="lc-now2-n">{nm(pid)}{pid === striker && <i className="lc-strike" />}{hands[pid] === "L" && <em className="lc-hand">{L("বাঁহাতি", "LHB")}</em>}</span>
+                <span className="lc-now2-n">{nm(pid)}{pid === striker && <i className="lc-strike" />}{det ? <button className="lc-hand t" onClick={() => setHand(pid, hands[pid] === "L" ? "R" : "L")}>{hands[pid] === "L" ? L("বাঁহাতি", "LHB") : L("ডানহাতি", "RHB")}</button> : hands[pid] === "L" && <em className="lc-hand">{L("বাঁহাতি", "LHB")}</em>}</span>
                 <b>{N(b?.r || 0)}</b><small className="muted">({N(b?.b || 0)})</small>
               </div>
             );
@@ -591,7 +601,12 @@ export function ScorePage({ id, user, goProfile, toast }) {
           {bowler && (
             <div className="lc-now2-r bowl">
               <Pic kind="player" id={bowler} name={nm(bowler)} size={34} />
-              <span className="lc-now2-n">{nm(bowler)}{bstyles[bowler] && <em className="lc-hand">{L(...BSTYLE.find((x) => x[0] === bstyles[bowler]).slice(1, 3))}</em>}</span>
+              <span className="lc-now2-n">{nm(bowler)}{det ? (
+                <select className="lc-hand t" value={bstyles[bowler] || ""} onChange={(e) => setBstyle(bowler, e.target.value || undefined)} aria-label={L("বলের ধরন", "Bowling style")}>
+                  <option value="">{L("বলের ধরন?", "Style?")}</option>
+                  {BSTYLE.map(([k, bn, en]) => <option key={k} value={k}>{L(bn, en)}</option>)}
+                </select>
+              ) : bstyles[bowler] && <em className="lc-hand">{L(...BSTYLE.find((x) => x[0] === bstyles[bowler]).slice(1, 3))}</em>}</span>
               <b>{N(bw?.w || 0)}-{N(bw?.r || 0)}</b><small className="muted">({N(bw?.oversTxt || "0")})</small>
             </div>
           )}
@@ -632,14 +647,16 @@ export function ScorePage({ id, user, goProfile, toast }) {
         <div className="lc-pad-grid">
           {ww === undefined && m.settings?.det === undefined && !balls.some((b) => b.data?.t === "b" && (Array.isArray(b.data.sh) || b.data.pm)) && (
             <div className="lc-wwask lc-mode">
-              <div><b>{L("কতটা বিস্তারিত স্কোর তুলবেন?", "How detailed should scoring be?")}</b><small>{L("পরে \"আরও\" থেকে বদলানো যায়।", "You can change this later under More.")}</small></div>
+              <div><b>{L("স্কোরিং কেমন হবে?", "Scoring style")}</b><small>{L("যেকোনোটাতেই প্রতি বলে একটাই চাপ। বাড়তি বিবরণ ঐচ্ছিক, না দিলেও চলে। পরে \"আরও\" থেকে বদলানো যায়।", "One tap per ball either way. Extra detail is optional. Change it later under More.")}</small></div>
               <div className="lc-mode-l">
-                <button onClick={() => setMode("none")}><b>{L("সাধারণ", "Simple")}</b><small>{L("শুধু রান, অতিরিক্ত আর আউট", "Runs, extras, wickets")}</small></button>
-                <button onClick={() => setMode("ww")}><b>{L("শটের দিকসহ", "With shot direction")}</b><small>{L("প্রতি রানের পর মাঠে ছুঁয়ে দিন; ওয়াগন হুইল", "Tap the field after each run; wagon wheel")}</small></button>
-                <button className="pro" onClick={() => setMode("det")}><b>{L("পূর্ণ বিবরণ (আন্তর্জাতিক মান)", "Full detail (international)")}</b><small>{L("প্রতি বলে পিচ ম্যাপ, শটের ধরন, ব্যাটে কেমন লাগল, শটের দিক, হাতছাড়া সুযোগ", "Pitch map, shot type, contact, direction, missed chances")}</small></button>
+                <button className="rec" onClick={() => setMode("none")}><b>{L("সাধারণ", "Simple")}</b><small>{L("সুপারিশ", "Recommended")}</small></button>
+                <button onClick={() => setMode("ww")}><b>{L("শটের দিক", "Direction")}</b><small>{L("ওয়াগন হুইল", "Wagon wheel")}</small></button>
+                <button onClick={() => setMode("det")}><b>{L("পূর্ণ বিবরণ", "Full detail")}</b><small>{L("পিচ, শট", "Pitch, shot")}</small></button>
               </div>
             </div>
           )}
+          {(det || ww) && <DetailStrip mode={det ? "det" : "ww"} d={detRow?.data} label={detLabel} nm={nm} hand={detRow ? hands[detRow.data.bat] : null}
+            onChange={(p) => detRow && patchBall(detRow.seq, p)} onMore={() => setDetFull(true)} />}
           {[0, 1, 2, 3, 4, 6].map((r) => <button key={r} className={"lc-k" + (r === 4 ? " four" : r === 6 ? " six" : "")} disabled={busy} onClick={() => runKey(r)}>{r === 0 ? "•" : N(r)}</button>)}
           <button className="lc-k ex" onClick={() => setSheet("wd")}>{L("ওয়াইড", "Wd")}</button>
           <button className="lc-k ex" onClick={() => setSheet("nb")}>{L("নো-বল", "Nb")}</button>
@@ -650,22 +667,14 @@ export function ScorePage({ id, user, goProfile, toast }) {
           <button className="lc-k wide2" onClick={() => setSheet("more")}>{L("আরও", "More")}</button>
         </div>
       )}
-      {detB && (
-        <div className="veil" onClick={() => setDetB(null)}>
+      {detFull && detRow && (
+        <div className="veil" onClick={() => setDetFull(false)}>
           <div className="sheet lc-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="grab" />
-            <BallDetail key={detB.seq} d={detB.data} label={(() => { const x = ballLabel(detB.data, st.S); return x === "0" ? "•" : x; })()} nm={nm}
-              hand={hands[detB.data.bat]} setHand={(v) => setHand(detB.data.bat, v)} bstyle={bstyles[detB.data.bowl]} setBstyle={(v) => setBstyle(detB.data.bowl, v)}
-              fielders={m.xi?.[fs] || []} onSkip={() => setDetB(null)} onOff={() => { setDetB(null); setMode("none"); toast(L("বলের বিবরণ নেওয়া বন্ধ", "Ball details off")); }}
-              onSave={(p) => { const sq = detB.seq; setDetB(null); patchBall(sq, p); }} />
-          </div>
-        </div>
-      )}
-      {shot && (
-        <div className="veil" onClick={() => setShot(null)}>
-          <div className="sheet lc-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="grab" />
-            <ShotPicker r={shot} onPick={(sh) => { setShot(null); ball({ r: shot, sh }); }} onSkip={() => { setShot(null); ball({ r: shot }); }} onOff={() => { setShot(null); setWw(false); ball({ r: shot }); }} />
+            <BallDetail key={detRow.seq} d={detRow.data} label={detLabel} nm={nm}
+              hand={hands[detRow.data.bat] || "R"} setHand={(v) => setHand(detRow.data.bat, v)} bstyle={bstyles[detRow.data.bowl] || "?"} setBstyle={(v) => setBstyle(detRow.data.bowl, v)}
+              fielders={m.xi?.[fs] || []} onSkip={() => setDetFull(false)} onOff={() => { setDetFull(false); setMode("none"); toast(L("সাধারণ স্কোরিং", "Simple scoring")); }}
+              onSave={(p) => { setDetFull(false); patchBall(detRow.seq, p); }} />
           </div>
         </div>
       )}
