@@ -3026,3 +3026,7 @@ button.lc-hand.t, select.lc-hand.t { cursor: pointer; border-style: dashed; colo
 .pd-capg:has(> div:nth-child(2):last-child) { grid-template-columns: repeat(2, 1fr); }
 @media (max-width: 420px) { .pd-capg { grid-template-columns: repeat(3, 1fr); } }
 .pd-opp.two .pd-opp-v { flex-direction: row; align-items: baseline; gap: 4px; }
+.lc-cardsheet-t { flex: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
+.lc-cardsheet-t b { font-size: 16px; }
+.lc-cardsheet-t .link { font-size: 13px; white-space: nowrap; }
+.lc-cardsheet-b .mp-tabs { top: 0; margin: 0 0 10px; padding: 0 10px; background: var(--bg); }
