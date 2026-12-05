@@ -4,7 +4,7 @@
 // ═══════════════════════════════════════════════════════════════
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { sb, Loading } from "./App.jsx";
-import { compute, playerStats, keepersOf, isKeeperCatch } from "./cricket.js";
+import { compute, playerStats, keepersOf, isKeeperCatch, statInns } from "./cricket.js";
 import { lc, okr, M_SEL, Pic, useL, useImgs, lgo, Back, srchData, fmtOf, FmtChips, tourShort, nameMap, MatchCard, sn, FINAL_RE } from "./Local.jsx";
 import { makeCompareCard, shareImage } from "./localCard.js";
 
@@ -51,7 +51,7 @@ function metrics(id, items) {
     const Y = yr && (years[yr] ||= { r: 0, w: 0, m: 0 });
     if (Y) Y.m++;
     const K = { a: keepersOf(m, st, "a"), b: keepersOf(m, st, "b") };
-    for (const inn of st.inns) {
+    for (const inn of statInns(st)) {
       const b = inn.batters.find((x) => x.id === id);
       if (b && (b.b > 0 || b.r > 0 || b.out)) { if (b.r >= 20) inns20++; if (Y) Y.r += b.r; }
       if (lost && inn.bat === sd) { loss.tr += inn.runs; if (b) { loss.r += b.r; loss.b += b.b; if (b.out) loss.outs++; } }
@@ -454,7 +454,7 @@ function Pairs({ X, ids, data, inF }) {
       const r = m.summary?.res || st.result, win = m.status !== "abandoned" ? r?.winner : null;
       if (sa === sb2) { o.same++; if (win === sa) o.sw++; else if (win) o.sl++; continue; }
       o.opp++; if (win === sa) o.aw++; else if (win === sb2) o.bw++;
-      for (const inn of st.inns) for (const b of inn.batters) {
+      for (const inn of statInns(st)) for (const b of inn.batters) {
         if (b.id === A) o.aRuns += b.r; if (b.id === B) o.bRuns += b.r;
         if (b.out?.bowl === A && b.out.k !== "runout") o.aWk++; if (b.out?.bowl === B && b.out.k !== "runout") o.bWk++;
         if (b.id === B && b.out?.bowl === A) o.aOutB++; if (b.id === A && b.out?.bowl === B) o.bOutA++;
@@ -533,7 +533,7 @@ function CompareTeams({ ids, setIds }) {
         const sd = m.team_a === tid ? "a" : m.team_b === tid ? "b" : null; if (!sd) continue;
         const r = m.summary?.res || st.result; o.p++;
         if (m.status === "abandoned" || !r) { /* ফল নেই */ } else if (r.tie || r.draw) o.t++; else if (r.winner === sd) o.w++; else if (r.winner) o.l++;
-        st.inns.forEach((inn, i) => {
+        statInns(st).forEach((inn, i) => {
           if (inn.bat === sd) { if (i === 0 && !st.test) o.fr.push(inn.runs); o.r += inn.runs; o.legal += inn.legal || 0; for (const b of inn.batters) { o.f6 += b.f6 || 0; o.f4 += b.f4 || 0; } if (!o.hi || inn.runs > o.hi) o.hi = inn.runs; }
           else { o.cr += inn.runs; o.clegal += inn.legal || 0; }
         });
@@ -553,7 +553,7 @@ function CompareTeams({ ids, setIds }) {
       const P = new Map();
       for (const { m, st } of h2h) {
         const sd = m.team_a === tid ? "a" : "b";
-        for (const inn of st.inns) {
+        for (const inn of statInns(st)) {
           if (inn.bat === sd) for (const b of inn.batters) { const x = P.get(b.id) || P.set(b.id, { id: b.id, r: 0, w: 0 }).get(b.id); x.r += b.r; }
           else for (const w of inn.bowlers) { const x = P.get(w.id) || P.set(w.id, { id: w.id, r: 0, w: 0 }).get(w.id); x.w += w.w; }
         }
@@ -682,7 +682,7 @@ export function SeasonCompare({ seasons }) {
       const o = { label: sn(x.season, N) || N(k + 1), m: list.length, r: 0, f4: 0, f6: 0, legal: 0, wk: 0, fr: [], hi: null, top: null, hs: null, bb: null, champ: null };
       const P = new Map();
       for (const { m, st } of list) {
-        st.inns.forEach((inn, i) => {
+        statInns(st).forEach((inn, i) => {
           o.r += inn.runs; o.legal += inn.legal || 0; o.wk += inn.wkts;
           if (i === 0) o.fr.push(inn.runs);
           const team = inn.bat === "a" ? m.a : m.b;

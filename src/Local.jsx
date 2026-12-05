@@ -5,7 +5,7 @@
 // ═══════════════════════════════════════════════════════════════
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import { sb, DEMO, useT, Loading, TrophyIcon, UserAvatar, DateStrip, dayRangeUTC, dayKey } from "./App.jsx";
-import { compute, resultText, pointsTable, playerStats, rankings, W_BN, bnNum, settingsOf, followOnMargin, stageName, keepersOf, ppOvers } from "./cricket.js";
+import { compute, resultText, pointsTable, playerStats, rankings, W_BN, bnNum, settingsOf, followOnMargin, stageName, keepersOf, ppOvers, statInns } from "./cricket.js";
 import { play, fxOf, soundOn, setSound } from "./lcFx.js";
 import { makePlayerCard, shareImage } from "./localCard.js";
 import { MatchViz, CardViz } from "./matchViz.jsx";
@@ -794,7 +794,7 @@ function PlayerDeep({ id, shown, teamOf }) {
       const O = op && (opp.get(op.id) || opp.set(op.id, { t: op, m: 0, r: 0, w: 0, outs: 0 }).get(op.id));
       if (Y) Y.m++; if (O) O.m++;
       let mr = 0, batted = false, mo = 0;
-      st.inns.forEach((inn, ii) => {
+      statInns(st).forEach((inn, ii) => {
         const k = inn.batters.findIndex((x) => x.id === id);
         if (k >= 0) {
           const b = inn.batters[k];
@@ -1013,7 +1013,7 @@ function TeamDeep({ items, sidesOf, team }) {
       const yr = m.scheduled_at ? new Date(m.scheduled_at).getFullYear() : null;
       if (yr) { const Y = years.get(yr) || years.set(yr, { w: 0, l: 0, o: 0 }).get(yr); Y[out || "o"]++; }
       if (op) { const O = opp.get(op.id) || opp.set(op.id, { t: op, p: 0, w: 0, l: 0 }).get(op.id); O.p++; if (out) O[out]++; }
-      st.inns.forEach((inn, i) => {
+      statInns(st).forEach((inn, i) => {
         if (inn.bat === me) {
           if (i === 0 && !st.test) sc.fr.push(inn.runs);
           sc.r += inn.runs; sc.legal += inn.legal || 0;
@@ -2246,7 +2246,7 @@ function PlayerPage({ id, user, toast }) {
   // ফর্ম: শেষ ১০ ইনিংস (পুরোনো থেকে নতুন), আউটের ধরন
   const form = shown ? (() => {
     const bat = [], outs = {};
-    for (const { st } of [...shown].reverse()) for (const inn of st.inns) {
+    for (const { st } of [...shown].reverse()) for (const inn of statInns(st)) {
       const b = inn.batters.find((x) => x.id === id);
       if (b && (b.b > 0 || b.out || b.r > 0)) { bat.push({ r: b.r, no: !b.out }); if (b.out) outs[b.out.k] = (outs[b.out.k] || 0) + 1; }
     }
@@ -3124,13 +3124,13 @@ export function Records({ items, names = {} }) {
     for (const { m, st } of items) {
       const tm = (sd) => (sd === "a" ? m.a : m.b);
       let tot = 0;
-      for (const inn of st.inns) {
+      for (const inn of statInns(st)) {
         if (!inn.legal && !inn.runs) continue;
         tot += inn.runs;
         inns.push({ m, t: tm(inn.bat), op: tm(inn.bat === "a" ? "b" : "a"), r: inn.runs, w: inn.wkts, o: inn.oversTxt, all: inn.endReason === "allout", f6: inn.f6 || 0, f4: inn.f4 || 0, ex: inn.extrasTotal || 0, i: inn.i });
         for (const p of inn.parts || []) if (p.a && p.b && p.runs) parts.push({ m, t: tm(inn.bat), a: p.a, b: p.b, r: p.runs, balls: p.balls, wkt: p.wkt });
       }
-      if (tot) agg.push({ m, r: tot, w: st.inns.reduce((x, i) => x + i.wkts, 0) });
+      if (tot) agg.push({ m, r: tot, w: statInns(st).reduce((x, i) => x + i.wkts, 0) });
       const res = m.summary?.res || st.result;
       if (res?.winner && (res.by === "runs" || res.by === "wkts")) wins.push({ m, t: tm(res.winner), op: tm(res.winner === "a" ? "b" : "a"), by: res.by, v: res.margin, balls: res.balls });
     }

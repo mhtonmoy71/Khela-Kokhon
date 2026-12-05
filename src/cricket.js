@@ -24,7 +24,7 @@ export const DEF = { overs: 20, bpo: 6, players: 11, wd: 1, nb: 1, freeHit: true
 export const settingsOf = (m) => ({ ...DEF, ...(m?.settings || {}) });
 
 // বোলারের নামে যায় এমন আউট
-const BOWLER_W = new Set(["bowled", "caught", "lbw", "stumped", "hitwicket", "fence"]);
+export const BOWLER_W = new Set(["bowled", "caught", "lbw", "stumped", "hitwicket", "fence"]);
 export const W_BN = {
   bowled: "বোল্ড", caught: "ক্যাচ", lbw: "এলবিডব্লিউ", stumped: "স্টাম্পড", runout: "রান আউট", hitwicket: "হিট উইকেট",
   obstruct: "মাঠে বাধা", fence: "সীমানার বাইরে মেরে আউট", hittwice: "দুবার বল মারা", timedout: "টাইমড আউট", retiredout: "রিটায়ার্ড আউট",
@@ -498,6 +498,8 @@ export function keepersOf(m, st, side) {
   for (const inn of st.inns) if (inn.bat !== side) for (const b of inn.batters) if (b.out?.f && (b.out.k === "stumped" || (b.out.k === "caught" && b.out.wk))) K.add(b.out.f);
   return K;
 }
+// পরিসংখ্যানে সুপার ওভার গোনা হয় না (আইসিসির নিয়ম); টেস্টে চার ইনিংসই আসল
+export const statInns = (st) => (st.test ? st.inns : st.inns.filter((x) => x.i <= 2));
 export const keeperOf = (m, st, side) => [...keepersOf(m, st, side)][0] || null;
 // ক্যাচটা কি উইকেটকিপারের? স্কোরিংয়ে দাগ থাকলে সেটা; পুরনো বা আমদানি করা ম্যাচে কিপারের তালিকা দেখে
 export const isKeeperCatch = (out, K) => out?.k === "caught" && (out.wk != null ? !!out.wk : K.has(out.f));
@@ -513,7 +515,7 @@ export function playerStats(pid, items) {
     matches++;
     const K = { a: keepersOf(m, st, "a"), b: keepersOf(m, st, "b") };
     if (K.a.has(pid) || K.b.has(pid)) field.wkm++;
-    for (const inn of st.inns) {
+    for (const inn of statInns(st)) {
       const b = inn.batters.find((x) => x.id === pid);
       if (b && (b.b > 0 || b.out || b.r > 0)) {
         bat.inns++; bat.r += b.r; bat.b += b.b; bat.f4 += b.f4; bat.f6 += b.f6; bat.dots += b.dots;
@@ -548,7 +550,7 @@ export function playerStats(pid, items) {
 export function leaders(items) {
   const runs = new Map(), wkts = new Map(), sixes = new Map(), hs = [];
   const add = (map, id, v) => map.set(id, (map.get(id) || 0) + v);
-  for (const { st } of items) for (const inn of st.inns) {
+  for (const { st } of items) for (const inn of statInns(st)) {
     for (const b of inn.batters) { add(runs, b.id, b.r); add(sixes, b.id, b.f6); hs.push({ id: b.id, r: b.r, b: b.b, no: !b.out }); }
     for (const w of inn.bowlers) add(wkts, w.id, w.w);
   }
@@ -571,7 +573,7 @@ export function rankings(items) {
     for (const side of ["a", "b"]) for (const id of m.xi?.[side] || []) { const x = g(id); x.matches++; if (won) { if (won === side) x.won = (x.won || 0) + 1; else x.lost = (x.lost || 0) + 1; } const tm = side === "a" ? m.a : m.b; if (tm?.id) { x.tc ||= {}; const e = (x.tc[tm.id] ||= { t: tm, n: 0 }); e.n++; if (!x.team || e.n > (x.tc[x.team.id]?.n || 0)) x.team = tm; } }
     const K = { a: keepersOf(m, st, "a"), b: keepersOf(m, st, "b") };
     for (const k of new Set([...K.a, ...K.b])) g(k).wkm++;
-    for (const inn of st.inns) {
+    for (const inn of statInns(st)) {
       for (const b of inn.batters) {
         if (!(b.b > 0 || b.out || b.r > 0)) continue;
         const x = g(b.id);
@@ -586,6 +588,8 @@ export function rankings(items) {
         if (!(w.legal || w.wd || w.nb)) continue;
         const x = g(w.id);
         x.binns++; x.legal += w.legal; x.rc += w.r; x.w += w.w; x.md += w.md; x.dots += w.dots; x.wd += w.wd; x.nb += w.nb;
+        // ডটের হার শুধু যেসব ম্যাচে ডট লেখা আছে (আমদানি করা কার্ডে অনেক সময় থাকে না)
+        if (!st.card || inn.bowlers.some((y) => y.dots)) { x.dl = (x.dl || 0) + w.legal; x.dd = (x.dd || 0) + w.dots; }
         if (!x.best || w.w > x.best.w || (w.w === x.best.w && w.r < x.best.r)) x.best = { w: w.w, r: w.r };
         if (w.w >= 5) x.w5++; else if (w.w >= 3) x.w3++;
         x.bowlList.push({ w: w.w, r: w.r, legal: w.legal, m: m.id });
@@ -650,7 +654,7 @@ export function rankings(items) {
     { key: "no", group: "bat", bn: "সবচেয়ে বেশি অপরাজিত", en: "Most not outs", list: top(bat, (x) => x.no, (x) => ({ inns: x.inns, r: x.r })) },
     { key: "ducks", group: "bat", bn: "সবচেয়ে বেশি শূন্য", en: "Most ducks", list: top(bat, (x) => x.ducks, (x) => ({ inns: x.inns, r: x.r })) },
     { key: "spell", group: "bowl", bn: "এক ইনিংসে সেরা ইকোনমি", en: "Best economy in a spell", dec: 2, list: spells, hint: { bn: "অন্তত ২ ওভার", en: "Min 2 overs" } },
-    { key: "dotpct", group: "bowl", bn: "ডট বলের হার", en: "Dot-ball %", dec: 0, list: top(bowl.filter((x) => x.legal >= 24), (x) => (x.dots * 100) / x.legal, (x) => ({ o: ov(x.legal), d: x.dots })), hint: { bn: "অন্তত ৪ ওভার", en: "Min 4 overs" } },
+    { key: "dotpct", group: "bowl", bn: "ডট বলের হার", en: "Dot-ball %", dec: 0, list: top(bowl.filter((x) => x.dl >= 24), (x) => (x.dd * 100) / x.dl, (x) => ({ o: ov(x.dl), d: x.dd })), hint: { bn: "অন্তত ৪ ওভার", en: "Min 4 overs" } },
     { key: "w5", group: "bowl", bn: "পাঁচ উইকেট", en: "Five-wicket hauls", list: top(bowl, (x) => x.w5, (x) => ({ w: x.w, o: ov(x.legal) })) },
     { key: "ex", group: "bowl", bn: "সবচেয়ে বেশি ওয়াইড-নো বল", en: "Most wides & no-balls", list: top(bowl, (x) => x.wd + x.nb, (x) => ({ wd: x.wd, nb: x.nb, o: ov(x.legal) })) },
     { key: "dis", group: "field", bn: "সবচেয়ে বেশি আউটে ভূমিকা", en: "Most dismissals", list: top(all, (x) => x.ct + x.st + x.ro, (x) => ({ ct: x.ct, st: x.st, ro: x.ro })) },

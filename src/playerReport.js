@@ -2,7 +2,7 @@
 //  খেলোয়াড়ের সব পরিসংখ্যান ডাউনলোড: PDF রিপোর্ট আর এক্সেলে খোলার CSV
 //  PDF-এর পাতা আগে HTML-এ আঁকা (বাংলা যুক্তাক্ষর ঠিক রাখতে), তারপর ছবি করে A4-এ (localPdf.js-এর htmlToPdf)
 // ═══════════════════════════════════════════════════════════════
-import { bnNum, W_BN, playerStats, stageName, keepersOf, isKeeperCatch } from "./cricket.js";
+import { bnNum, W_BN, playerStats, stageName, keepersOf, isKeeperCatch, statInns } from "./cricket.js";
 import { htmlToPdf } from "./localPdf.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -16,7 +16,7 @@ export function matchLog(id, shown) {
     const my = (m.xi?.a || []).includes(id) ? "a" : "b", op = my === "a" ? m.b : m.a, me = my === "a" ? m.a : m.b;
     const bat = [], bowl = [], fld = { ct: 0, st: 0, ro: 0, ctwk: 0 };
     const K = { a: keepersOf(m, st, "a"), b: keepersOf(m, st, "b") };
-    st.inns.forEach((inn, ii) => {
+    statInns(st).forEach((inn, ii) => {
       const k = inn.batters.findIndex((x) => x.id === id);
       if (k >= 0) { const b = inn.batters[k]; if (b.b > 0 || b.r > 0 || b.out) bat.push({ ...b, pos: k + 1, inn: ii + 1, first: ii === 0 }); }
       const w = inn.bowlers.find((x) => x.id === id);
@@ -67,7 +67,7 @@ function compute(id, shown) {
     pos: groupBy(rows.map((x) => ({ ...x, bowl: [], fld: { ct: 0, st: 0, ro: 0 } })).flatMap((x) => x.bat.map((b) => ({ ...x, bat: [b] }))), (x) => { const p = x.bat[0].pos; return [[p <= 2 ? 1 : p <= 4 ? 2 : p <= 7 ? 3 : 4, p <= 2 ? "1-2" : p <= 4 ? "3-4" : p <= 7 ? "5-7" : "8+"]]; }).sort((a, b) => a.label.localeCompare(b.label)),
     inn: groupBy(rows.flatMap((x) => x.bat.map((b) => ({ ...x, bat: [b], bowl: [] }))), (x) => [[x.bat[0].first ? 1 : 2, x.bat[0].first ? "first" : "chase"]]),
     outs: rows.flatMap((x) => x.bat).filter((b) => b.out).reduce((o, b) => ((o[b.out.k] = (o[b.out.k] || 0) + 1), o), {}),
-    wkts: rows.reduce((o, x) => { for (const { st } of [shown.find((y) => y.m.id === x.m.id)]) for (const inn of st.inns) for (const b of inn.batters) if (b.out?.bowl === id && b.out.k !== "runout") o[b.out.k] = (o[b.out.k] || 0) + 1; return o; }, {}),
+    wkts: rows.reduce((o, x) => { for (const { st } of [shown.find((y) => y.m.id === x.m.id)]) for (const inn of statInns(st)) for (const b of inn.batters) if (b.out?.bowl === id && b.out.k !== "runout") o[b.out.k] = (o[b.out.k] || 0) + 1; return o; }, {}),
   };
 }
 

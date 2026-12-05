@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useL, lc, nameMap, lgo, Pic } from "./Local.jsx";
 import { Field, ZONES, zoneOf, Wagon } from "./matchViz.jsx";
-import { ppOvers, settingsOf } from "./cricket.js";
+import { ppOvers, settingsOf, statInns, BOWLER_W } from "./cricket.js";
 
 export const Q = [
   ["mid", "ঠিকঠাক", "Middled"], ["edge", "এজ", "Edged"], ["beat", "বিট", "Beaten"], ["miss", "ফসকেছে", "Missed"], ["pad", "প্যাডে", "Hit pad"], ["left", "ছেড়ে দিয়েছে", "Left"],
@@ -359,7 +359,7 @@ function useNames(ids) {
 }
 const PH = [["pp", "পাওয়ারপ্লে", "Powerplay"], ["mid", "মাঝের ওভার", "Middle overs"], ["death", "শেষের ওভার", "Death overs"]];
 const phaseOf = (ov, maxOv, pp) => (pp && ov < pp ? "pp" : maxOv && ov >= maxOv - Math.max(1, Math.round(maxOv * 0.2)) ? "death" : "mid");
-const NOT_BOWLER = ["runout", "retiredout", "obstruct", "timedout"];
+const NO_FH = ["runout", "obstruct", "hittwice", "timedout", "retiredout"];
 
 export function PlayerExtra({ id, shown, balls }) {
   const { L, N } = useL();
@@ -370,10 +370,10 @@ export function PlayerExtra({ id, shown, balls }) {
     const chron = [...shown].sort((a, b) => new Date(a.m.scheduled_at || a.m.created_at) - new Date(b.m.scheduled_at || b.m.created_at));
     for (const { st } of chron) {
       let r = 0, w = 0, played = false;
-      for (const inn of st.inns) {
+      for (const inn of statInns(st)) {
         for (const b of inn.batters) {
           if (b.id === id && (b.b || b.r || b.out)) { r += b.r; played = true; if (b.out?.bowl) nem.set(b.out.bowl, (nem.get(b.out.bowl) || 0) + 1); }
-          if (b.out?.bowl === id && !NOT_BOWLER.includes(b.out.k)) { vic.set(b.id, (vic.get(b.id) || 0) + 1); w++; }
+          if (b.out?.bowl === id) { vic.set(b.id, (vic.get(b.id) || 0) + 1); w++; }
         }
         if (inn.bowlers.some((x) => x.id === id && (x.legal || x.r))) played = true;
       }
@@ -388,19 +388,23 @@ export function PlayerExtra({ id, shown, balls }) {
     const partners = new Map(); let drops = 0, given = 0, fifty = null, nBall = 0, bf = { b: 0, d: 0, f4: 0, f6: 0 }, bw = { lg: 0, d: 0, f: 0, wd: 0, nb: 0 };
     for (const { m, st } of shown) {
       const rows = (byM.get(m.id) || []).slice().sort((a, b) => a.seq - b.seq);
-      for (const inn of st.inns) for (const p of inn.parts || []) if ((p.a === id || p.b === id) && p.a && p.b) { const o = p.a === id ? p.b : p.a; const x = partners.get(o) || { r: 0, b: 0, n: 0, best: 0 }; x.r += p.runs; x.b += p.balls; x.n++; x.best = Math.max(x.best, p.runs); partners.set(o, x); }
-      for (const inn of st.inns) { const me = inn.batters.find((x) => x.id === id); if (me?.b50 && (!fifty || me.b50 < fifty)) fifty = me.b50; }
+      for (const inn of statInns(st)) for (const p of inn.parts || []) if ((p.a === id || p.b === id) && p.a && p.b) { const o = p.a === id ? p.b : p.a; const x = partners.get(o) || { r: 0, b: 0, n: 0, best: 0 }; x.r += p.runs; x.b += p.balls; x.n++; x.best = Math.max(x.best, p.runs); partners.set(o, x); }
+      for (const inn of statInns(st)) { const me = inn.batters.find((x) => x.id === id); if (me?.b50 && (!fifty || me.b50 < fifty)) fifty = me.b50; }
       if (!rows.length) continue;
       const S = settingsOf(m), pp = ppOvers(S), bs = m.settings?.bs || {}, hands = m.settings?.hand || {};
-      const legal = {};
+      const legal = {}, fhN = {};
       for (const row of rows) {
         const d = row.data; if (d?.t !== "b") continue;
         const i = d.i || 1, inn = st.inns[i - 1]; const lg = legal[i] || 0;
+        // ফ্রি হিটে বোলারের উইকেট গোনা হয় না; সুপার ওভার বাদ
+        const fh = fhN[i] && S.freeHit; fhN[i] = d.x === "nb";
+        if (!st.test && i > 2) continue;
         const ov = Math.floor(lg / S.bpo), P = S.format === "test" || i > 2 ? null : phaseOf(ov, inn?.maxOv || S.overs, inn?.pp?.ov ?? pp);
         const isLegal = d.x !== "wd" && d.x !== "nb"; if (isLegal) legal[i] = lg + 1;
         const batR = d.x === "wd" || d.x === "b" || d.x === "lb" ? 0 : d.r || 0;
         const faced = d.x !== "wd";
-        const outMe = d.w && (d.w.out || d.bat) === id;
+        const wOk = d.w?.k && !(fh && !NO_FH.includes(d.w.k));
+        const outMe = wOk && (d.w.out || d.bat) === id;
         if (d.bat === id) {
           nBall++;
           if (faced) { bf.b++; if (!batR) bf.d++; if (batR === 4 && !d.run) bf.f4++; if (batR === 6 && !d.run) bf.f6++; }
@@ -412,7 +416,7 @@ export function PlayerExtra({ id, shown, balls }) {
         } else if (outMe && P) ph[P].out++;
         if (d.bowl === id) {
           const rc = batR + (d.x === "wd" ? (S.wd ?? 1) + (d.xr || 0) : d.x === "nb" ? (S.nb ?? 1) : 0);
-          const wk = d.w && !NOT_BOWLER.includes(d.w.k);
+          const wk = wOk && BOWLER_W.has(d.w.k);
           if (isLegal) { bw.lg++; if (!rc) bw.d++; } if ((batR === 4 || batR === 6) && !d.run) bw.f++; if (d.x === "wd") bw.wd++; if (d.x === "nb") bw.nb++;
           if (P) { const x = ph[P]; x.rc += rc; if (isLegal) x.lg++; if (wk) x.w++; }
           const h = hands[d.bat] === "L" ? "L" : "R"; vh[h].rc += rc; if (isLegal) vh[h].lg++; if (wk) vh[h].w++;
