@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "khela-kokhon",
+  "main": "worker/index.js",
+  "compatibility_date": "2025-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "alias": {
+    "@vercel/functions": "./worker/vercel-functions.js",
+    "@vercel/og": "./worker/vercel-og.js",
+    "web-push": "./worker/web-push.js"
+  },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/sitemap.xml", "/faq", "/match/*", "/league/*", "/bangladesh", "/team/*"]
+  },
+  "triggers": {
+    "crons": ["0 0 * * *", "0 2 * * *", "0 4 * * *", "30 1 * * *"]
+  },
+  "observability": { "enabled": true },
+  "workers_dev": true
+}
