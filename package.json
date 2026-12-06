@@ -8,10 +8,13 @@
     "build": "vite build",
     "preview": "vite preview",
     "smoke": "node scripts/smoke.mjs",
-    "check": "node scripts/check-undef.mjs"
+    "check": "node scripts/check-undef.mjs",
+    "cf:dev": "wrangler dev",
+    "cf:deploy": "vite build && wrangler deploy"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
+    "@cf-wasm/og": "^0.5.0",
     "@supabase/supabase-js": "^2.45.0",
     "@vercel/functions": "^3.12.0",
     "@vercel/og": "^0.6.3",
@@ -24,6 +27,7 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.1",
     "vite": "^5.4.0",
-    "vite-plugin-pwa": "^0.20.5"
+    "vite-plugin-pwa": "^0.20.5",
+    "wrangler": "^4.171.0"
   }
 }
