@@ -3054,3 +3054,21 @@ button.lc-hand.t, select.lc-hand.t { cursor: pointer; border-style: dashed; colo
 .pt-rules { display: flex; gap: 8px; flex-wrap: wrap; }
 .pt-rules span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 5px 10px 5px 5px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); }
 .pt-rules i { font-style: normal; display: grid; place-items: center; min-width: 22px; height: 22px; border-radius: 50%; background: var(--green); color: #fff; font-size: 12px; font-weight: 800; }
+
+/* লোড হওয়ার সময় জায়গা ধরে রাখা ঝিকমিক ব্লক (লেখা পরে এলে নিচের অংশ লাফিয়ে সরে না) */
+.skel-block { background: var(--card); border-radius: 16px; padding: 18px 16px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 12px; min-height: 240px; }
+.skel-block i { display: block; height: 14px; border-radius: 7px; background: linear-gradient(90deg, var(--card2) 0%, var(--line) 50%, var(--card2) 100%); background-size: 200% 100%; animation: skelSh 1.2s linear infinite; }
+.skel-block i:first-child { width: 40%; height: 18px; }
+.skel-block i.s { width: 65%; }
+@keyframes skelSh { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skel-block i { animation: none; } }
+
+/* চাপ দিলে সঙ্গে সঙ্গে সাড়া: বোতাম, চিপ, নিচের মেনু আর ম্যাচের সারি হালকা দেবে যায় */
+.btn, .chip, .lc-act, .pill-btn { transition: transform .12s ease, background-color .15s ease; }
+.btn:active:not(:disabled), .chip:active, .lc-act:active, .pill-btn:active { transform: scale(.96); }
+.nav button svg { transition: transform .15s ease; }
+.nav button:active svg { transform: scale(.86); }
+.crw { transition: background-color .12s ease; }
+.crw:active { background: var(--card2); }
+.mp-tabs button { transition: color .15s ease, border-color .15s ease; }
+@media (prefers-reduced-motion: reduce) { .btn, .chip, .lc-act, .pill-btn, .nav button svg { transition: none; } }

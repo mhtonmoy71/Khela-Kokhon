@@ -451,18 +451,18 @@ function LocalHome({ user, goProfile, toast }) {
           </div>
         )}
       </div>
-      {!liveOn && recent?.length > 0 && (
-        <div className="sec">
-          <div className="sec-h"><h2>{L("সাম্প্রতিক ফল", "Recent results")}</h2></div>
-          <div className="card lc-grp">{recent.filter((m) => !(shown || []).some((x) => x.id === m.id)).map((m) => <LcRow key={m.id} m={m} dated />)}</div>
-        </div>
-      )}
       <div className="sec lc-links">
         <button className="card lc-link" onClick={() => lgo("/local/stats")}><TrophyIcon /><span>{L("র‍্যাংকিং", "Rankings")}</span></button>
         <button className="card lc-link" onClick={() => (user ? lgo("/local/score") : goProfile())}><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2.5" /><path d="M9 4V2.8h6V4M9 12.5h6M12 9.5v6" /></svg><span>{L("আমার ম্যাচ ও স্কোর", "My matches")}</span></button>
         <button className="card lc-link" onClick={() => (user ? lgo("/local/new-tournament") : goProfile())}><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg><span>{L("টুর্নামেন্ট খুলুন", "New tournament")}</span></button>
         {user && <button className="card lc-link" onClick={() => lgo("/local/sync")}><svg viewBox="0 0 24 24"><circle cx="8" cy="9" r="3.2" /><circle cx="16" cy="9" r="3.2" /><path d="M3 20c.6-3 2.6-4.6 5-4.6s4.4 1.6 5 4.6M11 20c.6-3 2.6-4.6 5-4.6s4.4 1.6 5 4.6" /></svg><span>{L("খেলোয়াড় মেলান", "Match players")}</span></button>}
       </div>
+      {!liveOn && recent?.length > 0 && (
+        <div className="sec">
+          <div className="sec-h"><h2>{L("সাম্প্রতিক ফল", "Recent results")}</h2></div>
+          <div className="card lc-grp">{recent.filter((m) => !(shown || []).some((x) => x.id === m.id)).map((m) => <LcRow key={m.id} m={m} dated />)}</div>
+        </div>
+      )}
     </>
   );
 }
