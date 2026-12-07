@@ -3156,6 +3156,45 @@ function Leaderboard({ me }) {
   );
 }
 
+// লগইন ছাড়া প্রেডিকশন পাতা: কীভাবে খেলে, সামনের ম্যাচ আর লিডারবোর্ডের সেরারা — যাতে ফাঁকা না লাগে
+function PredictTeaser({ onOpen, goProfile }) {
+  const { t, lang } = useT();
+  const bn = lang === "bn";
+  const [ms, setMs] = useState(() => keep.get("teaser:ms") ?? null);
+  const [top, setTop] = useState(() => keep.get("teaser:top") ?? null);
+  useEffect(() => {
+    let live = true;
+    const from = new Date().toISOString(), to = new Date(Date.now() + 2 * 86400000).toISOString();
+    getMatchesRange(from, to).then((r) => { const v = (r || []).filter(canPredict).slice(0, 4); keep.set("teaser:ms", v); live && setMs(v); }).catch(() => live && setMs([]));
+    getLeaderboard(null).then((r) => { const v = (r || []).slice(0, 3); keep.set("teaser:top", v); live && setTop(v); }).catch(() => live && setTop([]));
+    return () => { live = false; };
+  }, []);
+  return (
+    <>
+      <div className="card pt-hero">
+        <b>{bn ? "ম্যাচের স্কোর আগেই বলুন, পয়েন্ট জিতুন" : "Call the score, win points"}</b>
+        <div className="pt-rules">
+          <span><i>{num(3, lang)}</i>{bn ? "হুবহু স্কোর" : "Exact score"}</span>
+          <span><i>{num(1, lang)}</i>{bn ? "শুধু ফল (জয়/ড্র/হার)" : "Right result"}</span>
+        </div>
+        <button className="btn block" onClick={goProfile}>{bn ? "লগইন করে খেলুন" : "Log in to play"}</button>
+      </div>
+      {ms?.length > 0 && (
+        <>
+          <div className="sec-h"><h2>{t("upcomingToPredict")}</h2></div>
+          <div className="card" style={{ marginBottom: 14 }}>{ms.map((m) => <MatchRow key={m.id} m={m} onOpen={onOpen} />)}</div>
+        </>
+      )}
+      {top?.length > 0 && (
+        <>
+          <div className="sec-h"><h2>{bn ? "লিডারবোর্ডের সেরা" : "Top predictors"}</h2></div>
+          <BoardRows rows={top} isMe={() => false} lang={lang} t={t} />
+        </>
+      )}
+    </>
+  );
+}
+
 function Mine({ user, preds, fav, onOpen, goProfile }) {
   const { t, lang } = useT();
   const ids = Object.keys(preds).map(Number);
@@ -3180,12 +3219,7 @@ function Mine({ user, preds, fav, onOpen, goProfile }) {
     return () => { live = false; };
   }, [fav.join(","), ids.join(",")]);
 
-  if (!user) return (
-    <div className="card empty">
-      <div style={{ marginBottom: 12 }}>{t("loginToPredict")}</div>
-      <button className="btn" onClick={goProfile}>{t("login")}</button>
-    </div>
-  );
+  if (!user) return <PredictTeaser onOpen={onOpen} goProfile={goProfile} />;
 
   // খেলা চলার ম্যাচের এখন পর্যন্ত পয়েন্টও যোগ (রিয়েল টাইম)
   const total = Object.values(preds).reduce((s, p) => s + (p.points || 0), 0) + (made || []).reduce((s, m) => { const q = predPts(preds[m.id], m); return s + (q?.live ? q.v : 0); }, 0);

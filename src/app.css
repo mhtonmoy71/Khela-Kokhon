@@ -3039,3 +3039,18 @@ button.lc-hand.t, select.lc-hand.t { cursor: pointer; border-style: dashed; colo
 
 /* নিচের মেনুর জন্য রাখা ফাঁকা জায়গা ফুটারের রঙেই ঢাকা থাকে (ফুটারের নিচে সাদা ফালি নয়) */
 @media (max-width: 959px) { .app > .foot:last-child { margin-bottom: -140px; padding-bottom: 158px; } }
+
+/* ট্যাবের সারিতে আরও ট্যাব লুকানো থাকলে সেই পাশে মিলিয়ে যাওয়া */
+.mp-tabs.fade-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
+.mp-tabs.fade-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px); mask-image: linear-gradient(90deg, transparent, #000 36px); }
+.mp-tabs.fade-l.fade-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
+/* জিজ্ঞেস পাতা: শুরুতে পরিচয় আর উদাহরণ মাঝখানে, নিচে ফাঁকা নয় */
+.ask-empty { margin: auto 0; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 8px 4px; }
+.ask-empty .ask-orb { margin-bottom: 10px; }
+.ask-empty .ask-ex { justify-content: center; }
+/* লগইন ছাড়া প্রেডিকশন পাতা */
+.pt-hero { padding: 18px 16px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 12px; background: linear-gradient(135deg, var(--greenDim), var(--card) 70%); }
+.pt-hero > b { font-size: 17px; font-weight: 800; line-height: 1.35; }
+.pt-rules { display: flex; gap: 8px; flex-wrap: wrap; }
+.pt-rules span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 5px 10px 5px 5px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); }
+.pt-rules i { font-style: normal; display: grid; place-items: center; min-width: 22px; height: 22px; border-radius: 50%; background: var(--green); color: #fff; font-size: 12px; font-weight: 800; }

@@ -203,3 +203,18 @@ if (import.meta.env.PROD) {
     });
   }
 }
+
+// পাশে সরানো যায় এমন ট্যাবের সারি (.mp-tabs): যেদিকে আরও ট্যাব লুকানো, সেদিকে হালকা মিলিয়ে যাওয়া ছায়া
+{
+  const fade = (el) => {
+    const more = el.scrollWidth - el.clientWidth > 4;
+    el.classList.toggle("fade-r", more && el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+    el.classList.toggle("fade-l", more && el.scrollLeft > 4);
+  };
+  let q = 0;
+  const all = () => { q = 0; document.querySelectorAll(".mp-tabs").forEach(fade); };
+  const soon = () => { if (!q) q = requestAnimationFrame(all); };
+  document.addEventListener("scroll", (e) => { if (e.target?.classList?.contains("mp-tabs")) fade(e.target); }, true);
+  addEventListener("resize", soon);
+  new MutationObserver(soon).observe(document.body, { childList: true, subtree: true });
+}
