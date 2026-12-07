@@ -2383,8 +2383,9 @@ function MatchPage({ id, m: mInit, user, pred, onSave, onLogin, toast }) {
         <div className="sec" style={{ margin: "16px 0 0" }}>
           <div className="sec-h"><h2>{t("yourPick")}</h2>
             {(() => { const q = predPts(pred, m); return q ? <span className={"ptbadge p" + q.v + (q.live ? " live" : "")}>{q.live && <i className="lv-dot" />}+{num(q.v, lang)} {t("pts")}{q.live ? (bn ? " · এখন পর্যন্ত" : " · so far") : ""}</span> : null; })()}</div>
-          {!user ? (
-            <button className="btn ghost block" onClick={onLogin}>{t("loginToPredict")}</button>
+          {!user ? (open
+            ? <button className="btn ghost block" onClick={onLogin}>{t("loginToPredict")}</button>
+            : <div className="muted" style={{ fontSize: 13.5 }}>{bn ? "এই ম্যাচের প্রেডিকশনের সময় শেষ" : "Predictions for this match are closed"}</div>
           ) : open ? (
             <div className="card pick">
               <div className="pred-box">
@@ -2715,9 +2716,9 @@ function SideLeague({ comps, code, setCode }) {
         {scorers === null ? <div className="spin" /> : !scorers.length ? <div className="side-empty muted">{bn ? "তালিকা এখনো আসেনি" : "Not available yet"}</div> : (
           <div className="mt">
             {scorers.slice(0, 5).map((p, i) => (
-              <button key={p.player_id} className="sc-row" onClick={() => typeof p.player_id === "number" && nav.openPlayer(p.player_id)}>
+              <button key={p.player_id} className="ts-row" onClick={() => typeof p.player_id === "number" && nav.openPlayer(p.player_id)}>
                 <span className="muted">{num(i + 1, lang)}</span>
-                <span className="mt-tm"><Crest team={p.team} size={18} /><span className="sc-nm"><b>{pName(p, lang)}</b><small className="muted">{teamName(p.team, lang)}</small></span></span>
+                <span className="mt-tm"><Crest team={p.team} size={18} /><span className="ts-nm"><b>{pName(p, lang)}</b><small className="muted">{teamName(p.team, lang)}</small></span></span>
                 <span className="mt-pts">{p.liveGoals ? <i className="sc-live" title={bn ? "চলমান/সদ্য শেষ খেলার গোলসহ" : "Includes live goals"} /> : null}{num(p.goals, lang)}</span>
               </button>
             ))}
@@ -2743,10 +2744,10 @@ function SideBoard() {
       </div>
       <div className="mt">
         {rows.slice(0, 5).map((r, i) => (
-          <div key={i} className={"sc-row lbr" + (r.is_me ? " me" : "")}>
+          <div key={i} className={"ts-row lbr" + (r.is_me ? " me" : "")}>
             <span className={"rk-b" + (i < 3 ? " r" + (i + 1) : "")}>{num(i + 1, lang)}</span>
             <UserAvatar src={r.avatar} name={r.display_name} size={28} />
-            <span className="sc-nm"><b>{r.display_name}</b><small className="muted">{bn ? `${num(r.played, lang)} ম্যাচ · হুবহু ${num(r.exact, lang)}` : `${r.played} played · ${r.exact} exact`}</small></span>
+            <span className="ts-nm"><b>{r.display_name}</b><small className="muted">{bn ? `${num(r.played, lang)} ম্যাচ · হুবহু ${num(r.exact, lang)}` : `${r.played} played · ${r.exact} exact`}</small></span>
             <span className="mt-pts">{num(r.points, lang)} <small className="muted">{t("pts")}</small></span>
           </div>
         ))}
