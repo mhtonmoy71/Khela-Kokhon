@@ -2062,6 +2062,11 @@ function MatchReport({ m, L, lang }) {
     fetch(`/api/extra?type=report&v=7&id=${m.id}`).then((x) => x.json()).then((d) => alive && d?.ok && d.paras?.length && setAi({ title: d.title, paras: d.paras })).catch(() => {});
     return () => { alive = false; };
   }, [m?.id, m?.status, bn, !!L?.events]);
+  // AI-এর রিপোর্ট আসার আগে অল্প সময় অপেক্ষা, যাতে সাধারণ রিপোর্ট দেখিয়ে পরে বদলে লেখা লাফিয়ে না সরে
+  const wantAi = bn && !DEMO && m?.status === "FINISHED" && !!L?.events;
+  const [waited, setWaited] = useState(false);
+  useEffect(() => { if (!wantAi) return; const t = setTimeout(() => setWaited(true), 2500); return () => clearTimeout(t); }, [wantAi, m?.id]);
+  if (wantAi && !ai && !waited) return <div className="skel-block" aria-hidden="true"><i /><i /><i /><i className="s" /></div>;
   const r = ai || r0;
   if (!r) return null;
   const show = full ? r.paras : r.paras.slice(0, 2);
@@ -2077,10 +2082,12 @@ function MatchReport({ m, L, lang }) {
 // খেলা শেষে বাংলায় ম্যাচ রিপোর্ট
 function useMatchLive(m) {
   const [L, setL] = useState(null);
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     if (!m?.id) return;
     let alive = true;
     let asked = false;
+    setReady(false);
     const pull = () => {
       if (document.visibilityState !== "visible") return;
       getLiveFull(m.id).then((r) => {
@@ -2089,9 +2096,9 @@ function useMatchLive(m) {
         // শেষ হওয়া পুরনো ম্যাচের বিস্তারিত না থাকলে একবার আনিয়ে নেওয়া (সার্ভার জমিয়ে রাখে)
         if (!DEMO && !asked && !r?.events && m.status === "FINISHED" && Date.now() - Date.parse(m.utc_date) > 2 * 3600000) {
           asked = true;
-          fetch(`/api/live?match=${m.id}`).then((x) => x.json()).then((d) => alive && d?.row && setL(d.row)).catch(() => {});
-        }
-      }).catch(() => {});
+          fetch(`/api/live?match=${m.id}`).then((x) => x.json()).then((d) => alive && d?.row && setL(d.row)).catch(() => {}).finally(() => alive && setReady(true));
+        } else setReady(true);
+      }).catch(() => alive && setReady(true));
     };
     pull();
     const t0 = Date.parse(m.utc_date), near = Date.now() > t0 - 90 * 60000 && Date.now() < t0 + 4 * 3600000;
@@ -2099,7 +2106,7 @@ function useMatchLive(m) {
     document.addEventListener("visibilitychange", pull);
     return () => { alive = false; if (i) clearInterval(i); document.removeEventListener("visibilitychange", pull); };
   }, [m?.id]);
-  return L;
+  return [L, ready];
 }
 
 // ── ম্যাচের পুরো পাতা (/match/আইডি): উপরে স্কোর, নিচে ট্যাব — সংক্ষেপ, লাইনআপ, টেবিল, পরিসংখ্যান, মুখোমুখি ──
@@ -2290,7 +2297,7 @@ function MatchPage({ id, m: mInit, user, pred, onSave, onLogin, toast }) {
     if (m0) return;
     getMatchesByIds([id]).then((r) => (r[0] ? setM0(r[0]) : setGone(true))).catch(() => setGone(true));
   }, [id]);
-  const L = useMatchLive(m0);
+  const [L, Lready] = useMatchLive(m0);
   const m = useMemo(() => (m0 ? mergeLive(m0, L) : null), [m0, L]);
   const stageList = useStage(m0);
   const favTeamIds = useContext(FavCtx) || [];
@@ -2376,8 +2383,10 @@ function MatchPage({ id, m: mInit, user, pred, onSave, onLogin, toast }) {
       <div className="mp-body">
         {tab === "ov" && (
           <>
-            <MatchReport m={m} L={L} lang={lang} />
-            {hasEv && <div className="mc-body" style={{ marginBottom: 12 }}><MatchEvents L={L} m={m} lang={lang} /></div>}
+            {!Lready && (isDone(m) || isLive(m)) ? <div className="skel-block" aria-hidden="true"><i /><i /><i /><i className="s" /></div> : <>
+              <MatchReport m={m} L={L} lang={lang} />
+              {hasEv && <div className="mc-body" style={{ marginBottom: 12 }}><MatchEvents L={L} m={m} lang={lang} /></div>}
+            </>}
             {open && <div className="ms-cd">{t("startsIn")} {countdown(new Date(m.utc_date) - now, lang)} · {t("bdTime")}</div>}
             <FanVote m={m} />
         <div className="sec" style={{ margin: "16px 0 0" }}>
