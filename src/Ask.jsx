@@ -314,14 +314,15 @@ function AskPage({ teams, preds, onOpen, chat, setChat }) {
         </div>
         <div className="ask-body">
           {chat.length === 0 && (
-            <>
+            <div className="ask-empty">
+              <span className="ask-orb"><SparkIcon /></span>
               <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.6, marginBottom: 10 }}>
                 {lang === "bn" ? "ফুটবল নিয়ে যা খুশি জিজ্ঞেস করুন, বন্ধুকে যেভাবে জিজ্ঞেস করেন সেভাবেই। আগের কথা মনে রেখে উত্তর দেব, তাই \"আর ওদের পরের খেলা?\" লিখলেও বুঝব। বাংলিশেও লিখতে পারেন। সময় বলব বাংলাদেশ সময়ে।" : "Ask anything about football, the way you'd ask a friend. I remember the conversation, so follow-ups like \"and their next match?\" work too. Times are in Bangladesh time."}
               </p>
               <div className="ask-ex">
                 {startChips.map((e) => <button key={e} className="chip" onClick={() => ask(e, true)}>{e}</button>)}
               </div>
-            </>
+            </div>
           )}
           {chat.map((m, i) => m.me ? (
             <div key={i} className="bubble me">{m.me}</div>
