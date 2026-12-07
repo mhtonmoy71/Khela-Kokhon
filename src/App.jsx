@@ -2066,7 +2066,7 @@ function MatchReport({ m, L, lang }) {
   const wantAi = bn && !DEMO && m?.status === "FINISHED" && !!L?.events;
   const [waited, setWaited] = useState(false);
   useEffect(() => { if (!wantAi) return; const t = setTimeout(() => setWaited(true), 2500); return () => clearTimeout(t); }, [wantAi, m?.id]);
-  if (wantAi && !ai && !waited) return <div className="skel-block" aria-hidden="true"><i /><i /><i /><i className="s" /></div>;
+  if (wantAi && !ai && !waited) return <div className="skel-block rep" aria-hidden="true"><i /><i /><i /><i /><i /><i className="s" /></div>;
   const r = ai || r0;
   if (!r) return null;
   const show = full ? r.paras : r.paras.slice(0, 2);
@@ -2380,13 +2380,12 @@ function MatchPage({ id, m: mInit, user, pred, onSave, onLogin, toast }) {
         {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}
       </div>
 
-      <div className="mp-body">
+      <div className={"mp-body" + (!Lready && (isDone(m) || isLive(m)) ? " wait" : "")}>
+        <div className="skel-block tall" aria-hidden="true"><i /><i /><i /><i className="s" /><i /><i className="s" /></div>
         {tab === "ov" && (
           <>
-            {!Lready && (isDone(m) || isLive(m)) ? <div className="skel-block" aria-hidden="true"><i /><i /><i /><i className="s" /></div> : <>
-              <MatchReport m={m} L={L} lang={lang} />
-              {hasEv && <div className="mc-body" style={{ marginBottom: 12 }}><MatchEvents L={L} m={m} lang={lang} /></div>}
-            </>}
+            <MatchReport m={m} L={L} lang={lang} />
+            {hasEv && <div className="mc-body" style={{ marginBottom: 12 }}><MatchEvents L={L} m={m} lang={lang} /></div>}
             {open && <div className="ms-cd">{t("startsIn")} {countdown(new Date(m.utc_date) - now, lang)} · {t("bdTime")}</div>}
             <FanVote m={m} />
         <div className="sec" style={{ margin: "16px 0 0" }}>
