@@ -5,7 +5,7 @@
 // ═══════════════════════════════════════════════════════════════
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
-import { sb, DEMO, useT, Loading, TrophyIcon, UserAvatar, DateStrip, dayRangeUTC, dayKey } from "./App.jsx";
+import { sb, DEMO, nameScore, bnSound, soundOf, useT, Loading, TrophyIcon, UserAvatar, DateStrip, dayRangeUTC, dayKey } from "./App.jsx";
 import { compute, resultText, pointsTable, playerStats, rankings, W_BN, bnNum, settingsOf, followOnMargin, stageName, keepersOf, ppOvers, statInns, BOWLER_W } from "./cricket.js";
 import { play, fxOf, soundOn, setSound } from "./lcFx.js";
 import { makePlayerCard, shareImage } from "./localCard.js";
@@ -3451,7 +3451,7 @@ function NewSeasonSheet({ t, n, onClose, toast }) {
 // ═════════ খোঁজ: ক্লাব, টুর্নামেন্ট (SPL-এর মতো ছোট নামেও), খেলোয়াড় ═════════
 let SRCH = null;
 export const srchData = () => (SRCH ||= Promise.all([
-  sb.from("lc_teams").select("id,name,name_bn,place").eq("hidden", false).limit(2000).then(okr),
+  sb.from("lc_teams").select("id,name,name_bn,short,code,place").eq("hidden", false).limit(2000).then(okr),
   sb.from("lc_tournaments").select("id,name,name_bn,season,series,place,created_at").eq("hidden", false).order("created_at", { ascending: false }).limit(1000).then(okr),
   sb.from("lc_players").select("id,name,name_bn").limit(5000).then(okr),
   sb.from("lc_team_players").select("player_id,team_id").limit(20000).then(okr),
@@ -3495,19 +3495,52 @@ function bnMatch(q, names, bnSound, soundOf) {
   }
   return best;
 }
-export function LocalSearch({ q, score, bnSound, soundOf }) {
+// ইংরেজিতে লেখা, নাম বাংলায় (rony → রনি, sakib → সাকিব): বাংলা নামের উচ্চারণ ইংরেজির সঙ্গে মেলানো
+function enMatch(q, names) {
+  if (/[ঀ-৿]/.test(q)) return null;
+  const qs = q.trim().toLowerCase().split(/\s+/).filter((w) => w.length >= 2).map((w) => soundOf(w));
+  if (!qs.length) return null;
+  let best = null;
+  for (const n of names) {
+    if (!n || !/[ঀ-৿]/.test(n)) continue;
+    const ws = n.trim().split(/\s+/).map((w) => bnSound(w));
+    let worst = 0;
+    for (const x of qs) {
+      let b = null;
+      for (const w of ws) {
+        if (w === x) b = Math.min(b ?? 9, 5);
+        else if (x.length >= 2 && w.startsWith(x)) b = Math.min(b ?? 9, 5.3);
+        else if (skel(w) === skel(x) && skel(x).length >= 2) b = Math.min(b ?? 9, 5.6);
+        else if (x.length >= 3 && skel(w).startsWith(skel(x)) && skel(x).length >= 2) b = Math.min(b ?? 9, 5.8);
+        else if (w.length >= 3 && Math.abs(w.length - x.length) <= 1 && lev1(w, x)) b = Math.min(b ?? 9, 6);
+      }
+      if (b == null) { worst = null; break; }
+      worst = Math.max(worst, b);
+    }
+    if (worst != null) best = Math.min(best ?? 99, worst);
+  }
+  return best;
+}
+// লোকাল ক্রিকেটের যেকোনো খোঁজ: বাংলা বা ইংরেজি, যে নামেই লেখা হোক (কম = ভালো মিল, না মিললে null)
+export const lcScore = (q, names) => {
+  const ns = [...new Set(names.filter(Boolean))];
+  return nameScore(q, ns) ?? bnMatch(q, ns, bnSound, soundOf) ?? enMatch(q, ns);
+};
+export const lcNames = (x) => [x.name, x.name_en, x.name_bn];
+export function LocalSearch({ q }) {
   const { L, N } = useL();
   const [d, setD] = useState(null);
   useEffect(() => { srchData().then(setD).catch(() => setD(false)); }, []);
   const res = useMemo(() => {
     if (!d || q.trim().length < 2) return null;
-    const pick = (list, names, max) => list.map((x) => [x, score(q, names(x)) ?? bnMatch(q, names(x), bnSound, soundOf)]).filter(([, s]) => s != null).sort((a, b) => a[1] - b[1]).slice(0, max).map(([x]) => x);
+    const Q = q.trim().toUpperCase();
+    const pick = (list, names, max) => list.map((x) => [x, x.code && x.code.toUpperCase() === Q ? 0 : lcScore(q, names(x))]).filter(([, s]) => s != null).sort((a, b) => a[1] - b[1]).slice(0, max).map(([x]) => x);
     return {
-      tours: pick(d.tours, (t) => [t.name, t.name_en, tourShort(t), tourShort(t, "bn")], 5),
-      teams: pick(d.teams, (t) => [t.name, t.name_en], 6),
-      players: pick(d.players, (p) => [p.name, p.name_en], 10),
+      tours: pick(d.tours, (t) => [...lcNames(t), tourShort(t), tourShort(t, "bn")], 5),
+      teams: pick(d.teams, (t) => [...lcNames(t), t.short], 6),
+      players: pick(d.players, lcNames, 10),
     };
-  }, [d, q, score, bnSound, soundOf]);
+  }, [d, q]);
   if (!res || (!res.tours.length && !res.teams.length && !res.players.length)) return null;
   // খোঁজের পাতার ইতিহাস-ধাপের জায়গায় নতুন পাতা (পেছনে গেলে আগের পাতায়)
   const go = (path) => lgo(path, !!history.state?.sheet);

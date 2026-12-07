@@ -4527,7 +4527,7 @@ const sound = (latin) => latin.normalize("NFD").replace(/[\u0300-\u036f]/g, "").
   .replace(/q|ck|c(?=[aou]|$)/g, "k").replace(/c/g, "s").replace(/y/g, "i").replace(/[^a-z]/g, "")
   // ফরাসি "ou" = উ (Courtois → কুর্তোয়া), শব্দের ভেতরের h প্রায় উচ্চারিত হয় না (Osimhen → ওসিমেন)
   .replace(/ou/g, "u").replace(/(?<=[a-z])h/g, "").replace(/(.)\1+/g, "$1");
-const bnSound = (word) => sound([...bnPrep(word)].map((ch) => (ch === "Y" ? "y" : ch === "R" ? "r" : ch === "ং" ? "ng" : BN_V[ch] ?? BN2L[ch] ?? "")).join(""));
+export const bnSound = (word) => sound([...bnPrep(word)].map((ch) => (ch === "Y" ? "y" : ch === "R" ? "r" : ch === "ং" ? "ng" : BN_V[ch] ?? BN2L[ch] ?? "")).join(""));
 // শব্দের শেষের বিভক্তি বাদ: এমবাপ্পের, হালান্ডকে, কেইনের
 const stripBn = (w) => w.replace(/(দের|এর|ের|কে|রা|ও|র|য়ের|য়)$/u, "");
 const lev = (a, b) => {
@@ -5405,10 +5405,10 @@ const plain = (s) => {
   return v;
 };
 const soundMemo = new Map();
-const soundOf = (w) => { let v = soundMemo.get(w); if (v === undefined) { v = sound(w); if (soundMemo.size < 50000) soundMemo.set(w, v); } return v; };
+export const soundOf = (w) => { let v = soundMemo.get(w); if (v === undefined) { v = sound(w); if (soundMemo.size < 50000) soundMemo.set(w, v); } return v; };
 // নামের কোনো শব্দ প্রশ্ন দিয়ে শুরু হয়, বা বাংলা উচ্চারণ প্রায় মেলে → স্কোর (কম = ভালো), না মিললে null
 // একাধিক শব্দের খোঁজ ("লিওনেল মেসি", "ronaldo nassr"): প্রতিটা শব্দ আলাদা মিলিয়ে, সব শব্দ মিললে
-function nameScore(q, names) {
+export function nameScore(q, names) {
   const words = plain(q).split(" ").filter((w) => w.length >= 2);
   if (words.length > 1) {
     const whole = nameScore1(q, names);
@@ -5490,7 +5490,7 @@ function SearchSheet({ comps, teams, onClose }) {
   };
   // ক্রিকেটে থাকলে ক্রিকেটের ফল আগে; ফুটবলে থাকলে পরে
   const cricket = typeof location !== "undefined" && location.pathname.startsWith("/local");
-  const cr = query.length >= 2 && !DEMO && <Suspense fallback={null}><LocalSearch q={query} score={nameScore} bnSound={bnSound} soundOf={soundOf} /></Suspense>;
+  const cr = query.length >= 2 && !DEMO && <Suspense fallback={null}><LocalSearch q={query} /></Suspense>;
   const empty = res && !res.comps.length && !res.teams.length && !res.players.length && !cricket;
   // খেলোয়াড়ের ছবি: টাইপ থামলে একবারে আনা
   const [, bump] = useState(0);

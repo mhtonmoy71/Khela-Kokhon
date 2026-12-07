@@ -5,7 +5,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { sb, Loading } from "./App.jsx";
 import { compute, playerStats, keepersOf, isKeeperCatch, statInns } from "./cricket.js";
-import { lc, okr, M_SEL, Pic, useL, useImgs, lgo, Back, srchData, fmtOf, FmtChips, tourShort, nameMap, MatchCard, sn, FINAL_RE } from "./Local.jsx";
+import { lc, okr, M_SEL, Pic, useL, useImgs, lgo, Back, srchData, fmtOf, FmtChips, tourShort, nameMap, MatchCard, sn, FINAL_RE, lcScore, lcNames } from "./Local.jsx";
 import { makeCompareCard, shareImage } from "./localCard.js";
 
 const COL = ["#10b981", "#f5b733", "#6366f1"];
@@ -167,10 +167,12 @@ function Picker({ kind, exclude, onPick, onClose }) {
   useEffect(() => { srchData().then(setD).catch(() => setD(false)); }, []);
   const list = useMemo(() => {
     if (!d) return [];
-    const s = v.trim().toLowerCase();
+    const s = v.trim();
+    if (!s) return [];
     const src = kind === "t" ? d.teams : d.players;
-    const hit = (x) => !s || [x.name, x.name_en].some((n) => (n || "").toLowerCase().includes(s));
-    return src.filter((x) => !exclude.includes(x.id) && hit(x)).slice(0, s ? 30 : 0);
+    // বাংলা বা ইংরেজি যে নামেই লেখা: আগে হুবহু মিল, পরে উচ্চারণে কাছাকাছি
+    return src.filter((x) => !exclude.includes(x.id)).map((x) => [x, (x.name || "").toLowerCase().includes(s.toLowerCase()) || (x.name_en || "").toLowerCase().includes(s.toLowerCase()) || (x.name_bn || "").includes(s) ? 0.5 : lcScore(s, kind === "t" ? [...lcNames(x), x.short] : lcNames(x))])
+      .filter(([, sc]) => sc != null).sort((a, b) => a[1] - b[1]).slice(0, 30).map(([x]) => x);
   }, [d, v, kind, exclude.join()]);
   return (
     <div className="veil" onClick={onClose}>
