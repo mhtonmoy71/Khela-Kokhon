@@ -10,6 +10,7 @@ import { play, fxOf, soundOn, setSound } from "./lcFx.js";
 import { makePlayerCard, shareImage } from "./localCard.js";
 import { MatchViz, CardViz } from "./matchViz.jsx";
 import { DetailViz, hasDetail, Commentary, PlayerExtra } from "./ballDetail.jsx";
+import { WinProb, LiveWin, Projected, Phases, Turning, Impact, useWin, topImpact } from "./insightsViz.jsx";
 
 // আলাদা অংশ নামাতে না পারলে (পুরোনো খোলা পাতা, সার্ভারে নতুন সংস্করণ): একবার নিজে থেকেই রিলোড, এরর পর্দা নয়
 const CHUNK_RE = /dynamically imported module|Importing a module script failed|error loading dynamically imported|ChunkLoadError|Loading chunk|Unable to preload CSS|Loading CSS chunk/i;
@@ -457,6 +458,7 @@ function LocalHome({ user, goProfile, toast }) {
         <button className="card lc-link" onClick={() => (user ? lgo("/local/new-tournament") : goProfile())}><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg><span>{L("টুর্নামেন্ট খুলুন", "New tournament")}</span></button>
         {user && <button className="card lc-link" onClick={() => lgo("/local/sync")}><svg viewBox="0 0 24 24"><circle cx="8" cy="9" r="3.2" /><circle cx="16" cy="9" r="3.2" /><path d="M3 20c.6-3 2.6-4.6 5-4.6s4.4 1.6 5 4.6M11 20c.6-3 2.6-4.6 5-4.6s4.4 1.6 5 4.6" /></svg><span>{L("খেলোয়াড় মেলান", "Match players")}</span></button>}
       </div>
+      {!liveOn && recent === null && <div className="sec"><div className="skel-block tall" aria-hidden="true"><i /><i /><i /><i className="s" /><i /><i className="s" /></div></div>}
       {!liveOn && recent?.length > 0 && (
         <div className="sec">
           <div className="sec-h"><h2>{L("সাম্প্রতিক ফল", "Recent results")}</h2></div>
@@ -678,6 +680,7 @@ export function MatchTabs({ m, st, balls, nm, tab, setTab, children }) {
 // ═════════ ম্যাচের পরিসংখ্যান: দুই দলের তুলনা আর সেরা পারফরম্যান্স ═════════
 function MatchStats({ m, st, nm, balls }) {
   const { L, N } = useL();
+  const win = useWin(m, st, balls);
   const S = useMemo(() => {
     const side = { a: { r: 0, w: 0, legal: 0, f4: 0, f6: 0, dots: 0, ex: 0, bound: 0, hi: 0, ct: 0 }, b: { r: 0, w: 0, legal: 0, f4: 0, f6: 0, dots: 0, ex: 0, bound: 0, hi: 0, ct: 0 } };
     const P = new Map();
@@ -752,7 +755,11 @@ function MatchStats({ m, st, nm, balls }) {
         })}
         <div className="cx-foot muted">{L(`ওভার: ${N(ov(A.legal))} বনাম ${N(ov(B.legal))}`, `Overs: ${ov(A.legal)} v ${ov(B.legal)}`)}</div>
       </div>
+      {!st.card && balls?.length > 0 && <WinProb m={m} st={st} win={win} />}
       {!st.card && balls?.length > 0 && <MatchViz m={m} st={st} balls={balls} nm={nm} />}
+      {!st.test && <Phases m={m} st={st} balls={balls} />}
+      {!st.card && balls?.length > 0 && <Turning m={m} st={st} balls={balls} nm={nm} win={win} />}
+      <Impact m={m} st={st} nm={nm} />
       {!st.card && hasDetail(balls) && <DetailViz m={m} st={st} balls={balls} nm={nm} />}
       <CardViz m={m} st={st} nm={nm} balls={balls} />
       <h2 className="lc-ts-h">{L("সেরা পারফরম্যান্স", "Top performers")}</h2>
@@ -1170,6 +1177,7 @@ function Potm({ m, st, nm, canEdit, onSet, toast }) {
   const { L, N } = useL();
   const [edit, setEdit] = useState(false);
   const id = m.potm;
+  const sug = useMemo(() => (edit && st ? topImpact(st) : null), [edit, st]);
   const line = (() => {
     if (!id || !st) return "";
     const out = [], bw = [];
@@ -1200,6 +1208,13 @@ function Potm({ m, st, nm, canEdit, onSet, toast }) {
           {canEdit && <button className="lc-potm-e" onClick={() => setEdit((x) => !x)} aria-label={L("বদলান", "Change")}>{L("বদলান", "Change")}</button>}
         </div>
       ) : canEdit && !edit ? <button className="btn ghost block" onClick={() => setEdit(true)}>{L("ম্যাচসেরা বাছুন", "Pick player of the match")}</button> : null}
+      {edit && sug && sug.id !== id && (m.xi?.a || []).concat(m.xi?.b || []).includes(sug.id) && (
+        <button className="lc-potm-sug" onClick={() => save(sug.id)}>
+          <Pic kind="player" id={sug.id} name={nm(sug.id)} size={30} />
+          <span><small>{L("ইমপ্যাক্টে সবার ওপরে", "Top on impact")}</small><b>{nm(sug.id)}</b></span>
+          <em>{L(`${N(sug.pts)} পয়েন্ট · বাছুন`, `${sug.pts} pts · Pick`)}</em>
+        </button>
+      )}
       {edit && (
         <label className="field lc-potm-sel"><span>{L("ম্যাচসেরা", "Player of the match")}</span>
           <select value={id || ""} onChange={(e) => save(e.target.value)}>
@@ -1350,6 +1365,8 @@ function LiveBox({ m, st, nm }) {
         {c?.need != null && c.ballsLeft ? <> · {L("দরকারি", "RRR")}: <b>{N(((c.need * S.bpo) / c.ballsLeft).toFixed(2))}</b></> : null}
         {last5 ? <> · {L(`শেষ ${N(last5.n)} ওভার`, `Last ${last5.n} ov`)}: <b>{N(last5.r)}</b> ({N(last5.rr.toFixed(2))})</> : null}
       </div>
+      {live && <Projected st={st} />}
+      {live && <LiveWin m={m} st={st} />}
       {overs.length > 0 && (
         <div className="lc-strip">
           {overs.map(({ o, k, tot }, j) => (
