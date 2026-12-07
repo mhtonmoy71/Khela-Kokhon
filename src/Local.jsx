@@ -6,7 +6,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { sb, DEMO, useT, Loading, TrophyIcon, UserAvatar, DateStrip, dayRangeUTC, dayKey } from "./App.jsx";
-import { compute, resultText, pointsTable, playerStats, rankings, W_BN, bnNum, settingsOf, followOnMargin, stageName, keepersOf, ppOvers, statInns } from "./cricket.js";
+import { compute, resultText, pointsTable, playerStats, rankings, W_BN, bnNum, settingsOf, followOnMargin, stageName, keepersOf, ppOvers, statInns, BOWLER_W } from "./cricket.js";
 import { play, fxOf, soundOn, setSound } from "./lcFx.js";
 import { makePlayerCard, shareImage } from "./localCard.js";
 import { MatchViz, CardViz } from "./matchViz.jsx";
@@ -2412,6 +2412,7 @@ function PlayerPage({ id, user, toast }) {
           {rename && <RenameSheet r={rename} onClose={() => setRename(null)} onDone={() => { setRename(null); lc.players([id]).then(([x]) => setP(x || false)); }} toast={toast} />}
           {nPotm > 0 && <button className="lc-tag lc-tag-l lc-tag-potm" onClick={() => setHonor("potm")} aria-haspopup="dialog">{L(`ম্যাচসেরা ${N(nPotm)} বার`, `Player of the match ×${nPotm}`)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button>}
           {s && s.bat.f50 + s.bat.f100 > 0 && <button className="lc-tag lc-tag-l lc-tag-potm lc-tag-50" onClick={() => setHonor("fifty")} aria-haspopup="dialog">{L(`৫০+ রান ${N(s.bat.f50 + s.bat.f100)} বার`, `50+ ×${s.bat.f50 + s.bat.f100}`)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button>}
+          {s && s.bowl.w3 + s.bowl.w5 > 0 && <button className="lc-tag lc-tag-l lc-tag-potm lc-tag-wk" onClick={() => setHonor("wkts")} aria-haspopup="dialog">{L(`৩+ উইকেট ${N(s.bowl.w3 + s.bowl.w5)} বার`, `3+ wkts ×${s.bowl.w3 + s.bowl.w5}`)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button>}
           {honor && <HonorSheet kind={honor} id={id} name={p.name} items={shown} onClose={() => setHonor(null)} />}
           {p.user_id && <span className="lc-tag lc-tag-l">{L("খেলা কখনে যুক্ত", "On Khela Kokhon")}</span>}
           {s && s.matches > 0 && <button className="lc-card-btn" onClick={() => openCard(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" /></svg>{L("ক্যারিয়ার শেয়ার", "Share career")}</button>}
@@ -2495,7 +2496,9 @@ function PlayerPage({ id, user, toast }) {
                   [L("সেরা", "Best"), s.bowl.best ? `${N(s.bowl.best.w)}/${N(s.bowl.best.r)}` : "–"], [L("ওভার", "Overs"), N(`${Math.floor(s.bowl.legal / 6)}${s.bowl.legal % 6 ? "." + (s.bowl.legal % 6) : ""}`)], [L("রান দিয়েছেন", "Runs"), N(s.bowl.r)], [L("ইনিংস", "Innings"), N(s.bowl.inns)],
                   [L("মেডেন", "Maidens"), N(s.bowl.md)], ...(s.bowl.dots ? [[L("ডট বল", "Dots"), N(s.bowl.dots)], [L("ডট %", "Dot %"), s.bowl.dotPct == null ? "–" : N(Math.round(s.bowl.dotPct))]] : []),
                   [L("ওয়াইড", "Wides"), N(s.bowl.wd)], [L("নো-বল", "No-balls"), N(s.bowl.nb)], [L("৩ উইকেট", "3W"), N(s.bowl.w3)], [L("৫ উইকেট", "5W"), N(s.bowl.w5)]]
-                  .map(([k, v]) => <div key={k}><b>{v}</b><small className="muted">{k}</small></div>)}
+                  .map(([k, v]) => (k === L("৩ উইকেট", "3W") || k === L("৫ উইকেট", "5W")) && s.bowl.w3 + s.bowl.w5 > 0
+                    ? <button key={k} className="lc-st-tap" onClick={() => setHonor("wkts")}><b>{v}</b><small className="muted">{k} ›</small></button>
+                    : <div key={k}><b>{v}</b><small className="muted">{k}</small></div>)}
               </div>
             </div>
             <div className="card lc-stats lc-mt">
@@ -2927,11 +2930,11 @@ function RenameSheet({ r, onClose, onDone, toast }) {
 // ═════════ রোল অব অনার: প্রতি মৌসুমের চ্যাম্পিয়ন আর রানার্স আপ (ফাইনালের ফল থেকে) ═════════
 // "ফাইনাল", "Final", "Grand Final", "ফাইনাল ম্যাচ"… কিন্তু সেমি/কোয়ার্টার ফাইনাল নয়
 // ═════════ প্রোফাইলের সম্মাননা শিট: ম্যাচসেরা বা ৫০+ ইনিংস, ট্যাগ চাপলে ═════════
-// kind = "potm": যে ম্যাচগুলোয় ম্যাচসেরা; "fifty": ৫০ বা বেশি রানের প্রতিটা ইনিংস
+// kind = "potm": যে ম্যাচগুলোয় ম্যাচসেরা; "fifty": ৫০ বা বেশি রানের প্রতিটা ইনিংস; "wkts": ৩ বা বেশি উইকেটের প্রতিটা স্পেল
 function HonorSheet({ kind, id, name, items, onClose }) {
   const { L, N } = useL();
   const lang = L("bn", "en");
-  const fifty = kind === "fifty";
+  const fifty = kind === "fifty", wk = kind === "wkts";
   const rows = useMemo(() => {
     const out = [];
     for (const { m, st } of items) {
@@ -2941,6 +2944,11 @@ function HonorSheet({ kind, id, name, items, onClose }) {
       const base = { m, op, res, date: m.scheduled_at || m.created_at, potm: m.potm === id };
       const bat = [], bowl = []; let ct = 0;
       for (const inn of statInns(st)) {
+        if (wk) {
+          const w = inn.bowlers.find((x) => x.id === id);
+          if (w && w.w >= 3) out.push({ ...base, key: m.id + ":" + out.length, sp: { w: w.w, r: w.r, ov: w.oversTxt, md: w.md, dots: w.dots || 0, econ: w.econ, legal: w.legal },
+            vic: inn.batters.filter((x) => x.out?.bowl === id && BOWLER_W.has(x.out.k)).map((x) => ({ id: x.id, r: x.r })) });
+        }
         const b = inn.batters.find((x) => x.id === id);
         if (b && (b.b || b.r || b.out)) bat.push({ r: b.r, b: b.b, no: !b.out, f4: b.f4 || 0, f6: b.f6 || 0 });
         const w = inn.bowlers.find((x) => x.id === id);
@@ -2948,10 +2956,16 @@ function HonorSheet({ kind, id, name, items, onClose }) {
         for (const x of inn.batters) if (x.out?.f === id && ["caught", "stumped", "runout"].includes(x.out.k)) ct++;
       }
       if (fifty) { for (const b of bat) if (b.r >= 50) out.push({ ...base, key: m.id + ":" + out.length, inn: b, bowl }); }
-      else if (m.potm === id) out.push({ ...base, key: m.id, bat, bowl, ct });
+      else if (!wk && m.potm === id) out.push({ ...base, key: m.id, bat, bowl, ct });
     }
     return out;
-  }, [items, id, fifty]);
+  }, [items, id, fifty, wk]);
+  const [vn, setVn] = useState({});                  // উইকেট পাওয়া ব্যাটারদের নাম
+  useEffect(() => {
+    if (!wk) return;
+    const ids = [...new Set(rows.flatMap((x) => x.vic.map((v) => v.id)))];
+    if (ids.length) lc.players(ids).then((l) => setVn(Object.fromEntries((l || []).map((x) => [x.id, L(x.name_bn || x.name, x.name_en || x.name)])))).catch(() => {});
+  }, [wk, rows]);
   const [n, setN] = useState(0);                     // সংখ্যাটা ০ থেকে গুনে ওঠে
   useEffect(() => {
     const total = rows.length;
@@ -2961,7 +2975,11 @@ function HonorSheet({ kind, id, name, items, onClose }) {
   }, [rows.length]);
   useEffect(() => { const f = (e) => e.key === "Escape" && onClose(); addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, [onClose]);
   const won = rows.filter((x) => x.res === "w").length;
-  const sum = fifty ? (() => {
+  const sum = wk ? (() => {
+    const R = rows.reduce((o, x) => { o.w += x.sp.w; o.r += x.sp.r; o.legal += x.sp.legal; if (x.sp.w >= 5) o.f5++; if (!o.best || x.sp.w > o.best.w || (x.sp.w === o.best.w && x.sp.r < o.best.r)) o.best = x.sp; return o; }, { w: 0, r: 0, legal: 0, f5: 0, best: null });
+    return [[N(R.w), L("মোট উইকেট", "wickets")], [`${N(R.best.w)}/${N(R.best.r)}`, L("সেরা", "best")], R.f5 ? [N(R.f5), L("বার ৫ উইকেট", "five-fors")] : R.legal ? [N(((R.r * 6) / R.legal).toFixed(1)), L("ইকোনমি", "economy")] : null,
+      [`${N(won)}/${N(rows.length)}`, L("বার দল জিতেছে", "team won")]].filter(Boolean);
+  })() : fifty ? (() => {
     const R = rows.reduce((o, x) => { o.r += x.inn.r; o.b += x.inn.b; o.f6 += x.inn.f6; if (x.inn.r >= 100) o.c++; if (x.inn.no) o.no++; if (x.inn.r > o.hs || (x.inn.r === o.hs && x.inn.no)) { o.hs = x.inn.r; o.hsNo = x.inn.no; } return o; }, { r: 0, b: 0, f6: 0, c: 0, no: 0, hs: 0, hsNo: false });
     return [[N(R.r), L("মোট রান", "runs")], [`${N(R.hs)}${R.hsNo ? "*" : ""}`, L("সর্বোচ্চ", "best")], R.c ? [N(R.c), L("সেঞ্চুরি", R.c > 1 ? "hundreds" : "hundred")] : null,
       R.b ? [N(((R.r * 100) / R.b).toFixed(0)), L("স্ট্রাইক রেট", "strike rate")] : null, R.no ? [N(R.no), L("অপরাজিত", "not out")] : null, [`${N(won)}/${N(rows.length)}`, L("বার দল জিতেছে", "team won")]].filter(Boolean).slice(0, 4);
@@ -2970,16 +2988,18 @@ function HonorSheet({ kind, id, name, items, onClose }) {
     return [R.r ? [N(R.r), L("রান", "runs")] : null, R.w ? [N(R.w), L("উইকেট", "wkts")] : null, R.ct ? [N(R.ct), L("ফিল্ডিং আউট", "dismissals")] : null, [`${N(won)}/${N(rows.length)}`, L("ম্যাচে দল জিতেছে", "team won")]].filter(Boolean);
   })();
   const resTxt = { w: L("জয়", "Won"), l: L("হার", "Lost"), t: L("টাই", "Tied"), d: L("ড্র", "Drawn"), n: L("ফল নেই", "No result") };
-  const title = fifty ? L("৫০+ রানের ইনিংস", "50+ scores") : L("ম্যাচসেরার ম্যাচগুলো", "Player of the match awards");
+  const title = wk ? L("৩+ উইকেটের ইনিংস", "3+ wicket hauls") : fifty ? L("৫০+ রানের ইনিংস", "50+ scores") : L("ম্যাচসেরার ম্যাচগুলো", "Player of the match awards");
   return createPortal(
     <div className="veil potm-veil" onClick={onClose}>
-      <div className={"sheet potm-sheet" + (fifty ? " fifty" : "")} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+      <div className={"sheet potm-sheet" + (fifty ? " fifty" : wk ? " wk" : "")} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="potm-hero">
           <span className="potm-rays" aria-hidden="true" />
-          <span className="potm-medal"><Pic kind="player" id={id} name={name} size={76} /><i aria-hidden="true">{fifty
+          <span className="potm-medal"><Pic kind="player" id={id} name={name} size={76} /><i aria-hidden="true">{wk
+            ? <svg viewBox="0 0 24 24" className="potm-ball"><circle cx="12" cy="12" r="9" /><path d="M8 4.5c2.5 4.5 2.5 10.5 0 15M16 4.5c-2.5 4.5-2.5 10.5 0 15" /></svg>
+            : fifty
             ? <b className="potm-50">{L("৫০", "50")}</b>
             : <svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z" /></svg>}</i></span>
-          <b className="potm-n">{N(n)}<small>{fifty ? L("বার ৫০+ রান", n === 1 ? "fifty-plus score" : "fifty-plus scores") : L("বার ম্যাচসেরা", n === 1 ? "Player of the match" : "Player of the match awards")}</small></b>
+          <b className="potm-n">{N(n)}<small>{wk ? L("বার ৩+ উইকেট", n === 1 ? "three-plus haul" : "three-plus hauls") : fifty ? L("বার ৫০+ রান", n === 1 ? "fifty-plus score" : "fifty-plus scores") : L("বার ম্যাচসেরা", n === 1 ? "Player of the match" : "Player of the match awards")}</small></b>
           <span className="potm-nm">{name}</span>
           <div className="potm-sum">{sum.map(([v, k]) => <span key={k}><b>{v}</b>{k}</span>)}</div>
           <button className="potm-x" onClick={onClose} aria-label={L("বন্ধ করুন", "Close")}><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
@@ -2988,12 +3008,18 @@ function HonorSheet({ kind, id, name, items, onClose }) {
           {rows.map((x, k) => (
             <button key={x.key} className="potm-row" style={{ animationDelay: `${0.25 + Math.min(k, 12) * 0.07}s` }} onClick={() => { onClose(); lgo(`/local/m/${x.m.id}`); }}>
               <span className="potm-date">{x.date ? new Date(x.date).toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka", day: "numeric", month: "short", year: "2-digit" }) : ""}</span>
+              {wk && <span className={"potm-big" + (x.sp.w >= 5 ? " ton" : "")}>{N(x.sp.w)}/{N(x.sp.r)}<small>{L(`${N(x.sp.ov)} ওভার`, `${x.sp.ov} ov`)}</small></span>}
               {fifty && <span className={"potm-big" + (x.inn.r >= 100 ? " ton" : "")}>{N(x.inn.r)}{x.inn.no ? "*" : ""}<small>{L(`${N(x.inn.b)} বল`, `${x.inn.b} b`)}</small></span>}
               <span className="potm-mid">
                 <b>{L(`বিপক্ষে ${x.op?.name || ""}`, `vs ${x.op?.name || ""}`)}</b>
                 <small className="muted">{[x.m.tour ? tourShort(x.m.tour, lang) : L("ফ্রেন্ডলি", "Friendly"), x.m.stage && stageName(x.m.stage, lang)].filter(Boolean).join(" · ")}</small>
                 <span className="potm-chips">
-                  {fifty ? <>
+                  {wk ? <>
+                    <em className="bowl">{L(`ইকোনমি ${N(x.sp.econ.toFixed(1))}`, `Econ ${x.sp.econ.toFixed(1)}`)}</em>
+                    {x.sp.md > 0 && <em className="bowl">{L(`মেডেন ${N(x.sp.md)}`, `${x.sp.md} maiden${x.sp.md > 1 ? "s" : ""}`)}</em>}
+                    {x.sp.dots > 0 && <em className="bowl">{L(`ডট ${N(x.sp.dots)}`, `${x.sp.dots} dots`)}</em>}
+                    {x.potm && <em className="fld">★ {L("ম্যাচসেরা", "POTM")}</em>}
+                  </> : fifty ? <>
                     {x.inn.f4 + x.inn.f6 > 0 && <em className="bat">{L(`৪×${N(x.inn.f4)} ৬×${N(x.inn.f6)}`, `4s ${x.inn.f4} · 6s ${x.inn.f6}`)}</em>}
                     {x.inn.b > 0 && <em className="bat">{L(`স্ট্রাইক রেট ${N(Math.round((x.inn.r * 100) / x.inn.b))}`, `SR ${Math.round((x.inn.r * 100) / x.inn.b)}`)}</em>}
                     {x.bowl.map((w, j) => <em key={"w" + j} className="bowl">{N(w.w)}/{N(w.r)} <small>({N(w.ov)})</small></em>)}
@@ -3004,6 +3030,7 @@ function HonorSheet({ kind, id, name, items, onClose }) {
                     {x.ct > 0 && <em className="fld">{L(`ফিল্ডিংয়ে ${N(x.ct)} আউট`, `${x.ct} dismissal${x.ct > 1 ? "s" : ""}`)}</em>}
                   </>}
                 </span>
+                {wk && x.vic.length > 0 && <small className="potm-vic">{L("শিকার", "Victims")}: {x.vic.map((v) => `${vn[v.id] || "…"} (${N(v.r)})`).join(", ")}</small>}
               </span>
               <span className={"potm-res " + x.res}>{resTxt[x.res]}</span>
             </button>
