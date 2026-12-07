@@ -2320,7 +2320,7 @@ function PlayerPage({ id, user, toast }) {
   const [fm, setFm] = useStick("p:fmt:" + id, "all");
   const [card, setCard] = useState(null);   // ক্যারিয়ার কার্ডের শিট: { story, url, blob }
   const [dl, setDl] = useState(false);       // সব পরিসংখ্যান ডাউনলোডের শিট
-  const [potmOpen, setPotmOpen] = useState(false);   // ম্যাচসেরার ম্যাচগুলোর শিট
+  const [honor, setHonor] = useState(null);   // সম্মাননা শিট: "potm" বা "fifty"
   const [dlBusy, setDlBusy] = useState("");
   const photoOf = useImgs("player", [id]);
   const [rename, setRename] = useState(null);
@@ -2410,8 +2410,9 @@ function PlayerPage({ id, user, toast }) {
         {user && (p.user_id ? p.user_id === user.id : true) ? <PicEdit kind="player" id={p.id} name={p.name} size={88} toast={toast} /> : <Pic kind="player" id={p.id} name={p.name} size={88} />}
         <div><h1>{p.name}{user && (p.user_id === user.id || p.created_by === user.id) && <button className="lc-name-e" onClick={() => setRename({ kind: "player", id: p.id, en: p.name_en || p.name, bn: p.name_bn || "" })}>{L("নাম বদলান", "Edit name")}</button>}</h1><small>{[teams.map((t) => t.name).join(", "), s ? L(`${N(s.matches)} ম্যাচ`, `${s.matches} matches`) : null].filter(Boolean).join(" · ")}</small>
           {rename && <RenameSheet r={rename} onClose={() => setRename(null)} onDone={() => { setRename(null); lc.players([id]).then(([x]) => setP(x || false)); }} toast={toast} />}
-          {nPotm > 0 && <button className="lc-tag lc-tag-l lc-tag-potm" onClick={() => setPotmOpen(true)} aria-haspopup="dialog">{L(`ম্যাচসেরা ${N(nPotm)} বার`, `Player of the match ×${nPotm}`)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button>}
-          {potmOpen && <PotmSheet id={id} name={p.name} list={shown.filter(({ m }) => m.potm === id)} onClose={() => setPotmOpen(false)} />}
+          {nPotm > 0 && <button className="lc-tag lc-tag-l lc-tag-potm" onClick={() => setHonor("potm")} aria-haspopup="dialog">{L(`ম্যাচসেরা ${N(nPotm)} বার`, `Player of the match ×${nPotm}`)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button>}
+          {s && s.bat.f50 + s.bat.f100 > 0 && <button className="lc-tag lc-tag-l lc-tag-potm lc-tag-50" onClick={() => setHonor("fifty")} aria-haspopup="dialog">{L(`৫০+ রান ${N(s.bat.f50 + s.bat.f100)} বার`, `50+ ×${s.bat.f50 + s.bat.f100}`)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button>}
+          {honor && <HonorSheet kind={honor} id={id} name={p.name} items={shown} onClose={() => setHonor(null)} />}
           {p.user_id && <span className="lc-tag lc-tag-l">{L("খেলা কখনে যুক্ত", "On Khela Kokhon")}</span>}
           {s && s.matches > 0 && <button className="lc-card-btn" onClick={() => openCard(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" /></svg>{L("ক্যারিয়ার শেয়ার", "Share career")}</button>}
           {s && s.matches > 0 && <button className="lc-card-btn ghost" onClick={() => setDl(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14" /></svg>{L("সব পরিসংখ্যান", "All stats")}</button>}
@@ -2462,7 +2463,9 @@ function PlayerPage({ id, user, toast }) {
                 {[[L("রান", "Runs"), N(s.bat.r)], [L("ইনিংস", "Inns"), N(s.bat.inns)], [L("গড়", "Avg"), f1(s.bat.avg)], [L("স্ট্রাইক রেট", "SR"), f1(s.bat.sr)],
                   [L("সর্বোচ্চ", "HS"), `${N(s.bat.hs)}${s.bat.hsNo ? "*" : ""}`], [L("বল", "Balls"), N(s.bat.b)], [L("চার", "4s"), N(s.bat.f4)], [L("ছক্কা", "6s"), N(s.bat.f6)],
                   [L("ডট বল", "Dots"), N(s.bat.dots)], [L("৩০/৫০/১০০", "30/50/100"), `${N(s.bat.f30)}/${N(s.bat.f50)}/${N(s.bat.f100)}`], [L("অপরাজিত", "Not out"), N(s.bat.no)], [L("শূন্য", "Ducks"), N(s.bat.ducks)]]
-                  .filter(([k]) => !(k === L("ডট বল", "Dots") && !s.bat.dots)).map(([k, v]) => <div key={k}><b>{v}</b><small className="muted">{k}</small></div>)}
+                  .filter(([k]) => !(k === L("ডট বল", "Dots") && !s.bat.dots)).map(([k, v]) => k === L("৩০/৫০/১০০", "30/50/100") && s.bat.f50 + s.bat.f100 > 0
+                    ? <button key={k} className="lc-st-tap" onClick={() => setHonor("fifty")}><b>{v}</b><small className="muted">{k} ›</small></button>
+                    : <div key={k}><b>{v}</b><small className="muted">{k}</small></div>)}
               </div>
             </div>
             {form && form.bat.length > 0 && (
@@ -2923,61 +2926,83 @@ function RenameSheet({ r, onClose, onDone, toast }) {
 
 // ═════════ রোল অব অনার: প্রতি মৌসুমের চ্যাম্পিয়ন আর রানার্স আপ (ফাইনালের ফল থেকে) ═════════
 // "ফাইনাল", "Final", "Grand Final", "ফাইনাল ম্যাচ"… কিন্তু সেমি/কোয়ার্টার ফাইনাল নয়
-// ═════════ ম্যাচসেরার ম্যাচগুলো: প্রোফাইলের সোনালি ট্যাগ চাপলে ═════════
-function PotmSheet({ id, name, list, onClose }) {
+// ═════════ প্রোফাইলের সম্মাননা শিট: ম্যাচসেরা বা ৫০+ ইনিংস, ট্যাগ চাপলে ═════════
+// kind = "potm": যে ম্যাচগুলোয় ম্যাচসেরা; "fifty": ৫০ বা বেশি রানের প্রতিটা ইনিংস
+function HonorSheet({ kind, id, name, items, onClose }) {
   const { L, N } = useL();
   const lang = L("bn", "en");
+  const fifty = kind === "fifty";
+  const rows = useMemo(() => {
+    const out = [];
+    for (const { m, st } of items) {
+      const my = (m.xi?.a || []).includes(id) ? "a" : "b", op = my === "a" ? m.b : m.a;
+      const r = m.summary?.res || st.result;
+      const res = r?.tie ? "t" : r?.draw ? "d" : r?.winner ? (r.winner === my ? "w" : "l") : "n";
+      const base = { m, op, res, date: m.scheduled_at || m.created_at, potm: m.potm === id };
+      const bat = [], bowl = []; let ct = 0;
+      for (const inn of statInns(st)) {
+        const b = inn.batters.find((x) => x.id === id);
+        if (b && (b.b || b.r || b.out)) bat.push({ r: b.r, b: b.b, no: !b.out, f4: b.f4 || 0, f6: b.f6 || 0 });
+        const w = inn.bowlers.find((x) => x.id === id);
+        if (w && (w.legal || w.wd || w.nb)) bowl.push({ w: w.w, r: w.r, ov: w.oversTxt });
+        for (const x of inn.batters) if (x.out?.f === id && ["caught", "stumped", "runout"].includes(x.out.k)) ct++;
+      }
+      if (fifty) { for (const b of bat) if (b.r >= 50) out.push({ ...base, key: m.id + ":" + out.length, inn: b, bowl }); }
+      else if (m.potm === id) out.push({ ...base, key: m.id, bat, bowl, ct });
+    }
+    return out;
+  }, [items, id, fifty]);
   const [n, setN] = useState(0);                     // সংখ্যাটা ০ থেকে গুনে ওঠে
   useEffect(() => {
-    const total = list.length;
+    const total = rows.length;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { setN(total); return; }
     let k = 0; const t = setInterval(() => { k++; setN(k); if (k >= total) clearInterval(t); }, Math.max(60, Math.min(160, 900 / total)));
     return () => clearInterval(t);
-  }, [list.length]);
+  }, [rows.length]);
   useEffect(() => { const f = (e) => e.key === "Escape" && onClose(); addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, [onClose]);
-  const rows = list.map(({ m, st }) => {
-    const my = (m.xi?.a || []).includes(id) ? "a" : "b", op = my === "a" ? m.b : m.a;
-    const bat = [], bowl = []; let ct = 0;
-    for (const inn of statInns(st)) {
-      const b = inn.batters.find((x) => x.id === id);
-      if (b && (b.b || b.r || b.out)) bat.push({ r: b.r, b: b.b, no: !b.out, f4: b.f4, f6: b.f6 });
-      const w = inn.bowlers.find((x) => x.id === id);
-      if (w && (w.legal || w.wd || w.nb)) bowl.push({ w: w.w, r: w.r, ov: w.oversTxt });
-      for (const x of inn.batters) if (x.out?.f === id && ["caught", "stumped", "runout"].includes(x.out.k)) ct++;
-    }
-    const r = m.summary?.res || st.result;
-    const res = r?.tie ? "t" : r?.draw ? "d" : r?.winner ? (r.winner === my ? "w" : "l") : "n";
-    return { m, op, bat, bowl, ct, res, date: m.scheduled_at || m.created_at };
-  });
-  const R = rows.reduce((o, x) => { for (const b of x.bat) { o.r += b.r; o.f6 += b.f6 || 0; } for (const w of x.bowl) o.w += w.w; o.ct += x.ct; if (x.res === "w") o.won++; return o; }, { r: 0, w: 0, f6: 0, ct: 0, won: 0 });
+  const won = rows.filter((x) => x.res === "w").length;
+  const sum = fifty ? (() => {
+    const R = rows.reduce((o, x) => { o.r += x.inn.r; o.b += x.inn.b; o.f6 += x.inn.f6; if (x.inn.r >= 100) o.c++; if (x.inn.no) o.no++; if (x.inn.r > o.hs || (x.inn.r === o.hs && x.inn.no)) { o.hs = x.inn.r; o.hsNo = x.inn.no; } return o; }, { r: 0, b: 0, f6: 0, c: 0, no: 0, hs: 0, hsNo: false });
+    return [[N(R.r), L("মোট রান", "runs")], [`${N(R.hs)}${R.hsNo ? "*" : ""}`, L("সর্বোচ্চ", "best")], R.c ? [N(R.c), L("সেঞ্চুরি", R.c > 1 ? "hundreds" : "hundred")] : null,
+      R.b ? [N(((R.r * 100) / R.b).toFixed(0)), L("স্ট্রাইক রেট", "strike rate")] : null, R.no ? [N(R.no), L("অপরাজিত", "not out")] : null, [`${N(won)}/${N(rows.length)}`, L("বার দল জিতেছে", "team won")]].filter(Boolean).slice(0, 4);
+  })() : (() => {
+    const R = rows.reduce((o, x) => { for (const b of x.bat) o.r += b.r; for (const w of x.bowl) o.w += w.w; o.ct += x.ct; return o; }, { r: 0, w: 0, ct: 0 });
+    return [R.r ? [N(R.r), L("রান", "runs")] : null, R.w ? [N(R.w), L("উইকেট", "wkts")] : null, R.ct ? [N(R.ct), L("ফিল্ডিং আউট", "dismissals")] : null, [`${N(won)}/${N(rows.length)}`, L("ম্যাচে দল জিতেছে", "team won")]].filter(Boolean);
+  })();
   const resTxt = { w: L("জয়", "Won"), l: L("হার", "Lost"), t: L("টাই", "Tied"), d: L("ড্র", "Drawn"), n: L("ফল নেই", "No result") };
+  const title = fifty ? L("৫০+ রানের ইনিংস", "50+ scores") : L("ম্যাচসেরার ম্যাচগুলো", "Player of the match awards");
   return createPortal(
     <div className="veil potm-veil" onClick={onClose}>
-      <div className="sheet potm-sheet" role="dialog" aria-modal="true" aria-label={L("ম্যাচসেরার ম্যাচগুলো", "Player of the match awards")} onClick={(e) => e.stopPropagation()}>
+      <div className={"sheet potm-sheet" + (fifty ? " fifty" : "")} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="potm-hero">
           <span className="potm-rays" aria-hidden="true" />
-          <span className="potm-medal"><Pic kind="player" id={id} name={name} size={76} /><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z" /></svg></i></span>
-          <b className="potm-n">{N(n)}<small>{L("বার ম্যাচসেরা", n === 1 ? "Player of the match" : "Player of the match awards")}</small></b>
+          <span className="potm-medal"><Pic kind="player" id={id} name={name} size={76} /><i aria-hidden="true">{fifty
+            ? <b className="potm-50">{L("৫০", "50")}</b>
+            : <svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z" /></svg>}</i></span>
+          <b className="potm-n">{N(n)}<small>{fifty ? L("বার ৫০+ রান", n === 1 ? "fifty-plus score" : "fifty-plus scores") : L("বার ম্যাচসেরা", n === 1 ? "Player of the match" : "Player of the match awards")}</small></b>
           <span className="potm-nm">{name}</span>
-          <div className="potm-sum">
-            {R.r > 0 && <span><b>{N(R.r)}</b>{L("রান", "runs")}</span>}
-            {R.w > 0 && <span><b>{N(R.w)}</b>{L("উইকেট", "wkts")}</span>}
-            {R.ct > 0 && <span><b>{N(R.ct)}</b>{L("ফিল্ডিং আউট", "dismissals")}</span>}
-            <span><b>{N(R.won)}/{N(rows.length)}</b>{L("ম্যাচে দল জিতেছে", "team won")}</span>
-          </div>
+          <div className="potm-sum">{sum.map(([v, k]) => <span key={k}><b>{v}</b>{k}</span>)}</div>
           <button className="potm-x" onClick={onClose} aria-label={L("বন্ধ করুন", "Close")}><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
         </div>
         <div className="potm-list">
           {rows.map((x, k) => (
-            <button key={x.m.id} className="potm-row" style={{ animationDelay: `${0.25 + k * 0.07}s` }} onClick={() => { onClose(); lgo(`/local/m/${x.m.id}`); }}>
+            <button key={x.key} className="potm-row" style={{ animationDelay: `${0.25 + Math.min(k, 12) * 0.07}s` }} onClick={() => { onClose(); lgo(`/local/m/${x.m.id}`); }}>
               <span className="potm-date">{x.date ? new Date(x.date).toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka", day: "numeric", month: "short", year: "2-digit" }) : ""}</span>
+              {fifty && <span className={"potm-big" + (x.inn.r >= 100 ? " ton" : "")}>{N(x.inn.r)}{x.inn.no ? "*" : ""}<small>{L(`${N(x.inn.b)} বল`, `${x.inn.b} b`)}</small></span>}
               <span className="potm-mid">
                 <b>{L(`বিপক্ষে ${x.op?.name || ""}`, `vs ${x.op?.name || ""}`)}</b>
                 <small className="muted">{[x.m.tour ? tourShort(x.m.tour, lang) : L("ফ্রেন্ডলি", "Friendly"), x.m.stage && stageName(x.m.stage, lang)].filter(Boolean).join(" · ")}</small>
                 <span className="potm-chips">
-                  {x.bat.map((b, j) => <em key={"b" + j} className="bat">{N(b.r)}{b.no ? "*" : ""} <small>({N(b.b)})</small></em>)}
-                  {x.bowl.map((w, j) => <em key={"w" + j} className="bowl">{N(w.w)}/{N(w.r)} <small>({N(w.ov)})</small></em>)}
-                  {x.ct > 0 && <em className="fld">{L(`ফিল্ডিংয়ে ${N(x.ct)} আউট`, `${x.ct} dismissal${x.ct > 1 ? "s" : ""}`)}</em>}
+                  {fifty ? <>
+                    {x.inn.f4 + x.inn.f6 > 0 && <em className="bat">{L(`৪×${N(x.inn.f4)} ৬×${N(x.inn.f6)}`, `4s ${x.inn.f4} · 6s ${x.inn.f6}`)}</em>}
+                    {x.inn.b > 0 && <em className="bat">{L(`স্ট্রাইক রেট ${N(Math.round((x.inn.r * 100) / x.inn.b))}`, `SR ${Math.round((x.inn.r * 100) / x.inn.b)}`)}</em>}
+                    {x.bowl.map((w, j) => <em key={"w" + j} className="bowl">{N(w.w)}/{N(w.r)} <small>({N(w.ov)})</small></em>)}
+                    {x.potm && <em className="fld">★ {L("ম্যাচসেরা", "POTM")}</em>}
+                  </> : <>
+                    {x.bat.map((b, j) => <em key={"b" + j} className="bat">{N(b.r)}{b.no ? "*" : ""} <small>({N(b.b)})</small></em>)}
+                    {x.bowl.map((w, j) => <em key={"w" + j} className="bowl">{N(w.w)}/{N(w.r)} <small>({N(w.ov)})</small></em>)}
+                    {x.ct > 0 && <em className="fld">{L(`ফিল্ডিংয়ে ${N(x.ct)} আউট`, `${x.ct} dismissal${x.ct > 1 ? "s" : ""}`)}</em>}
+                  </>}
                 </span>
               </span>
               <span className={"potm-res " + x.res}>{resTxt[x.res]}</span>
