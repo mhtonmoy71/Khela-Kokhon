@@ -664,7 +664,7 @@ export function rankings(items) {
 
 // পর্বের নাম ভাষা অনুযায়ী (ডেটায় যেভাবেই লেখা থাকুক)
 const STAGES = [[/^group\s*\w?\s*(stage|match)?$|^গ্রুপ পর্ব$/i, "গ্রুপ পর্ব", "Group stage"], [/^quarter[- ]?final$|^কোয়ার্টার ফাইনাল$/i, "কোয়ার্টার ফাইনাল", "Quarter-final"],
-  [/^semi[- ]?final$|^সেমিফাইনাল$/i, "সেমিফাইনাল", "Semi-final"], [/^final$|^ফাইনাল$/i, "ফাইনাল", "Final"], [/^eliminator$|^এলিমিনেটর$/i, "এলিমিনেটর", "Eliminator"], [/^qualifier( \d)?$|^কোয়ালিফায়ার$/i, "কোয়ালিফায়ার", "Qualifier"]];
+  [/^semi[- ]?final$|^সেমিফাইনাল$/i, "সেমিফাইনাল", "Semi-final"], [/^final$|^ফাইনাল$/i, "ফাইনাল", "Final"], [/^eliminator$|^এলিমিনেটর$/i, "এলিমিনেটর", "Eliminator"], [/^qualifier 1$/i, "কোয়ালিফায়ার ১", "Qualifier 1"], [/^qualifier 2$/i, "কোয়ালিফায়ার ২", "Qualifier 2"], [/^playoffs?$/i, "প্লে-অফ", "Playoffs"], [/^qualifier( \d)?$|^কোয়ালিফায়ার$/i, "কোয়ালিফায়ার", "Qualifier"]];
 const GBN = { A: "এ", B: "বি", C: "সি", D: "ডি", E: "ই", F: "এফ", G: "জি", H: "এইচ" };
 export const stageName = (x, lang) => {
   const t = (x || "").trim(), bn = lang === "bn";

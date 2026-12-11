@@ -5,7 +5,7 @@
 import { useMemo, useState } from "react";
 import { sb } from "./App.jsx";
 import { useL, Pic, lgo, okr } from "./Local.jsx";
-import { GROUP_KEYS, GROUP_BN, splitGroups, shuffle, describe, stageFixtures, stageLabel, bracket, pendingKo, tables, koSize, THIRD } from "./tourFormat.js";
+import { GROUP_KEYS, GROUP_BN, splitGroups, shuffle, describe, stageFixtures, stageLabel, bracket, pendingKo, tables, koSize, THIRD, isIpl, unplayed, presets, roundStage } from "./tourFormat.js";
 
 export const DEFAULT_FMT = { type: "league", legs: 1, adv: 2, groups: 2, third: false, draw: "order" };
 // ম্যাচের নিয়ম (ফরম্যাট ছাড়া), নতুন ম্যাচে বসানোর জন্য
@@ -16,6 +16,7 @@ const gName = (g, L) => L(`গ্রুপ ${GROUP_BN[g]}`, `Group ${g}`);
 export function FormatForm({ value, onChange, n }) {
   const { L, N } = useL();
   const v = { ...DEFAULT_FMT, ...(value || {}) };
+  if (v.type === "league" && v.adv === 4 && !v.po) v.po = "std";
   const set = (o) => onChange({ ...v, ...o });
   const Chips = ({ k, opts, fmt }) => (
     <div className="lc-chips wrap">{opts.map((o) => <button type="button" key={String(o)} className={"chip" + (v[k] === o ? " on" : "")} onClick={() => set({ [k]: o })}>{fmt ? fmt(o) : N(o)}</button>)}</div>
@@ -35,8 +36,9 @@ export function FormatForm({ value, onChange, n }) {
       {v.type !== "ko" && <><label className="lc-lbl">{L("প্রতিটা দল একে অপরের সঙ্গে", "Each pair plays")}</label><Chips k="legs" opts={[1, 2]} fmt={(o) => (o === 1 ? L("একবার", "Once") : L("দুবার", "Twice"))} /></>}
       {v.type !== "ko" && <><label className="lc-lbl">{v.type === "league" ? L("লিগের পর", "After the league") : L("পরের পর্বে যাবে", "Who goes through")}</label>
         <div className="lc-chips wrap">{adv.map(([o, t]) => <button type="button" key={o} className={"chip" + (v.adv === o ? " on" : "")} onClick={() => set({ adv: o })}>{t}</button>)}</div></>}
+      {v.type === "league" && v.adv === 4 && <><label className="lc-lbl">{L("প্লে-অফ কীভাবে", "Playoff style")}</label><Chips k="po" opts={["ipl", "std"]} fmt={(o) => (o === "ipl" ? L("আইপিএল ধাঁচ: কোয়ালিফায়ার ও এলিমিনেটর", "IPL style: qualifiers & eliminator") : L("সেমিফাইনাল: ১-৪, ২-৩", "Semis: 1v4, 2v3"))} /></>}
       {v.type === "ko" && <><label className="lc-lbl">{L("প্রথম রাউন্ডের জুটি", "First-round pairs")}</label><Chips k="draw" opts={["order", "random"]} fmt={(o) => (o === "order" ? L("দলের তালিকার ক্রমে", "In list order") : L("লটারি করে", "Random draw"))} /></>}
-      {(v.type === "ko" || v.adv >= 2 || v.type === "groups") && (
+      {(v.type === "ko" || v.adv >= 2 || v.type === "groups") && !isIpl(v) && (
         <label className="tf-check"><input type="checkbox" checked={!!v.third} onChange={(e) => set({ third: e.target.checked })} />{L("তৃতীয় স্থান নির্ধারণী ম্যাচও হবে", "Play a third-place match")}</label>
       )}
       <p className="tf-sum">{describe(v, n || 0, L, N) || ""}</p>
@@ -45,42 +47,96 @@ export function FormatForm({ value, onChange, n }) {
   );
 }
 
-// ── অ্যাডমিন: ফরম্যাট, গ্রুপ ভাগ, সূচি বানানো ──
+// ── তারিখ: শুরুর দিন থেকে দিনে কয়টা, প্রথম ম্যাচের সময়, দুই ম্যাচের মাঝে কত মিনিট (ঢাকার সময়) ──
+export const DEF_DATES = () => ({ on: false, start: new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10), per: 2, time: "15:00", gap: 150 });
+export function dateAt(dates, i) {
+  if (!dates.on) return null;
+  const day = Math.floor(i / Math.max(1, dates.per)), slot = i % Math.max(1, dates.per);
+  const [h, mi] = (dates.time || "15:00").split(":").map(Number);
+  const d = new Date(`${dates.start}T00:00:00+06:00`);
+  d.setUTCDate(d.getUTCDate() + day);
+  d.setUTCMinutes(d.getUTCMinutes() + h * 60 + mi + slot * (dates.gap || 0));
+  return d.toISOString();
+}
+const toLocal = (iso) => (iso ? new Date(Date.parse(iso) + 6 * 3600e3).toISOString().slice(0, 16) : "");
+const fromLocal = (v) => (v ? new Date(v + ":00+06:00").toISOString() : null);
+const showDate = (iso, L) => (iso ? new Date(iso).toLocaleString(L("bn-BD", "en-GB"), { timeZone: "Asia/Dhaka", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
+
+function DatesForm({ dates, setDates }) {
+  const { L } = useL();
+  return (
+    <div className="tf-dgrid">
+      <label className="field"><span>{L("প্রথম দিন", "First day")}</span><input type="date" value={dates.start} onChange={(e) => setDates({ ...dates, start: e.target.value })} /></label>
+      <label className="field"><span>{L("প্রথম ম্যাচ", "First match")}</span><input type="time" value={dates.time} onChange={(e) => setDates({ ...dates, time: e.target.value })} /></label>
+      <label className="field"><span>{L("দিনে কয়টা ম্যাচ", "Matches a day")}</span><input type="number" min="1" max="8" value={dates.per} onChange={(e) => setDates({ ...dates, per: Math.max(1, +e.target.value || 1) })} /></label>
+      <label className="field"><span>{L("দুই ম্যাচের ব্যবধান (মিনিট)", "Gap (minutes)")}</span><input type="number" min="0" step="15" value={dates.gap} onChange={(e) => setDates({ ...dates, gap: Math.max(0, +e.target.value || 0) })} /></label>
+    </div>
+  );
+}
+
+// ── প্রস্তাবের নাম আর ধাপগুলো ──
+function presetTitle(f, L, N) {
+  const lg = f.legs === 2 ? L("লিগ, সবাই সবার সঙ্গে দুবার", "League, everyone twice") : L("লিগ, সবাই সবার সঙ্গে একবার", "League, everyone once");
+  if (f.type === "league") return lg + (f.adv === 2 ? L(" + ফাইনাল", " + final") : f.adv === 4 ? (f.po === "ipl" ? L(" + আইপিএল ধাঁচের প্লে-অফ", " + IPL-style playoffs") : L(" + সেমিফাইনাল", " + semis")) : f.adv === 8 ? L(" + কোয়ার্টার ফাইনাল", " + quarters") : L(", শীর্ষ দল চ্যাম্পিয়ন", ", top team wins"));
+  if (f.type === "groups") return L(`${N(f.groups)} গ্রুপ, প্রতি গ্রুপের সেরা ${N(f.adv)} দল`, `${f.groups} groups, top ${f.adv} go through`);
+  return L("শুরু থেকেই নকআউট", "Straight knockout");
+}
+function presetFlow(f, n, L) {
+  const st = [];
+  if (f.type === "league") st.push(L("লিগ", "League"));
+  if (f.type === "groups") st.push(L("গ্রুপ পর্ব", "Groups"));
+  if (isIpl(f)) st.push(L("কোয়ালিফায়ার ১ ও এলিমিনেটর", "Q1 & Eliminator"), L("কোয়ালিফায়ার ২", "Q2"), L("ফাইনাল", "Final"));
+  else { const P = koSize(f, n); for (let s = P; s >= 2; s /= 2) st.push(stageLabel(roundStage(s), L)); }
+  return st;
+}
+const sameFmt = (a, b) => a.type === b.type && (a.type === "ko" || ((a.legs || 1) === (b.legs || 1) && (a.adv || 0) === (b.adv || 0))) && (a.type !== "groups" || (a.groups || 2) === (b.groups || 2)) && (!(a.type === "league" && a.adv === 4) || (a.po || "std") === (b.po || "std"));
+
+// ── অ্যাডমিন: ফরম্যাট বাছাই (প্রস্তাব থেকে বা নিজে), গ্রুপ ভাগ, সূচি বানানো বা নতুন করে বানানো ──
 export function FormatSheet({ t, teams, ms, onClose, onDone, toast }) {
   const { L, N } = useL();
   const ids = teams.map((x) => x.team.id);
   const name = Object.fromEntries(teams.map((x) => [x.team.id, x.team.name]));
-  const [fmt, setFmt] = useState({ ...DEFAULT_FMT, ...(t.settings?.fmt || {}) });
+  const opts = useMemo(() => presets(ids.length), [ids.length]);
+  const saved = t.settings?.fmt;
+  const [fmt, setFmt] = useState(() => (saved ? { ...DEFAULT_FMT, ...saved } : { ...DEFAULT_FMT, ...(opts[0]?.fmt || {}) }));
+  const [custom, setCustom] = useState(() => !!saved && !opts.some((o) => sameFmt(o.fmt, saved)));
+  const [more, setMore] = useState(false);
   const [grp, setGrp] = useState(() => {
     const g = Object.fromEntries(teams.filter((x) => x.grp).map((x) => [x.team.id, x.grp]));
+    const f = saved || opts[0]?.fmt;
+    if (f?.type === "groups") { const g2 = GROUP_KEYS.slice(0, f.groups || 2); if (!ids.every((id) => g2.includes(g[id]))) { const G = splitGroups(ids, f.groups || 2); for (const k in G) for (const id of G[k]) g[id] = k; } }
     return g;
   });
-  const [dates, setDates] = useState({ on: false, start: t.starts_on || new Date().toISOString().slice(0, 10), per: 2, time: "15:00", gap: 150 });
+  const [dates, setDates] = useState(() => ({ ...DEF_DATES(), ...(t.starts_on ? { start: t.starts_on } : {}) }));
   const [busy, setBusy] = useState(false);
+  const [all, setAll] = useState(false);
+  const old = (ms || []).filter(unplayed), played = (ms || []).filter((m) => !unplayed(m));
+  const [mode, setMode] = useState(old.length ? "replace" : "add");
+  const base = mode === "replace" ? played : ms || [];
   const gs = GROUP_KEYS.slice(0, fmt.groups || 2);
   // গ্রুপ ঠিক আছে কিনা: সবাই কোনো না কোনো বৈধ গ্রুপে
   const grpOk = fmt.type !== "groups" || ids.every((id) => gs.includes(grp[id]));
   const auto = (rand) => { const G = splitGroups(rand ? shuffle(ids) : ids, fmt.groups || 2); const m = {}; for (const g in G) for (const id of G[g]) m[id] = g; setGrp(m); };
   const cycle = (id) => setGrp((x) => ({ ...x, [id]: gs[(gs.indexOf(x[id]) + 1) % gs.length] || gs[0] }));
-  const fx = useMemo(() => (fmt.type === "ko" || !grpOk ? [] : stageFixtures(fmt, ids, grp, ms || [])), [fmt, grp, ms, ids.join()]);
-  const koFirst = useMemo(() => {
-    if (fmt.type !== "ko") return [];
-    const order = fmt.order?.length ? fmt.order : ids;
-    const br = bracket({ ...fmt, order }, ids, {}, ms || [], null);
-    return pendingKo(br).filter((x) => x.r === 0 || (x.r === 1 && br.rounds[0].slots.some((s) => s.bye)));
-  }, [fmt, ms, ids.join()]);
-  // তারিখ: শুরুর দিন থেকে দিনে কয়টা, প্রথম ম্যাচের সময়, দুই ম্যাচের মাঝে কত মিনিট
-  const when = (i) => {
-    if (!dates.on) return null;
-    const day = Math.floor(i / Math.max(1, dates.per)), slot = i % Math.max(1, dates.per);
-    const [h, mi] = (dates.time || "15:00").split(":").map(Number);
-    const d = new Date(`${dates.start}T00:00:00+06:00`);
-    d.setUTCDate(d.getUTCDate() + day);
-    d.setUTCMinutes(d.getUTCMinutes() + h * 60 + mi + slot * (dates.gap || 0));
-    return d.toISOString();
+  // গ্রুপের ফরম্যাট বাছলে আর গ্রুপ ঠিক না থাকলে নিজে থেকেই ভাগ করে দেওয়া
+  const pick = (f) => {
+    setFmt({ ...DEFAULT_FMT, ...f, third: fmt.third && !isIpl(f), draw: fmt.draw, order: f.type === fmt.type ? fmt.order : undefined });
+    if (f.type === "groups") { const g2 = GROUP_KEYS.slice(0, f.groups); if (!ids.every((id) => g2.includes(grp[id]))) { const G = splitGroups(ids, f.groups); const m = {}; for (const g in G) for (const id of G[g]) m[id] = g; setGrp(m); } }
   };
+  const koOrder = fmt.order?.length && mode !== "replace" ? fmt.order : null;
+  const plan = useMemo(() => {
+    if (fmt.type === "ko") {
+      const order = koOrder || ids;
+      const br = bracket({ ...fmt, order }, ids, {}, base, null);
+      return pendingKo(br).map((x) => ({ a: x.a, b: x.b, stage: x.stage, slot: { r: x.r, k: x.k } }));
+    }
+    if (!grpOk) return [];
+    return stageFixtures(fmt, ids, grp, base);
+  }, [fmt, grp, ms, mode, ids.join()]);
   async function saveFmt(extra) {
     const next = { ...fmt, ...(extra || {}) };
+    if (!(next.type === "league" && next.adv === 4)) delete next.po;
+    else if (!next.po) next.po = "std";
     const { error } = await sb.from("lc_tournaments").update({ settings: { ...(t.settings || {}), fmt: next } }).eq("id", t.id);
     if (error) throw error;
     if (next.type === "groups") {
@@ -93,36 +149,65 @@ export function FormatSheet({ t, teams, ms, onClose, onDone, toast }) {
   }
   async function save(make) {
     if (fmt.type === "groups" && !grpOk) return toast(L("আগে সব দলকে গ্রুপে দিন", "Put every team in a group first"), 2500);
+    if (make && mode === "replace" && old.length && !confirm(L(`এখনো শুরু না হওয়া ${N(old.length)}টি ম্যাচ মুছে নতুন সূচি বানানো হবে। শেষ হওয়া বা চলমান ম্যাচ থাকবে। চালিয়ে যাবেন?`, `${old.length} unplayed matches will be replaced. Played matches stay. Continue?`))) return;
     setBusy(true);
     try {
       let order = null;
-      if (make && fmt.type === "ko" && !(fmt.order?.length)) order = fmt.draw === "random" ? shuffle(ids) : ids;
-      const next = await saveFmt(order ? { order } : null);
+      if (make && fmt.type === "ko" && !koOrder) order = fmt.draw === "random" ? shuffle(ids) : ids;
+      let next = await saveFmt(order ? { order } : null);
       if (make) {
         const rules = rulesOf(t);
-        let rows;
-        if (next.type === "ko") {
-          const br = bracket(next, ids, {}, ms || [], null);
-          rows = pendingKo(br).map((x, i) => ({ tournament_id: t.id, team_a: x.a, team_b: x.b, stage: x.stage, scheduled_at: when(i), settings: { ...rules, slot: { r: x.r, k: x.k } } }));
-        } else rows = fx.map((x, i) => ({ tournament_id: t.id, team_a: x.a, team_b: x.b, stage: x.stage, scheduled_at: when(i), settings: rules }));
-        if (rows.length) okr(await sb.from("lc_matches").insert(rows));
-        toast(L(`${N(rows.length)}টি ম্যাচ সূচিতে যোগ হলো`, `${rows.length} matches added`));
+        if (mode === "replace" && old.length) {
+          const del = old.map((m) => m.id);
+          for (let i = 0; i < del.length; i += 100) okr(await sb.from("lc_matches").delete().in("id", del.slice(i, i + 100)));
+        }
+        let rows = plan;
+        if (next.type === "ko") { const br = bracket(next, ids, {}, base, null); rows = pendingKo(br).map((x) => ({ a: x.a, b: x.b, stage: x.stage, slot: { r: x.r, k: x.k } })); }
+        const ins = rows.map((x, i) => ({ tournament_id: t.id, team_a: x.a, team_b: x.b, stage: x.stage, scheduled_at: dateAt(dates, i), settings: x.slot ? { ...rules, slot: x.slot } : rules }));
+        if (ins.length) okr(await sb.from("lc_matches").insert(ins));
+        toast(L(`${N(ins.length)}টি ম্যাচের সূচি তৈরি হলো`, `${ins.length} matches scheduled`));
       } else toast(L("ফরম্যাট সংরক্ষণ হলো", "Format saved"));
       onDone();
     } catch (e) { console.error(e); toast(L("সংরক্ষণ করা গেল না", "Couldn't save"), 3000); setBusy(false); }
   }
-  const count = fmt.type === "ko" ? koFirst.length : fx.length;
+  const count = plan.length;
+  const shown = more ? opts : opts.slice(0, 4);
+  const showPlan = all ? plan : plan.slice(0, 6);
   return (
     <div className="veil" onClick={onClose}>
       <div className="sheet tf-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="grab" />
         <h3>{L("ফরম্যাট ও সূচি", "Format & fixtures")}</h3>
-        {ids.length < 2 ? <p className="muted">{L("আগে \"দল\" ট্যাবে অন্তত দুটো দল যোগ করুন।", "Add at least two teams first.")}</p> : <>
-          <FormatForm value={fmt} onChange={(v) => setFmt({ ...v, order: v.type === fmt.type ? fmt.order : undefined })} n={ids.length} />
+        {ids.length < 2 ? <p className="muted">{L("আগে অন্তত দুটো দল যোগ করুন।", "Add at least two teams first.")}</p> : <>
+          <p className="muted lc-note">{L(`${N(ids.length)}টি দলের জন্য যেভাবে খেলা যায়। একটা বেছে নিন, পরে যতবার খুশি বদলানো যাবে।`, `Ways to run a ${ids.length}-team tournament. Pick one; you can change it any time.`)}</p>
+          <div className="tf-steph">{L("১. ফরম্যাট", "1. Format")}</div>
+          <div className="tf-pres">
+            {shown.map((o) => {
+              const on = !custom && sameFmt(o.fmt, fmt);
+              const fl = presetFlow(o.fmt, ids.length, L);
+              return (
+                <button type="button" key={o.key} className={"tf-pre" + (on ? " on" : "") + (o.best ? " best" : "")} onClick={() => { setCustom(false); pick(o.fmt); }}>
+                  {o.best && <span className="tf-badge">{L("সেরা প্রস্তাব", "Recommended")}</span>}
+                  <b>{presetTitle(o.fmt, L, N)}</b>
+                  <span className="tf-flow">{fl.map((x, i) => <span key={i}>{x}</span>)}</span>
+                  <span className="tf-stat"><span>{L(`মোট ${N(o.st.total)} ম্যাচ`, `${o.st.total} matches`)}</span><span>{o.fmt.type === "ko" ? L(`চ্যাম্পিয়ন হতে ${N(o.st.max)} জয়`, `${o.st.max} wins to the title`) : o.st.min === o.st.max ? L(`প্রতি দল ${N(o.st.min)} ম্যাচ`, `${o.st.min} per team`) : L(`প্রতি দল ${N(o.st.min)}–${N(o.st.max)} ম্যাচ`, `${o.st.min}–${o.st.max} per team`)}</span></span>
+                  <i className="tf-radio" />
+                </button>
+              );
+            })}
+          </div>
+          <div className="tf-morebar">
+            {opts.length > 4 && <button type="button" className="link" onClick={() => setMore(!more)}>{more ? L("কম দেখান", "Show fewer") : L(`আরও ${N(opts.length - 4)}টি বিকল্প`, `${opts.length - 4} more options`)}</button>}
+            <button type="button" className={"link" + (custom ? " on" : "")} onClick={() => setCustom(!custom)}>{custom ? L("প্রস্তাব থেকে বাছব", "Use a suggestion") : L("নিজের মতো সাজান", "Customise")}</button>
+          </div>
+          {custom ? <div className="card lc-pad tf-custom"><FormatForm value={fmt} onChange={(v) => pick(v)} n={ids.length} /></div> : <>
+            {fmt.type === "ko" && <div className="lc-chips wrap tf-opt">{[["order", L("জুটি তালিকার ক্রমে", "Pairs in list order")], ["random", L("জুটি লটারিতে", "Random draw")]].map(([k, l]) => <button type="button" key={k} className={"chip" + (fmt.draw === k ? " on" : "")} onClick={() => setFmt({ ...fmt, draw: k, order: undefined })}>{l}</button>)}</div>}
+            {koSize(fmt, ids.length) >= 4 && !isIpl(fmt) && <label className="tf-check"><input type="checkbox" checked={!!fmt.third} onChange={(e) => setFmt({ ...fmt, third: e.target.checked })} />{L("তৃতীয় স্থান নির্ধারণী ম্যাচও হবে", "Play a third-place match")}</label>}
+          </>}
           {fmt.type === "groups" && (
             <div className="tf-groups">
-              <div className="tf-gh"><b>{L("গ্রুপ ভাগ", "Groups")}</b>
-                <span><button type="button" className="chip" onClick={() => auto(false)}>{L("তালিকার ক্রমে ভাগ", "Split in order")}</button><button type="button" className="chip" onClick={() => auto(true)}>{L("লটারি", "Random draw")}</button></span></div>
+              <div className="tf-steph">{L("২. গ্রুপ ভাগ", "2. Groups")}</div>
+              <div className="tf-gh"><span><button type="button" className="chip" onClick={() => auto(false)}>{L("তালিকার ক্রমে", "In order")}</button><button type="button" className="chip" onClick={() => auto(true)}>{L("লটারি", "Random draw")}</button></span></div>
               <p className="muted lc-note">{L("কোনো দলের নামে চাপলে সেটা পরের গ্রুপে যায়।", "Tap a team to move it to the next group.")}</p>
               <div className="tf-gcols">
                 {gs.map((g) => (
@@ -137,25 +222,96 @@ export function FormatSheet({ t, teams, ms, onClose, onDone, toast }) {
               )}
             </div>
           )}
-          {count > 0 && (
-            <div className="tf-dates">
-              <label className="tf-check"><input type="checkbox" checked={dates.on} onChange={(e) => setDates({ ...dates, on: e.target.checked })} />{L("ম্যাচগুলোর তারিখও বসিয়ে দিন", "Also set dates")}</label>
-              {dates.on && (
-                <div className="tf-dgrid">
-                  <label className="field"><span>{L("প্রথম দিন", "First day")}</span><input type="date" value={dates.start} onChange={(e) => setDates({ ...dates, start: e.target.value })} /></label>
-                  <label className="field"><span>{L("প্রথম ম্যাচ", "First match")}</span><input type="time" value={dates.time} onChange={(e) => setDates({ ...dates, time: e.target.value })} /></label>
-                  <label className="field"><span>{L("দিনে কয়টা ম্যাচ", "Matches a day")}</span><input type="number" min="1" max="8" value={dates.per} onChange={(e) => setDates({ ...dates, per: Math.max(1, +e.target.value || 1) })} /></label>
-                  <label className="field"><span>{L("দুই ম্যাচের ব্যবধান (মিনিট)", "Gap (minutes)")}</span><input type="number" min="0" step="15" value={dates.gap} onChange={(e) => setDates({ ...dates, gap: Math.max(0, +e.target.value || 0) })} /></label>
-                </div>
-              )}
+          <div className="tf-steph">{fmt.type === "groups" ? L("৩. সূচি", "3. Fixtures") : L("২. সূচি", "2. Fixtures")}</div>
+          {old.length > 0 && (
+            <div className="tf-mode">
+              <button type="button" className={mode === "replace" ? "on" : ""} onClick={() => setMode("replace")}><b>{L("নতুন করে সূচি", "Fresh schedule")}</b><small>{L(`শুরু না হওয়া ${N(old.length)}টি ম্যাচ বাদ দিয়ে পুরো সূচি আবার`, `Replace ${old.length} unplayed matches`)}</small></button>
+              <button type="button" className={mode === "add" ? "on" : ""} onClick={() => setMode("add")}><b>{L("শুধু বাকিগুলো যোগ", "Add missing only")}</b><small>{L("আগের সূচি যেমন আছে থাকবে", "Keep the current schedule")}</small></button>
             </div>
           )}
+          {played.length > 0 && mode === "replace" && <p className="muted lc-note">{L(`শেষ হওয়া বা চলমান ${N(played.length)}টি ম্যাচ থাকবে, সেই জুটি আবার তৈরি হবে না।`, `${played.length} played matches stay and aren't repeated.`)}</p>}
+          {count > 0 && <>
+            <label className="tf-check"><input type="checkbox" checked={dates.on} onChange={(e) => setDates({ ...dates, on: e.target.checked })} />{L("তারিখ ও সময়ও বসিয়ে দিন", "Also set dates & times")}</label>
+            {dates.on && <DatesForm dates={dates} setDates={setDates} />}
+            <div className="tf-plan">
+              <small className="muted">{L(`খসড়া: ${N(count)}টি ম্যাচ`, `Preview: ${count} matches`)}</small>
+              {showPlan.map((x, i) => (
+                <div key={i} className="tf-prow"><span className="tf-pn">{N(i + 1)}</span><span className="tf-pt">{name[x.a]} <i>{L("বনাম", "vs")}</i> {name[x.b]}</span><small className="muted">{[stageLabel(x.stage, L), showDate(dateAt(dates, i), L)].filter(Boolean).join(" · ")}</small></div>
+              ))}
+              {plan.length > 6 && <button type="button" className="link tf-pall" onClick={() => setAll(!all)}>{all ? L("কম দেখান", "Show less") : L(`বাকি ${N(plan.length - 6)}টি দেখুন`, `Show ${plan.length - 6} more`)}</button>}
+            </div>
+          </>}
           <div className="tf-acts">
-            <button className="btn block" disabled={busy || !count} onClick={() => save(true)}>{busy ? "…" : count ? (fmt.type === "ko" ? L(`প্রথম রাউন্ডের ${N(count)}টি ম্যাচ বানান`, `Create ${count} first-round matches`) : L(`${N(count)}টি ম্যাচের সূচি বানান`, `Create ${count} matches`)) : L("সব ম্যাচ আগেই বানানো আছে", "All matches already created")}</button>
+            <button className="btn block" disabled={busy || !count} onClick={() => save(true)}>{busy ? "…" : count ? L(`ফিক্সচার তৈরি করুন (${N(count)}টি ম্যাচ)`, `Create fixtures (${count} matches)`) : !grpOk ? L("আগে সব দলকে গ্রুপে দিন", "Put every team in a group first") : L("সব ম্যাচ আগেই বানানো আছে", "All matches already created")}</button>
             <button className="btn ghost block" disabled={busy} onClick={() => save(false)}>{L("শুধু ফরম্যাট সংরক্ষণ করুন", "Save format only")}</button>
           </div>
-          <p className="muted lc-note">{fmt.type === "ko" ? L("পরের রাউন্ডের ম্যাচ জয়ী ঠিক হলে \"নকআউট\" ট্যাব থেকে এক চাপে বানানো যাবে।", "Next-round matches can be created from the Knockout tab once winners are known.") : L("আগে বানানো একই জুটির ম্যাচ আবার তৈরি হবে না। গ্রুপ বা লিগ শেষ হলে \"নকআউট\" ট্যাব থেকে পরের পর্বের ম্যাচ বানানো যাবে।", "Existing pairs aren't duplicated. When the stage ends, create knockout matches from the Knockout tab.")}</p>
+          <p className="muted lc-note">{fmt.type === "ko" ? L("পরের রাউন্ডের ম্যাচ জয়ী ঠিক হলে \"নকআউট\" ট্যাব থেকে এক চাপে বানানো যাবে।", "Next-round matches can be created from the Knockout tab once winners are known.") : L("লিগ বা গ্রুপ শেষ হলে \"নকআউট\" ট্যাব থেকে পরের পর্বের ম্যাচ এক চাপে বানানো যাবে। সূচির কোনো ম্যাচ হাতে বদলাতে \"সূচি সম্পাদনা\" ব্যবহার করুন।", "When the stage ends, create knockout matches from the Knockout tab. Use \"Edit schedule\" to change any match by hand.")}</p>
         </>}
+      </div>
+    </div>
+  );
+}
+
+// ── হাতে সূচি সম্পাদনা: শুরু না হওয়া ম্যাচের দল, তারিখ, পর্ব, ক্রম বদলানো, মোছা, নতুন যোগ ──
+export function ScheduleEditor({ t, teams, ms, onClose, onDone, toast }) {
+  const { L, N } = useL();
+  const tl = teams.map((x) => x.team);
+  const init = () => (ms || []).filter(unplayed).sort((a, b) => new Date(a.scheduled_at || a.created_at) - new Date(b.scheduled_at || b.created_at))
+    .map((m) => ({ id: m.id, a: m.team_a, b: m.team_b, stage: m.stage ? stageLabel(m.stage, L) : "", at: toLocal(m.scheduled_at), o: m }));
+  const [rows, setRows] = useState(init);
+  const [gone, setGone] = useState([]);
+  const [re, setRe] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const set = (i, o) => setRows((r) => r.map((x, k) => (k === i ? { ...x, ...o } : x)));
+  const move = (i, d) => setRows((r) => { const x = [...r]; const j = i + d; if (j < 0 || j >= x.length) return r; [x[i], x[j]] = [x[j], x[i]]; return x; });
+  const del = (i) => { const x = rows[i]; if (x.id) setGone((g) => [...g, x.id]); setRows((r) => r.filter((_, k) => k !== i)); };
+  const redate = () => { setRows((r) => r.map((x, i) => ({ ...x, at: toLocal(dateAt({ ...re, on: true }, i)) }))); setRe(null); };
+  const dirty = (x) => !x.id || x.a !== x.o.team_a || x.b !== x.o.team_b || (x.stage || "") !== (x.o.stage ? stageLabel(x.o.stage, L) : "") || x.at !== toLocal(x.o.scheduled_at);
+  const changes = rows.filter(dirty).length + gone.length;
+  async function save() {
+    if (rows.some((x) => !x.a || !x.b || x.a === x.b)) return toast(L("প্রতিটা ম্যাচে দুটো আলাদা দল দিন", "Each match needs two different teams"), 3000);
+    setBusy(true);
+    try {
+      if (gone.length) okr(await sb.from("lc_matches").delete().in("id", gone));
+      for (const x of rows.filter((r) => r.id && dirty(r))) okr(await sb.from("lc_matches").update({ team_a: x.a, team_b: x.b, stage: x.o.stage && x.stage === stageLabel(x.o.stage, L) ? x.o.stage : x.stage.trim() || null, scheduled_at: fromLocal(x.at) }).eq("id", x.id));
+      const add = rows.filter((r) => !r.id).map((x) => ({ tournament_id: t.id, team_a: x.a, team_b: x.b, stage: x.stage.trim() || null, scheduled_at: fromLocal(x.at), settings: rulesOf(t) }));
+      if (add.length) okr(await sb.from("lc_matches").insert(add));
+      toast(L("সূচি হালনাগাদ হলো", "Schedule updated"));
+      onDone();
+    } catch (e) { console.error(e); toast(L("সংরক্ষণ করা গেল না", "Couldn't save"), 3000); setBusy(false); }
+  }
+  return (
+    <div className="veil" onClick={onClose}>
+      <div className="sheet tf-sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="grab" />
+        <h3>{L("সূচি সম্পাদনা", "Edit schedule")}</h3>
+        <p className="muted lc-note">{L("শুরু না হওয়া ম্যাচগুলো এখানে। দল, তারিখ, পর্ব বদলান, ওপর-নিচ করে ক্রম সাজান, বা মুছে দিন। শেষে সংরক্ষণ চাপুন।", "Unplayed matches. Change teams, dates or stage, reorder, or delete, then save.")}</p>
+        <div className="tf-ebar">
+          <button type="button" className="chip" onClick={() => setRe(re ? null : { ...DEF_DATES(), on: true, start: (rows[0]?.at || "").slice(0, 10) || DEF_DATES().start })}>{L("ক্রম ধরে সব তারিখ নতুন করে", "Re-date all in order")}</button>
+          <button type="button" className="chip" onClick={() => setRows((r) => [...r, { id: null, a: "", b: "", stage: "", at: "", o: {} }])}>{L("+ ম্যাচ", "+ Match")}</button>
+        </div>
+        {re && <div className="card lc-pad tf-re"><DatesForm dates={re} setDates={setRe} /><button className="btn block" onClick={redate}>{L(`${N(rows.length)}টি ম্যাচে তারিখ বসান`, `Apply to ${rows.length} matches`)}</button></div>}
+        <div className="tf-elist">
+          {rows.map((x, i) => (
+            <div key={x.id || "n" + i} className={"tf-erow" + (dirty(x) ? " ch" : "")}>
+              <div className="tf-ehead"><span className="tf-pn">{N(i + 1)}</span>
+                <span className="tf-emv"><button type="button" aria-label={L("ওপরে", "Up")} onClick={() => move(i, -1)} disabled={!i}>↑</button><button type="button" aria-label={L("নিচে", "Down")} onClick={() => move(i, 1)} disabled={i === rows.length - 1}>↓</button><button type="button" className="tf-edel" aria-label={L("মুছুন", "Delete")} onClick={() => del(i)}>×</button></span></div>
+              <div className="tf-eteams">
+                <select value={x.a} onChange={(e) => set(i, { a: e.target.value })}><option value="">—</option>{tl.map((tm) => <option key={tm.id} value={tm.id}>{tm.name}</option>)}</select>
+                <button type="button" className="tf-swap" aria-label={L("দল অদলবদল", "Swap")} onClick={() => set(i, { a: x.b, b: x.a })}>⇄</button>
+                <select value={x.b} onChange={(e) => set(i, { b: e.target.value })}><option value="">—</option>{tl.map((tm) => <option key={tm.id} value={tm.id}>{tm.name}</option>)}</select>
+              </div>
+              <div className="tf-emeta">
+                <input type="datetime-local" value={x.at} onChange={(e) => set(i, { at: e.target.value })} />
+                <input value={x.stage} onChange={(e) => set(i, { stage: e.target.value })} placeholder={L("পর্ব", "Stage")} maxLength={40} />
+              </div>
+            </div>
+          ))}
+          {!rows.length && <div className="empty">{L("শুরু না হওয়া কোনো ম্যাচ নেই", "No unplayed matches")}</div>}
+        </div>
+        <div className="tf-acts tf-esave">
+          <button className="btn block" disabled={busy || !changes} onClick={save}>{busy ? "…" : changes ? L(`${N(changes)}টি বদল সংরক্ষণ করুন`, `Save ${changes} changes`) : L("কোনো বদল নেই", "No changes")}</button>
+        </div>
       </div>
     </div>
   );
@@ -207,7 +363,7 @@ export function Bracket({ t, teams, ms, items, can, onDone, toast }) {
     m = /^L(\d+)$/.exec(s);
     if (m) return L(`লিগের ${N(+m[1])} নম্বর`, `League #${m[1]}`);
     m = /^([WL]):(\d+):(\d+)$/.exec(s);
-    if (m) { const rd = br.rounds[+m[2]]; const nm = stageLabel(rd.stage, L) + (rd.slots.length > 1 ? ` ${N(+m[3] + 1)}` : ""); return m[1] === "W" ? L(`${nm}-এর জয়ী`, `Winner ${nm}`) : L(`${nm}-এর পরাজিত`, `Loser ${nm}`); }
+    if (m) { const rd = br.rounds[+m[2]]; const sl = rd.slots[+m[3]]; const nm = sl?.stage ? stageLabel(sl.stage, L) : stageLabel(rd.stage, L) + (rd.slots.length > 1 ? ` ${N(+m[3] + 1)}` : ""); return m[1] === "W" ? L(`${nm}-এর জয়ী`, `Winner ${nm}`) : L(`${nm}-এর পরাজিত`, `Loser ${nm}`); }
     if (s.startsWith("T:")) return tById[s.slice(2)]?.name || "—";
     return s;
   };
@@ -254,7 +410,7 @@ export function Bracket({ t, teams, ms, items, can, onDone, toast }) {
           <div key={r} className="tf-round">
             <h4>{stageLabel(rd.stage, L)}</h4>
             <div className="tf-col" style={{ "--n": rd.slots.length }}>
-              {rd.slots.filter((s) => !s.empty).map((s) => <Slot key={s.k} s={s} label={rd.slots.length > 1 ? `${N(s.k + 1)}` : null} />)}
+              {rd.slots.filter((s) => !s.empty).map((s) => <Slot key={s.k} s={s} label={s.stage && rd.slots.length > 1 ? stageLabel(s.stage, L) : rd.slots.length > 1 ? `${N(s.k + 1)}` : null} />)}
             </div>
           </div>
         ))}
