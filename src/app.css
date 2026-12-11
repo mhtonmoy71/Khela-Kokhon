@@ -3191,3 +3191,64 @@ button.lc-tag-potm svg { width: 12px; height: 12px; fill: none; stroke: currentC
 .potm-ball { width: 18px; height: 18px; fill: #d64545; stroke: #fff; stroke-width: 1.3; }
 .potm-ball circle { stroke: none; }
 .potm-mid > .potm-vic { white-space: normal; overflow: visible; font-size: 11.5px; color: var(--muted); margin-top: 3px; line-height: 1.45; }
+
+/* ═════ টুর্নামেন্টের ফরম্যাট ═════ */
+.tf-form { margin-top: 4px; }
+.tf-types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.tf-types button { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 10px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); text-align: left; color: var(--text); font: inherit; cursor: pointer; }
+.tf-types button b { font-size: 13.5px; }
+.tf-types button small { font-size: 11px; color: var(--muted); line-height: 1.35; }
+.tf-types button.on { background: var(--greenDim); border-color: var(--green); }
+.tf-types button.on b { color: var(--green); }
+@media (max-width: 380px) { .tf-types { grid-template-columns: 1fr; } .tf-types button { flex-direction: row; align-items: baseline; gap: 8px; } }
+.tf-check { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; cursor: pointer; }
+.tf-check input { width: 18px; height: 18px; accent-color: var(--green); }
+.tf-sum { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--greenDim); font-size: 13px; font-weight: 600; line-height: 1.5; }
+.tf-sum:empty { display: none; }
+.tf-sheet h3 { margin: 4px 0 6px; }
+.tf-groups { margin-top: 16px; }
+.tf-gh { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tf-gh span { display: flex; gap: 6px; }
+.tf-gcols { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-top: 8px; }
+.tf-gcol { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); min-height: 60px; }
+.tf-gcol > small { font-weight: 800; color: var(--green); font-size: 12px; margin-bottom: 2px; }
+.tf-none { margin-top: 8px; border-style: dashed; }
+.tf-none > small { color: var(--muted); }
+.tf-team { display: flex; align-items: center; gap: 6px; padding: 5px 6px; border-radius: 8px; background: var(--card); border: 1px solid var(--line); color: var(--text); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tf-team:active { transform: scale(.97); }
+.tf-dates { margin-top: 14px; }
+.tf-dgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; margin-top: 6px; }
+.tf-acts { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.tf-line { margin: -4px 16px 8px; font-size: 12.5px; font-weight: 600; }
+.tf-tbl { margin-bottom: 14px; }
+.tf-th { font-size: 14px; margin: 0 0 6px 2px; color: var(--green); }
+.lc-tr.pt.tf-q { box-shadow: inset 3px 0 0 var(--green); }
+.lc-tr.pt.tf-cut { border-bottom: 2px dashed var(--green); }
+.tf-key { display: flex; align-items: center; gap: 6px; }
+.tf-key i { width: 3px; height: 14px; background: var(--green); border-radius: 2px; }
+.tf-make { margin-bottom: 12px; }
+.tf-champ { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 12px 14px; border-radius: 14px; background: linear-gradient(135deg, #fff4c7, #f7c948); color: #3a2400; }
+.tf-champ span { font-size: 11px; font-weight: 800; letter-spacing: .04em; }
+.tf-champ b { font-size: 16px; }
+.tf-br { display: flex; gap: 12px; overflow-x: auto; padding: 2px 2px 10px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+.tf-round { flex: 0 0 200px; display: flex; flex-direction: column; scroll-snap-align: start; }
+.tf-round h4 { margin: 0 0 8px; font-size: 13px; color: var(--muted); text-align: center; position: sticky; top: 0; }
+.tf-col { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 10px; }
+.tf-slot { position: relative; padding: 6px 8px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.tf-slot.has { cursor: pointer; }
+.tf-slot.has:active { transform: scale(.98); }
+.tf-slot.bye { opacity: .75; box-shadow: none; border-style: dashed; }
+.tf-sl { position: absolute; top: -7px; left: 8px; font-size: 10px; font-weight: 800; color: var(--muted); background: var(--bg); padding: 0 4px; border-radius: 4px; }
+.tf-side { display: flex; align-items: center; gap: 6px; min-height: 28px; font-size: 13px; }
+.tf-side + .tf-side { border-top: 1px solid var(--line); }
+.tf-side span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tf-side b { font-variant-numeric: tabular-nums; font-size: 12.5px; }
+.tf-side.w span { font-weight: 800; }
+.tf-side.w b { color: var(--green); }
+.tf-side.l { opacity: .55; }
+.tf-side.tbd span { color: var(--muted); font-size: 12px; font-style: italic; }
+.tf-dot { width: 20px; height: 20px; border-radius: 50%; border: 1.5px dashed var(--line); flex: none; }
+.tf-byet { display: block; font-size: 11px; color: var(--muted); padding: 2px 0; }
+.tf-live { position: absolute; top: -7px; right: 8px; font-size: 10px; font-weight: 800; color: #fff; background: #e5484d; padding: 0 6px; border-radius: 6px; }
+.tf-third { max-width: 220px; margin-top: 10px; }
+.tf-third h4 { margin: 0 0 8px; font-size: 13px; color: var(--muted); }

@@ -665,4 +665,14 @@ export function rankings(items) {
 // পর্বের নাম ভাষা অনুযায়ী (ডেটায় যেভাবেই লেখা থাকুক)
 const STAGES = [[/^group\s*\w?\s*(stage|match)?$|^গ্রুপ পর্ব$/i, "গ্রুপ পর্ব", "Group stage"], [/^quarter[- ]?final$|^কোয়ার্টার ফাইনাল$/i, "কোয়ার্টার ফাইনাল", "Quarter-final"],
   [/^semi[- ]?final$|^সেমিফাইনাল$/i, "সেমিফাইনাল", "Semi-final"], [/^final$|^ফাইনাল$/i, "ফাইনাল", "Final"], [/^eliminator$|^এলিমিনেটর$/i, "এলিমিনেটর", "Eliminator"], [/^qualifier( \d)?$|^কোয়ালিফায়ার$/i, "কোয়ালিফায়ার", "Qualifier"]];
-export const stageName = (x, lang) => { const t = (x || "").trim(); const h = STAGES.find(([re]) => re.test(t)); return h ? (lang === "bn" ? h[1] : h[2]) : t; };
+const GBN = { A: "এ", B: "বি", C: "সি", D: "ডি", E: "ই", F: "এফ", G: "জি", H: "এইচ" };
+export const stageName = (x, lang) => {
+  const t = (x || "").trim(), bn = lang === "bn";
+  const g = /^group\s+([a-h])$/i.exec(t);
+  if (g) { const k = g[1].toUpperCase(); return bn ? `গ্রুপ ${GBN[k]}` : `Group ${k}`; }
+  const r = /^round of (\d+)$/i.exec(t);
+  if (r) { const n = +r[1]; return bn ? (n === 16 ? "শেষ ষোলো" : n === 32 ? "শেষ বত্রিশ" : n === 64 ? "শেষ চৌষট্টি" : `শেষ ${bnNum(n, "bn")}`) : `Round of ${n}`; }
+  if (/^3rd place$/i.test(t)) return bn ? "তৃতীয় স্থান নির্ধারণী" : "Third-place match";
+  if (/^league$/i.test(t)) return bn ? "লিগ পর্ব" : "League";
+  const h = STAGES.find(([re]) => re.test(t)); return h ? (bn ? h[1] : h[2]) : t;
+};
