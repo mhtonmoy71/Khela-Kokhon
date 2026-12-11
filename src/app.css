@@ -3252,3 +3252,24 @@ button.lc-tag-potm svg { width: 12px; height: 12px; fill: none; stroke: currentC
 .tf-live { position: absolute; top: -7px; right: 8px; font-size: 10px; font-weight: 800; color: #fff; background: #e5484d; padding: 0 6px; border-radius: 6px; }
 .tf-third { max-width: 220px; margin-top: 10px; }
 .tf-third h4 { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+/* নতুন টুর্নামেন্ট গোছানোর ধাপ */
+.tf-setup { text-align: left; }
+.tf-setup-h { margin: 0 0 4px; font-size: 18px; }
+.tf-step { position: relative; padding: 12px 0 12px 0; border-top: 1px solid var(--line); }
+.tf-step:first-of-type { margin-top: 10px; }
+.tf-step-h { display: flex; gap: 12px; align-items: center; }
+.tf-step-h i { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: 14px; background: var(--card2); color: var(--muted); border: 1px solid var(--line); }
+.tf-step-h div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tf-step-h small { font-size: 12.5px; }
+.tf-step:not(.on):not(.done) .tf-step-h b { color: var(--muted); }
+.tf-step.on .tf-step-h i { background: var(--green); color: #fff; border-color: var(--green); }
+.tf-step.done .tf-step-h i { background: var(--greenDim); color: var(--green); border-color: transparent; }
+.tf-step-b { margin: 12px 0 0 42px; animation: tfIn .25s ease; }
+@keyframes tfIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.tf-tchips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.tf-tchip { cursor: default; }
+.tf-addt .field { margin: 10px 0; }
+.tf-more { margin: -4px 0 4px 42px; font-size: 13.5px; }
+.tf-more summary { cursor: pointer; color: var(--green); font-weight: 600; padding: 2px 0 8px; }
+.sheet .tf-tchip { margin: 0 6px 6px 0; display: inline-flex; }
+.tf-chg { margin-left: auto; color: var(--green); font-weight: 600; font-size: 13.5px; }
