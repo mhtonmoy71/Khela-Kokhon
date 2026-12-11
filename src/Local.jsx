@@ -2262,14 +2262,30 @@ function TourPage({ id, user, toast }) {
       {can && <div className="sec"><AdminBox scope="tournament" id={t.id} toast={toast} title={L("টুর্নামেন্টের অ্যাডমিন ও স্কোরার", "Tournament admins & scorers")} /></div>}
       {can && (
         <div className="sec">
-          <DeleteButton label={L("টুর্নামেন্ট মুছে ফেলুন", "Delete tournament")} confirmText={t.name}
-            warn={L(`"${t.name}" আর এর সব ম্যাচ ও স্কোর মুছে যাবে (${N((ms || []).length)}টি ম্যাচ)। দলগুলো থেকে যাবে। পরে আর ফেরানো যাবে না।`, `"${t.name}" and all its matches will be deleted permanently. Teams stay.`)}
+          {seasons.length > 1 && (() => {
+            const k = seasons.findIndex((x) => x.id === t.id), lbl = sn(t.season, N) || N(k + 1), lblE = t.season || k + 1;
+            const rest = seasons.filter((x) => x.id !== t.id);
+            return <DeleteButton label={L(`এই মৌসুম মুছে ফেলুন (মৌসুম ${lbl})`, `Delete this season (Season ${lblE})`)} confirmText={t.name}
+              warn={L(`শুধু মৌসুম ${lbl} আর এর সব ম্যাচ ও স্কোর মুছে যাবে (${N((ms || []).length)}টি ম্যাচ)। অন্য ${N(rest.length)}টি মৌসুম, দল আর খেলোয়াড় থেকে যাবে। পরে আর ফেরানো যাবে না।`, `Only Season ${lblE} and its ${(ms || []).length} matches will be deleted. Other seasons, teams and players stay.`)}
+              onYes={async () => {
+                const { error } = await sb.from("lc_tournaments").delete().eq("id", t.id);
+                if (error) return toast(L("মোছা গেল না", "Couldn't delete"), 3000);
+                toast(L(`মৌসুম ${lbl} মুছে ফেলা হয়েছে`, `Season ${lblE} deleted`));
+                PICKED_SEASON = null;
+                lgo(`/local/t/${rest[rest.length - 1].id}`, true);
+              }} />;
+          })()}
+          <div className={seasons.length > 1 ? "lc-mt" : ""}>
+          <DeleteButton label={seasons.length > 1 ? L(`সব মৌসুমসহ পুরো টুর্নামেন্ট মুছুন`, "Delete the whole tournament (all seasons)") : L("টুর্নামেন্ট মুছে ফেলুন", "Delete tournament")} confirmText={t.name}
+            warn={seasons.length > 1 ? L(`"${t.name}"-এর ${N(seasons.length)}টি মৌসুমই, সব ম্যাচ ও স্কোরসহ মুছে যাবে। দলগুলো থেকে যাবে। পরে আর ফেরানো যাবে না।`, `All ${seasons.length} seasons of "${t.name}" and their matches will be deleted permanently. Teams stay.`) : L(`"${t.name}" আর এর সব ম্যাচ ও স্কোর মুছে যাবে (${N((ms || []).length)}টি ম্যাচ)। দলগুলো থেকে যাবে। পরে আর ফেরানো যাবে না।`, `"${t.name}" and all its matches will be deleted permanently. Teams stay.`)}
             onYes={async () => {
-              const { error } = await sb.from("lc_tournaments").delete().eq("id", t.id);
+              const { error } = seasons.length > 1 && t.series ? await sb.from("lc_tournaments").delete().eq("series", t.series) : await sb.from("lc_tournaments").delete().eq("id", t.id);
               if (error) return toast(L("মোছা গেল না", "Couldn't delete"), 3000);
               toast(L("টুর্নামেন্ট মুছে ফেলা হয়েছে", "Tournament deleted"));
+              PICKED_SEASON = null;
               lgo("/local/tournaments", true);
             }} />
+          </div>
         </div>
       )}
     </>
