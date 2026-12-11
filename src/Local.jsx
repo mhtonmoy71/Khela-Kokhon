@@ -2185,7 +2185,8 @@ function TourPage({ id, user, toast }) {
         <div className="sec">
           {allMode ? (allMs === null || !seasons.length ? <Loading /> : <div className="lc-list">{seasons.slice().reverse().flatMap((x) => allMs.filter((m) => m.tournament_id === x.id).map((m) => <MatchCard key={m.id} m={m} inTour season={seasons.length > 1 ? sn(x.season, N) : null} />))}</div>)
             : ms === null ? <Loading /> : ms.length ? <div className="lc-list">{ms.map((m) => <MatchCard key={m.id} m={m} inTour />)}</div>
-            : <div className="card empty">{can ? L("ওপরের \"ম্যাচ যোগ করুন\" দিয়ে সূচি বানান। আগে \"দল\" ট্যাবে দল যোগ করুন।", "Add teams first, then matches.") : L("এখনো কোনো ম্যাচ নেই", "No matches yet")}</div>}
+            : can ? <TourSetup t={t} teams={teams} fmt={fmt} onReload={load} onFormat={() => setFmtOpen(true)} onFixture={() => setFix({})} toast={toast} />
+            : <div className="card empty">{L("এখনো কোনো ম্যাচ নেই", "No matches yet")}</div>}
         </div>
       )}
       {tab === "ko" && hasKo && !allMode && (
@@ -2246,7 +2247,7 @@ function TourPage({ id, user, toast }) {
           {can && (adding ? <AddTourTeam tid={id} onDone={() => { setAdding(false); load(); }} toast={toast} /> : <button className="btn ghost block lc-mt" onClick={() => setAdding(true)}>{L("দল যোগ করুন", "Add team")}</button>)}
         </div>
       )}
-      {fix && <AddFixture t={t} teams={(teams || []).map((x) => x.team)} onClose={() => setFix(null)} onDone={() => { setFix(null); load(); }} toast={toast} />}
+      {fix && <AddFixture t={t} teams={(teams || []).map((x) => x.team)} onClose={() => setFix(null)} onDone={() => { setFix(null); load(); }} onTeams={() => lc.tourTeams(id).then(setTeams).catch(() => {})} toast={toast} />}
       {can && <div className="sec"><AdminBox scope="tournament" id={t.id} toast={toast} title={L("টুর্নামেন্টের অ্যাডমিন ও স্কোরার", "Tournament admins & scorers")} /></div>}
       {can && (
         <div className="sec">
@@ -2264,7 +2265,41 @@ function TourPage({ id, user, toast }) {
   );
 }
 
-function AddTourTeam({ tid, onDone, toast }) {
+// ═════════ নতুন টুর্নামেন্ট গোছানোর ধাপ: দল → ফরম্যাট → সূচি ═════════
+function TourSetup({ t, teams, fmt, onReload, onFormat, onFixture, toast }) {
+  const { L, N } = useL();
+  const n = (teams || []).length;
+  const step = n < 2 ? 1 : !fmt ? 2 : 3;
+  const St = ({ k, title, sub, children }) => (
+    <div className={"tf-step" + (step === k ? " on" : step > k ? " done" : "")}>
+      <div className="tf-step-h"><i>{step > k ? "✓" : N(k)}</i><div><b>{title}</b>{sub && <small className="muted">{sub}</small>}</div>{k === 2 && step > 2 && <button className="link tf-chg" onClick={onFormat}>{L("বদলান", "Change")}</button>}</div>
+      {step === k && children && <div className="tf-step-b">{children}</div>}
+    </div>
+  );
+  return (
+    <div className="card lc-pad tf-setup">
+      <h3 className="tf-setup-h">{L("টুর্নামেন্ট গুছিয়ে নিন", "Set up your tournament")}</h3>
+      <p className="muted lc-note">{L("তিনটা ধাপ। শেষ হলে সূচি তৈরি হয়ে যাবে, তারপর ম্যাচে চাপলেই স্কোরিং।", "Three steps, then your fixtures are ready to score.")}</p>
+      <St k={1} title={L("দল যোগ করুন", "Add teams")} sub={n ? L(`${N(n)}টি দল যোগ হয়েছে`, `${n} teams added`) : L("অন্তত দুটো দল লাগবে", "At least two teams")}>
+        {n > 0 && <div className="tf-tchips">{teams.map(({ team }) => <span key={team.id} className="chip on tf-tchip">{team.name}</span>)}</div>}
+        <AddTourTeam tid={t.id} keep onDone={onReload} toast={toast} />
+      </St>
+      {step > 1 && n > 0 && step !== 1 && (
+        <div className="tf-more"><details><summary>{L("আরও দল যোগ করুন", "Add more teams")}</summary><div className="tf-tchips">{teams.map(({ team }) => <span key={team.id} className="chip on tf-tchip">{team.name}</span>)}</div><AddTourTeam tid={t.id} keep onDone={onReload} toast={toast} /></details></div>
+      )}
+      <St k={2} title={L("ফরম্যাট বাছুন", "Pick a format")} sub={fmt ? (fmt.type === "league" ? L("লিগ", "League") : fmt.type === "groups" ? L(`${N(fmt.groups || 2)} গ্রুপ + নকআউট`, `${fmt.groups || 2} groups + knockout`) : L("সরাসরি নকআউট", "Straight knockout")) : L("লিগ, গ্রুপ + নকআউট, নাকি সরাসরি নকআউট", "League, groups or knockout")}>
+        <button className="btn block" onClick={onFormat}>{L("ফরম্যাট বাছুন", "Choose format")}</button>
+        <button className="btn ghost block lc-mt" onClick={onFixture}>{L("ফরম্যাট ছাড়া, ম্যাচ হাতে যোগ করব", "Skip, add matches by hand")}</button>
+      </St>
+      <St k={3} title={L("সূচি বানান", "Create fixtures")} sub={L("এক চাপে সব ম্যাচ, চাইলে তারিখসহ", "All matches in one tap, with dates if you like")}>
+        <button className="btn block" onClick={onFormat}>{L("সূচি বানান", "Create fixtures")}</button>
+        <button className="btn ghost block lc-mt" onClick={onFixture}>{L("একটা ম্যাচ হাতে যোগ করুন", "Add one match by hand")}</button>
+      </St>
+    </div>
+  );
+}
+
+function AddTourTeam({ tid, onDone, toast, keep }) {
   const { L } = useL();
   const [mode, setMode] = useState("new");
   const [v, setV] = useState("");
@@ -2277,19 +2312,20 @@ function AddTourTeam({ tid, onDone, toast }) {
       const team = mode === "new" ? await lc.newTeam(v) : await lc.teamByCode(v);
       if (!team) { toast(L("এই কোডে কোনো দল নেই", "No team with this code"), 3000); setBusy(false); return; }
       okr(await sb.from("lc_tournament_teams").insert({ tournament_id: tid, team_id: team.id }));
+      if (keep) { setV(""); setBusy(false); toast(L(`${team.name} যোগ হলো`, `${team.name} added`)); }
       onDone();
     } catch { toast(L("যোগ করা গেল না", "Couldn't add"), 3000); setBusy(false); }
   }
   return (
-    <form className="card lc-pad lc-mt" onSubmit={add}>
+    <form className={keep ? "tf-addt" : "card lc-pad lc-mt"} onSubmit={add}>
       <div className="seg"><button type="button" className={mode === "new" ? "on" : ""} onClick={() => setMode("new")}>{L("নতুন দল", "New team")}</button><button type="button" className={mode === "code" ? "on" : ""} onClick={() => setMode("code")}>{L("দলের কোড দিয়ে", "By team code")}</button></div>
-      <label className="field lc-mt"><input value={v} onChange={(e) => setV(mode === "code" ? e.target.value.toUpperCase() : e.target.value)} placeholder={mode === "new" ? L("দলের নাম", "Team name") : L("দলের কোড", "Team code")} maxLength={60} autoFocus /></label>
+      <label className="field lc-mt"><input value={v} onChange={(e) => setV(mode === "code" ? e.target.value.toUpperCase() : e.target.value)} placeholder={mode === "new" ? L("দলের নাম", "Team name") : L("দলের কোড", "Team code")} maxLength={60} autoFocus={!keep} /></label>
       <button className="btn block" disabled={busy}>{busy ? "…" : L("যোগ করুন", "Add")}</button>
     </form>
   );
 }
 
-function AddFixture({ t, teams, onClose, onDone, toast }) {
+function AddFixture({ t, teams, onClose, onDone, onTeams, toast }) {
   const { L } = useL();
   const [a, setA] = useState(""); const [b, setB] = useState("");
   const [stage, setStage] = useState(""); const [at, setAt] = useState("");
@@ -2308,7 +2344,7 @@ function AddFixture({ t, teams, onClose, onDone, toast }) {
       <form className="sheet" onClick={(e) => e.stopPropagation()} onSubmit={save}>
         <div className="grab" />
         <h3>{L("ম্যাচ যোগ করুন", "Add a match")}</h3>
-        {teams.length < 2 ? <p className="muted">{L("আগে \"দল\" ট্যাবে অন্তত দুটো দল যোগ করুন।", "Add at least two teams first.")}</p> : (
+        {teams.length < 2 ? <><p className="muted">{L(`ম্যাচের জন্য অন্তত দুটো দল লাগবে। এখন আছে ${teams.length ? "একটা" : "একটাও না"}। এখানেই যোগ করুন:`, `A match needs two teams. Add them here:`)}</p>{teams.map((x) => <span key={x.id} className="chip on tf-tchip">{x.name}</span>)}<AddTourTeam tid={t.id} keep onDone={onTeams} toast={toast} /></> : (
           <>
             <label className="field"><span>{L("প্রথম দল", "Team 1")}</span><select value={a} onChange={(e) => setA(e.target.value)}><option value="">—</option>{teams.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
             <label className="field"><span>{L("দ্বিতীয় দল", "Team 2")}</span><select value={b} onChange={(e) => setB(e.target.value)}><option value="">—</option>{teams.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
