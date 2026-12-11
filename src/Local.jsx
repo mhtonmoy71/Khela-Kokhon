@@ -6,12 +6,12 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { sb, DEMO, nameScore, bnSound, soundOf, useT, Loading, TrophyIcon, UserAvatar, DateStrip, dayRangeUTC, dayKey } from "./App.jsx";
-import { compute, resultText, pointsTable, playerStats, rankings, W_BN, bnNum, settingsOf, followOnMargin, stageName, keepersOf, ppOvers, statInns, BOWLER_W } from "./cricket.js";
+import { compute, resultText, pointsTable, playerStats, rankings, W_BN, bnNum, settingsOf, followOnMargin, stageName, keepersOf, ppOvers, statInns, BOWLER_W, clockText } from "./cricket.js";
 import { play, fxOf, soundOn, setSound } from "./lcFx.js";
 import { makePlayerCard, shareImage } from "./localCard.js";
 import { MatchViz, CardViz } from "./matchViz.jsx";
 import { DetailViz, hasDetail, Commentary, PlayerExtra } from "./ballDetail.jsx";
-import { FormatForm, FormatSheet, ScheduleEditor, FmtTables, Bracket, rulesOf, koSize } from "./TourFormat.jsx";
+import { FormatForm, FormatSheet, ScheduleEditor, DateSheet, FmtTables, Bracket, rulesOf, koSize } from "./TourFormat.jsx";
 import { KO_RE, unplayed } from "./tourFormat.js";
 import { WinProb, LiveWin, Projected, Phases, Turning, Impact, useWin, topImpact } from "./insightsViz.jsx";
 
@@ -363,7 +363,7 @@ function MatchTag({ m }) {
     </span>
   );
 }
-export function MatchCard({ m, inTour, season }) {
+export function MatchCard({ m, inTour, season, onDate }) {
   const { L, N, lang } = useL();
   const s = m.summary || {};
   const row = (side) => {
@@ -383,14 +383,14 @@ export function MatchCard({ m, inTour, season }) {
         {inTour
           ? <span className="lc-mc-k">{season && <span className="lc-type sn">{L(`মৌসুম ${season}`, `Season ${season}`)}</span>}<span className="muted">{[stageName(m.stage, lang), m.scheduled_at && new Date(m.scheduled_at).toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka", day: "numeric", month: "short", year: "numeric" })].filter(Boolean).join(" · ")}</span></span>
           : <span className="lc-mc-k"><MatchTag m={m} /><span className="muted">{[m.tour?.name, stageName(m.stage, lang)].filter(Boolean).join(" · ")}</span></span>}
-        {st === "live" ? <span className="lc-live">{L("লাইভ", "LIVE")}</span> : st === "scheduled" ? <span className="muted">{m.scheduled_at ? when(m.scheduled_at, lang) : L("শুরু হয়নি", "Not started")}</span> : null}
+        {st === "live" ? <span className="lc-live">{L("লাইভ", "LIVE")}</span> : st === "scheduled" && onDate ? <span role="button" tabIndex={0} className="tf-dchip" onClick={(e) => { e.stopPropagation(); onDate(m); }} onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); onDate(m); } }}><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>{m.scheduled_at ? when(m.scheduled_at, lang) : L("তারিখ দিন", "Set date")}</span> : st === "scheduled" ? <span className="muted">{m.scheduled_at ? when(m.scheduled_at, lang) : L("শুরু হয়নি", "Not started")}</span> : null}
       </div>
       {row("a")}{row("b")}
       {res && <div className="lc-mc-res">{res}</div>}
     </button>
   );
 }
-const when = (iso, lang) => new Date(iso).toLocaleString(lang === "bn" ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const when = (iso, lang) => `${new Date(iso).toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka", day: "numeric", month: "short" })}, ${clockText(iso, lang)}`;
 
 // ═════════ লোকাল হোম: ফুটবলের মতো তারিখের সারি, দিনের ম্যাচ টুর্নামেন্ট ধরে ═════════
 function LocalHome({ user, goProfile, toast }) {
@@ -2080,7 +2080,7 @@ function NewTour({ user, goProfile, toast }) {
 // ═════════ টুর্নামেন্টের পাতা ═════════
 let PICKED_SEASON = null;   // ড্রপডাউন থেকে শেষ যে মৌসুম বাছা হয়েছে
 function TourPage({ id, user, toast }) {
-  const { L, N } = useL();
+  const { L, N, lang } = useL();
   const [t, setT] = useStick("t:" + id, null);
   const [teams, setTeams] = useStick("t:teams:" + id, null);
   const [ms, setMs] = useStick("t:ms:" + id, null);
@@ -2092,6 +2092,8 @@ function TourPage({ id, user, toast }) {
   const [fix, setFix] = useState(null);
   const [fmtOpen, setFmtOpen] = useState(false);
   const [edOpen, setEdOpen] = useState(false);
+  const [dateM, setDateM] = useState(null);
+  const [dl, setDl] = useState(false);
   const [seasons, setSeasons] = useStick("t:seasons:" + id, []);
   const [newSeason, setNewSeason] = useState(false);
   const [rename, setRename] = useState(null);
@@ -2146,6 +2148,7 @@ function TourPage({ id, user, toast }) {
   const KO = KO_RE;
   const fmt = t.settings?.fmt || null;
   const hasKo = !!fmt && koSize(fmt, (teams || []).length) >= 2;
+  const fmtLine = fmt ? [fmt.type === "league" ? L("লিগ", "League") : fmt.type === "groups" ? L(`${N(fmt.groups || 2)} গ্রুপ`, `${fmt.groups || 2} groups`) : L("নকআউট", "Knockout"), hasKo ? (fmt.po === "ipl" && fmt.adv === 4 ? L("আইপিএল ধাঁচের প্লে-অফ", "IPL-style playoffs") : L(`নকআউটে ${N(koSize(fmt, (teams || []).length))} দল`, `${koSize(fmt, (teams || []).length)}-team knockout`)) : null].filter(Boolean).join(" · ") : "";
   // সব দলের নামের শুরুর শব্দ এক হলে (Syndicate Kings, Syndicate Royals…) টেবিলে সেটা বাদ: Kings, Royals
   const first = (n) => (n || "").trim().split(/\s+/);
   const allNames = (teams || []).map((x) => first(x.team.name));
@@ -2177,7 +2180,8 @@ function TourPage({ id, user, toast }) {
       {rename && <RenameSheet r={rename} onClose={() => setRename(null)} onDone={() => { setRename(null); load(); }} toast={toast} />}
       {newSeason && <NewSeasonSheet t={t} n={seasons.length || 1} onClose={() => setNewSeason(false)} toast={toast} />}
       {can && <div className="lc-actions"><button className="btn" onClick={() => setFix({})}>{L("+ ম্যাচ যোগ করুন", "+ Add match")}</button><button className="btn ghost" onClick={() => setFmtOpen(true)}>{L("ফরম্যাট ও সূচি", "Format & fixtures")}</button>{(ms || []).some(unplayed) && <button className="btn ghost" onClick={() => setEdOpen(true)}>{L("সূচি সম্পাদনা", "Edit schedule")}</button>}</div>}
-      {fmt && <p className="tf-line muted">{(() => { const n = (teams || []).length; return [fmt.type === "league" ? L("লিগ", "League") : fmt.type === "groups" ? L(`${N(fmt.groups || 2)} গ্রুপ`, `${fmt.groups || 2} groups`) : L("নকআউট", "Knockout"), hasKo ? L(`নকআউটে ${N(koSize(fmt, n))} দল`, `${koSize(fmt, n)}-team knockout`) : null].filter(Boolean).join(" · "); })()}</p>}
+      {fmt && <p className="tf-line muted">{fmtLine}</p>}
+      {dateM && <DateSheet m={dateM} onClose={() => setDateM(null)} onDone={() => { setDateM(null); lc.tourMatches(id).then(setMs).catch(() => {}); }} toast={toast} />}
       {edOpen && teams && <ScheduleEditor t={t} teams={teams} ms={ms || []} onClose={() => setEdOpen(false)} onDone={() => { setEdOpen(false); load(); }} toast={toast} />}
       {fmtOpen && teams && <FormatSheet t={t} teams={teams} ms={ms || []} onClose={() => setFmtOpen(false)} onDone={() => { setFmtOpen(false); load(); }} toast={toast} />}
       <div className="mp-tabs afp-tabs" role="tablist">
@@ -2186,7 +2190,12 @@ function TourPage({ id, user, toast }) {
       {tab === "matches" && (
         <div className="sec">
           {allMode ? (allMs === null || !seasons.length ? <Loading /> : <div className="lc-list">{seasons.slice().reverse().flatMap((x) => allMs.filter((m) => m.tournament_id === x.id).map((m) => <MatchCard key={m.id} m={m} inTour season={seasons.length > 1 ? sn(x.season, N) : null} />))}</div>)
-            : ms === null ? <Loading /> : ms.length ? <div className="lc-list">{ms.map((m) => <MatchCard key={m.id} m={m} inTour />)}</div>
+            : ms === null ? <Loading /> : ms.length ? <>
+              <button className="tf-dl" disabled={dl} onClick={async () => { setDl(true); try { const { downloadSchedule } = await import("./schedulePoster.js"); await downloadSchedule({ ...t, season: seasons.length > 1 ? t.season : null }, ms, lang, fmtLine); } catch (e) { console.error(e); toast(L("ছবি বানানো গেল না", "Couldn't create the image"), 3000); } setDl(false); }}>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>
+                <span><b>{dl ? L("ছবি তৈরি হচ্ছে…", "Creating image…") : L("পুরো সূচির ছবি ডাউনলোড", "Download full schedule")}</b><small>{L("ফেসবুক-মেসেঞ্জারে শেয়ারের মতো এক পাতার ছবি", "One image, ready to share")}</small></span>
+              </button>
+              <div className="lc-list">{ms.map((m) => <MatchCard key={m.id} m={m} inTour onDate={can ? setDateM : null} />)}</div></>
             : can ? <TourSetup t={t} teams={teams} fmt={fmt} onReload={load} onFormat={() => setFmtOpen(true)} onFixture={() => setFix({})} toast={toast} />
             : <div className="card empty">{L("এখনো কোনো ম্যাচ নেই", "No matches yet")}</div>}
         </div>

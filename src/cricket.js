@@ -676,3 +676,11 @@ export const stageName = (x, lang) => {
   if (/^league$/i.test(t)) return bn ? "লিগ পর্ব" : "League";
   const h = STAGES.find(([re]) => re.test(t)); return h ? (bn ? h[1] : h[2]) : t;
 };
+
+// ঘড়ির সময় (ঢাকা): বাংলায় "বিকেল ৩:৩০", ইংরেজিতে "3:30 PM"
+export function clockText(iso, lang = "bn") {
+  const d = new Date(Date.parse(iso) + 6 * 3600e3), h = d.getUTCHours(), mi = String(d.getUTCMinutes()).padStart(2, "0"), h12 = ((h + 11) % 12) + 1;
+  if (lang !== "bn") return `${h12}:${mi} ${h < 12 ? "AM" : "PM"}`;
+  const part = h < 5 ? "রাত" : h < 12 ? "সকাল" : h < 15 ? "দুপুর" : h < 18 ? "বিকেল" : h < 20 ? "সন্ধ্যা" : "রাত";
+  return `${part} ${bnNum(`${h12}:${mi}`, "bn")}`;
+}

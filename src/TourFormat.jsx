@@ -4,6 +4,7 @@
 // ═══════════════════════════════════════════════════════════════
 import { useMemo, useState } from "react";
 import { sb } from "./App.jsx";
+import { clockText } from "./cricket.js";
 import { useL, Pic, lgo, okr } from "./Local.jsx";
 import { GROUP_KEYS, GROUP_BN, splitGroups, shuffle, describe, stageFixtures, stageLabel, bracket, pendingKo, tables, koSize, THIRD, isIpl, unplayed, presets, roundStage } from "./tourFormat.js";
 
@@ -60,7 +61,7 @@ export function dateAt(dates, i) {
 }
 const toLocal = (iso) => (iso ? new Date(Date.parse(iso) + 6 * 3600e3).toISOString().slice(0, 16) : "");
 const fromLocal = (v) => (v ? new Date(v + ":00+06:00").toISOString() : null);
-const showDate = (iso, L) => (iso ? new Date(iso).toLocaleString(L("bn-BD", "en-GB"), { timeZone: "Asia/Dhaka", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
+const showDate = (iso, L) => (iso ? `${new Date(iso).toLocaleDateString(L("bn-BD", "en-GB"), { timeZone: "Asia/Dhaka", day: "numeric", month: "short" })}, ${clockText(iso, L("bn", "en"))}` : "");
 
 function DatesForm({ dates, setDates }) {
   const { L } = useL();
@@ -421,3 +422,45 @@ export function Bracket({ t, teams, ms, items, can, onDone, toast }) {
   );
 }
 export { koSize };
+
+// ── এক ম্যাচের তারিখ-সময় দ্রুত বদলানো ──
+export function DateSheet({ m, onClose, onDone, toast }) {
+  const { L, N } = useL();
+  const cur = toLocal(m.scheduled_at);
+  const today = new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10);
+  const [d, setD] = useState(cur.slice(0, 10) || today);
+  const [tm, setTm] = useState(cur.slice(11, 16) || "15:00");
+  const [busy, setBusy] = useState(false);
+  const plus = (k) => { const x = new Date(today + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() + k); return x.toISOString().slice(0, 10); };
+  const days = [[plus(0), L("আজ", "Today")], [plus(1), L("কাল", "Tomorrow")], [plus(2), L("পরশু", "In 2 days")]];
+  const times = ["09:00", "11:30", "14:00", "15:30", "16:30"];
+  const { lang } = useL();
+  const tLabel = (v) => clockText(fromLocal(`${today}T${v}`), lang);
+  async function save(clear) {
+    setBusy(true);
+    const { error } = await sb.from("lc_matches").update({ scheduled_at: clear ? null : fromLocal(`${d}T${tm}`) }).eq("id", m.id);
+    if (error) { toast(L("সংরক্ষণ করা গেল না", "Couldn't save"), 3000); setBusy(false); return; }
+    toast(clear ? L("তারিখ সরানো হলো", "Date cleared") : L("তারিখ বদলানো হলো", "Date updated"));
+    onDone();
+  }
+  return (
+    <div className="veil" onClick={onClose}>
+      <div className="sheet tf-dsheet" onClick={(e) => e.stopPropagation()}>
+        <div className="grab" />
+        <h3>{L("ম্যাচের তারিখ ও সময়", "Match date & time")}</h3>
+        <div className="tf-dvs"><span><Pic kind="team" id={m.team_a} name={m.a?.name} size={28} />{m.a?.name}</span><i>{L("বনাম", "vs")}</i><span><Pic kind="team" id={m.team_b} name={m.b?.name} size={28} />{m.b?.name}</span></div>
+        <label className="lc-lbl">{L("দিন", "Day")}</label>
+        <div className="lc-chips wrap">{days.map(([v, l]) => <button type="button" key={v} className={"chip" + (d === v ? " on" : "")} onClick={() => setD(v)}>{l}</button>)}</div>
+        <input className="tf-din" type="date" value={d} onChange={(e) => setD(e.target.value)} />
+        <label className="lc-lbl">{L("সময়", "Time")}</label>
+        <div className="lc-chips wrap">{times.map((v) => <button type="button" key={v} className={"chip" + (tm === v ? " on" : "")} onClick={() => setTm(v)}>{tLabel(v)}</button>)}</div>
+        <input className="tf-din" type="time" value={tm} onChange={(e) => setTm(e.target.value)} />
+        {d && tm && <p className="tf-sum">{new Date(fromLocal(`${d}T${tm}`)).toLocaleDateString(L("bn-BD", "en-GB"), { timeZone: "Asia/Dhaka", weekday: "long", day: "numeric", month: "long" })}, {clockText(fromLocal(`${d}T${tm}`), lang)}</p>}
+        <div className="tf-acts">
+          <button className="btn block" disabled={busy || !d || !tm} onClick={() => save(false)}>{busy ? "…" : L("সংরক্ষণ করুন", "Save")}</button>
+          {m.scheduled_at && <button className="btn ghost block" disabled={busy} onClick={() => save(true)}>{L("তারিখ সরিয়ে দিন", "Clear date")}</button>}
+        </div>
+      </div>
+    </div>
+  );
+}

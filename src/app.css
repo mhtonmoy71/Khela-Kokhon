@@ -3318,3 +3318,16 @@ button.lc-tag-potm svg { width: 12px; height: 12px; fill: none; stroke: currentC
 .tf-swap { width: 30px; height: 30px; border-radius: 50%; background: var(--card2); color: var(--green); font-weight: 700; }
 .tf-emeta { display: grid; grid-template-columns: 1.4fr 1fr; gap: 6px; margin-top: 6px; }
 .tf-esave { position: sticky; bottom: -16px; background: var(--bg); padding: 10px 0 6px; }
+/* ম্যাচের পাশে তারিখ বদলানো, সূচির ছবি */
+.tf-dchip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 99px; background: var(--greenDim); color: var(--green); font-weight: 700; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.tf-dchip:active { transform: scale(.96); }
+.tf-dl { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 14px; margin-bottom: 10px; border-radius: 16px; background: linear-gradient(135deg, #043d2c, #0b8f5e); color: #fff; }
+.tf-dl svg { flex: none; width: 36px; height: 36px; padding: 8px; border-radius: 12px; background: rgba(255,255,255,.15); }
+.tf-dl span { display: flex; flex-direction: column; gap: 2px; }
+.tf-dl b { font-size: 15px; }
+.tf-dl small { font-size: 12px; opacity: .8; }
+.tf-dl:disabled { opacity: .7; }
+.tf-dvs { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px; margin: 4px 0 6px; border-radius: 14px; background: var(--card); font-weight: 700; font-size: 14px; }
+.tf-dvs span { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tf-dvs i { font-style: normal; color: var(--muted); font-size: 12px; }
+.tf-din { width: 100%; height: 42px; margin-top: 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); padding: 0 10px; font: inherit; }
