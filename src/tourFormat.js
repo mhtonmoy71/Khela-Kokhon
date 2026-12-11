@@ -7,6 +7,7 @@
 //    adv: n,               লিগ থেকে কয়টা দল (০ = শুধু লিগ, চ্যাম্পিয়ন টেবিলের শীর্ষ দল), গ্রুপ থেকে প্রতি গ্রুপে কয়টা
 //    third: bool,          তৃতীয় স্থান নির্ধারণী
 //    draw: "order" | "random"  সরাসরি নকআউটে প্রথম রাউন্ডের জুটি
+//    po: "std" | "ipl"   লিগের শীর্ষ ৪: ১-৪ ও ২-৩ সেমিফাইনাল, নাকি আইপিএল ধাঁচ (কোয়ালিফায়ার ১, এলিমিনেটর, কোয়ালিফায়ার ২, ফাইনাল)
 //  }
 //  দলের গ্রুপ lc_tournament_teams.grp-এ ("A", "B"…)
 //  নকআউট ম্যাচের জায়গা match.settings.slot = { r, k }: r = রাউন্ড (০ থেকে), k = সেই রাউন্ডে কত নম্বর
@@ -28,6 +29,11 @@ export function roundStage(size) {
 export const THIRD = "3rd place";
 export const groupStage = (g) => `Group ${g}`;
 export const LEAGUE = "League";
+export const Q1 = "Qualifier 1", Q2 = "Qualifier 2", ELIM = "Eliminator", PLAYOFFS = "Playoffs";
+// আইপিএল ধাঁচের প্লে-অফ
+export const isIpl = (fmt) => fmt?.type === "league" && fmt.adv === 4 && fmt.po === "ipl";
+// ম্যাচ এখনো শুরু হয়নি (নতুন সূচিতে মুছে ফেলা যায়)
+export const unplayed = (m) => !m.status || m.status === "scheduled";
 // নকআউটের পর্ব কিনা (পয়েন্ট টেবিলে গোনা হয় না)
 export const KO_RE = /final|semi|quarter|eliminator|qualifier|knock|round of|3rd|third|ফাইনাল|সেমি|কোয়ার্টার|এলিমিনেটর|কোয়ালিফায়ার|শেষ ষোলো|শেষ বত্রিশ|তৃতীয়/i;
 
@@ -149,6 +155,7 @@ export function bracket(fmt, teamIds, groupsMap, matches, tbls) {
   const pos = {};
   if (ready && tbls) for (const t of tbls) t.rows.forEach((row, i) => { pos[(t.g || "L") + (i + 1)] = row.id; });
   const resolve = (src) => (!src ? null : src.startsWith("T:") ? src.slice(2) : pos[src] || null);
+  if (isIpl(fmt)) return iplBracket(ko, ready, resolve);
   const R = Math.log2(P), rounds = [];
   const first = firstRound(fmt, teamIds, groupsMap);
   for (let r = 0; r < R; r++) {
@@ -176,7 +183,7 @@ export function bracket(fmt, teamIds, groupsMap, matches, tbls) {
     rounds.push({ size, stage: roundStage(size), slots });
   }
   let third = null;
-  if (fmt.third && P >= 4) {
+  if (fmt.third && P >= 4 && !isIpl(fmt)) {
     const semis = rounds[R - 2].slots;
     const lose = (s) => (s.win && s.a && s.b ? (s.win === s.a ? s.b : s.a) : null);
     const m = ko.find((x) => x.settings.slot.third);
@@ -185,11 +192,29 @@ export function bracket(fmt, teamIds, groupsMap, matches, tbls) {
   return { rounds, third, ready, P };
 }
 
+// ── আইপিএল ধাঁচ: কোয়ালিফায়ার ১ (১ বনাম ২) আর এলিমিনেটর (৩ বনাম ৪) →
+//    কোয়ালিফায়ার ২ (কোয়ালিফায়ার ১-এর পরাজিত বনাম এলিমিনেটরের জয়ী) → ফাইনাল (কোয়ালিফায়ার ১-এর জয়ী বনাম কোয়ালিফায়ার ২-এর জয়ী)
+function iplBracket(ko, ready, resolve) {
+  const at = (r, k) => ko.find((m) => m.settings.slot.r === r && m.settings.slot.k === k && !m.settings.slot.third);
+  const lose = (s) => (s.win && s.a && s.b ? (s.win === s.a ? s.b : s.a) : null);
+  const mk = (r, k, stage, srcA, srcB, a, b) => {
+    const m = at(r, k);
+    let win = m ? winnerOf(m) : null;
+    if (m) { a = m.team_a; b = m.team_b; if (win && win !== a && win !== b) win = null; }
+    return { r, k, stage, srcA, srcB, a, b, m, win, bye: false, empty: false };
+  };
+  const q1 = mk(0, 0, Q1, "L1", "L2", resolve("L1"), resolve("L2"));
+  const el = mk(0, 1, ELIM, "L3", "L4", resolve("L3"), resolve("L4"));
+  const q2 = mk(1, 0, Q2, "L:0:0", "W:0:1", lose(q1), el.win);
+  const fi = mk(2, 0, "Final", "W:0:0", "W:1:0", q1.win, q2.win);
+  return { rounds: [{ size: 4, stage: PLAYOFFS, slots: [q1, el] }, { size: 2, stage: Q2, slots: [q2] }, { size: 2, stage: "Final", slots: [fi] }], third: null, ready, P: 4, ipl: true };
+}
+
 // ── এখন যেসব নকআউট ম্যাচ বানানো যায় (দুই দলই জানা, ম্যাচ নেই) ──
 export function pendingKo(br) {
   if (!br) return [];
   const out = [];
-  for (const rd of br.rounds) for (const s of rd.slots) if (!s.m && !s.bye && s.a && s.b) out.push({ ...s, stage: rd.stage });
+  for (const rd of br.rounds) for (const s of rd.slots) if (!s.m && !s.bye && s.a && s.b) out.push({ ...s, stage: s.stage || rd.stage });
   if (br.third && !br.third.m && br.third.a && br.third.b) out.push({ ...br.third, stage: THIRD });
   return out;
 }
@@ -224,7 +249,8 @@ export function describe(fmt, n, L, N) {
   if (fmt.type === "league") {
     const parts = [L(`সবাই সবার সঙ্গে ${legs}`, `Round robin, ${legs}`)];
     if (n >= 2) parts.push(L(`${N(rr(n))}টি লিগ ম্যাচ`, `${rr(n)} league matches`));
-    parts.push(fmt.adv >= 2 ? L(`শীর্ষ ${N(fmt.adv)} দল: ${koTxt(fmt.adv)}`, `Top ${fmt.adv}: ${koTxt(fmt.adv)}`) : L("টেবিলের শীর্ষ দল চ্যাম্পিয়ন", "Top of the table wins"));
+    if (isIpl(fmt)) parts.push(L("শীর্ষ ৪: কোয়ালিফায়ার ১ ও এলিমিনেটর → কোয়ালিফায়ার ২ → ফাইনাল", "Top 4: Qualifier 1 & Eliminator → Qualifier 2 → Final"));
+    else parts.push(fmt.adv >= 2 ? L(`শীর্ষ ${N(fmt.adv)} দল: ${koTxt(fmt.adv)}`, `Top ${fmt.adv}: ${koTxt(fmt.adv)}`) : L("টেবিলের শীর্ষ দল চ্যাম্পিয়ন", "Top of the table wins"));
     return parts.join(" · ");
   }
   if (fmt.type === "groups") {
@@ -248,5 +274,75 @@ export function stageLabel(s, L) {
   if (m) { const n = +m[1]; return L(n === 16 ? "শেষ ষোলো" : n === 32 ? "শেষ বত্রিশ" : n === 64 ? "শেষ চৌষট্টি" : `শেষ ${n}`, s); }
   const g = /^Group ([A-H])$/.exec(s || "");
   if (g) return L(`গ্রুপ ${GROUP_BN[g[1]]}`, s);
-  return ({ Final: L("ফাইনাল", "Final"), "Semi-final": L("সেমিফাইনাল", "Semi-final"), "Quarter-final": L("কোয়ার্টার ফাইনাল", "Quarter-final"), [THIRD]: L("তৃতীয় স্থান নির্ধারণী", "Third place"), [LEAGUE]: L("লিগ পর্ব", "League") })[s] || s;
+  return ({ Final: L("ফাইনাল", "Final"), "Semi-final": L("সেমিফাইনাল", "Semi-final"), "Quarter-final": L("কোয়ার্টার ফাইনাল", "Quarter-final"), [THIRD]: L("তৃতীয় স্থান নির্ধারণী", "Third place"), [LEAGUE]: L("লিগ পর্ব", "League"), [Q1]: L("কোয়ালিফায়ার ১", "Qualifier 1"), [Q2]: L("কোয়ালিফায়ার ২", "Qualifier 2"), [ELIM]: L("এলিমিনেটর", "Eliminator"), [PLAYOFFS]: L("প্লে-অফ", "Playoffs") })[s] || s;
+}
+
+// ── ফরম্যাটের হিসাব: মোট ম্যাচ, প্রতিটা দল অন্তত/সর্বোচ্চ কয়টা খেলবে ──
+export function fmtStats(fmt, n) {
+  const legs = fmt.legs || 1;
+  const rr = (k) => (k * (k - 1) / 2) * legs;
+  if (fmt.type === "ko") {
+    const P = nextPow2(n), R = Math.log2(P);
+    return { total: n - 1 + (fmt.third && P >= 4 ? 1 : 0), min: P > n ? 1 : 1, max: R, ko: n - 1 };
+  }
+  let first = 0, min = 0, max = 0;
+  if (fmt.type === "league") { first = rr(n); min = max = (n - 1) * legs; }
+  else {
+    const G = splitGroups(Array.from({ length: n }, (_, i) => i), fmt.groups || 2);
+    const sz = Object.values(G).map((x) => x.length);
+    first = sz.reduce((a, k) => a + rr(k), 0);
+    min = (Math.min(...sz) - 1) * legs; max = (Math.max(...sz) - 1) * legs;
+  }
+  const P = koSize(fmt, n);
+  let ko = 0, extra = 0;
+  if (isIpl(fmt)) { ko = 4; extra = 3; }
+  else if (P >= 2) {
+    const q = fmt.type === "groups" ? (fmt.groups || 2) * (fmt.adv || 1) : P;
+    ko = q - 1 + (fmt.third && P >= 4 ? 1 : 0);
+    extra = Math.log2(P) + (fmt.third && P >= 4 ? 0 : 0);
+  }
+  return { total: first + ko, first, ko, min, max: max + extra };
+}
+
+// ── দলের সংখ্যা ধরে সাজানো ফরম্যাটের প্রস্তাব (সেরাটা প্রথমে) ──
+//    প্রতিটা { key, fmt, best } · যত বেশি দল, তত কম ম্যাচের ফরম্যাট বেছে নেওয়া
+export function presets(n) {
+  const out = [];
+  const add = (fmt) => { const key = JSON.stringify(fmt); if (!out.some((x) => x.key === key)) out.push({ key, fmt: { third: false, draw: "order", ...fmt }, st: fmtStats({ third: false, ...fmt }, n) }); };
+  if (n < 2) return [];
+  // লিগ
+  const lg = (legs) => {
+    if (n <= 3) { add({ type: "league", legs, adv: 0 }); add({ type: "league", legs, adv: 2 }); return; }
+    add({ type: "league", legs, adv: 2 });
+    if (n >= 5) { add({ type: "league", legs, adv: 4, po: "ipl" }); add({ type: "league", legs, adv: 4, po: "std" }); }
+    if (n >= 10) add({ type: "league", legs, adv: 8 });
+    if (n <= 6) add({ type: "league", legs, adv: 0 });
+  };
+  if (n <= 16) lg(1);
+  if (n <= 12) lg(2);
+  // গ্রুপ: প্রতি গ্রুপে ৩ থেকে ৬ দল
+  for (const g of [2, 3, 4, 8]) {
+    const per = n / g;
+    if (per < 3 || per > 6) continue;
+    add({ type: "groups", groups: g, adv: 2, legs: 1 });
+    if (g >= 4) add({ type: "groups", groups: g, adv: 1, legs: 1 });
+  }
+  // সরাসরি নকআউট
+  if (n >= 3) add({ type: "ko" });
+  // সেরা প্রস্তাব: দল অনুযায়ী
+  const want = n <= 4 ? { type: "league", legs: 1, adv: 2 }
+    : n <= 6 ? { type: "league", legs: 1, adv: 4, po: "ipl" }
+    : n <= 10 ? { type: "groups", groups: 2, adv: 2, legs: 1 }
+    : n <= 12 ? { type: "groups", groups: 4, adv: 2, legs: 1 }
+    : n <= 24 ? { type: "groups", groups: n <= 18 ? 4 : 8, adv: 2, legs: 1 }
+    : { type: "ko" };
+  const same = (a, b) => Object.keys(b).every((k) => a[k] === b[k]);
+  let bi = out.findIndex((x) => same(x.fmt, want));
+  if (bi < 0) bi = out.findIndex((x) => x.fmt.type === want.type);
+  if (bi < 0) bi = 0;
+  const best = out.splice(bi, 1)[0];
+  best.best = true;
+  // বাকিগুলো মোট ম্যাচের ক্রমে
+  out.sort((a, b) => a.st.total - b.st.total);
+  return [best, ...out];
 }

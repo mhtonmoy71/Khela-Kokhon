@@ -11,8 +11,8 @@ import { play, fxOf, soundOn, setSound } from "./lcFx.js";
 import { makePlayerCard, shareImage } from "./localCard.js";
 import { MatchViz, CardViz } from "./matchViz.jsx";
 import { DetailViz, hasDetail, Commentary, PlayerExtra } from "./ballDetail.jsx";
-import { FormatForm, FormatSheet, FmtTables, Bracket, rulesOf, koSize } from "./TourFormat.jsx";
-import { KO_RE } from "./tourFormat.js";
+import { FormatForm, FormatSheet, ScheduleEditor, FmtTables, Bracket, rulesOf, koSize } from "./TourFormat.jsx";
+import { KO_RE, unplayed } from "./tourFormat.js";
 import { WinProb, LiveWin, Projected, Phases, Turning, Impact, useWin, topImpact } from "./insightsViz.jsx";
 
 // আলাদা অংশ নামাতে না পারলে (পুরোনো খোলা পাতা, সার্ভারে নতুন সংস্করণ): একবার নিজে থেকেই রিলোড, এরর পর্দা নয়
@@ -2091,6 +2091,7 @@ function TourPage({ id, user, toast }) {
   const [adding, setAdding] = useState(false);
   const [fix, setFix] = useState(null);
   const [fmtOpen, setFmtOpen] = useState(false);
+  const [edOpen, setEdOpen] = useState(false);
   const [seasons, setSeasons] = useStick("t:seasons:" + id, []);
   const [newSeason, setNewSeason] = useState(false);
   const [rename, setRename] = useState(null);
@@ -2175,8 +2176,9 @@ function TourPage({ id, user, toast }) {
       </div>
       {rename && <RenameSheet r={rename} onClose={() => setRename(null)} onDone={() => { setRename(null); load(); }} toast={toast} />}
       {newSeason && <NewSeasonSheet t={t} n={seasons.length || 1} onClose={() => setNewSeason(false)} toast={toast} />}
-      {can && <div className="lc-actions"><button className="btn" onClick={() => setFix({})}>{L("+ ম্যাচ যোগ করুন", "+ Add match")}</button><button className="btn ghost" onClick={() => setFmtOpen(true)}>{L("ফরম্যাট ও সূচি", "Format & fixtures")}</button></div>}
+      {can && <div className="lc-actions"><button className="btn" onClick={() => setFix({})}>{L("+ ম্যাচ যোগ করুন", "+ Add match")}</button><button className="btn ghost" onClick={() => setFmtOpen(true)}>{L("ফরম্যাট ও সূচি", "Format & fixtures")}</button>{(ms || []).some(unplayed) && <button className="btn ghost" onClick={() => setEdOpen(true)}>{L("সূচি সম্পাদনা", "Edit schedule")}</button>}</div>}
       {fmt && <p className="tf-line muted">{(() => { const n = (teams || []).length; return [fmt.type === "league" ? L("লিগ", "League") : fmt.type === "groups" ? L(`${N(fmt.groups || 2)} গ্রুপ`, `${fmt.groups || 2} groups`) : L("নকআউট", "Knockout"), hasKo ? L(`নকআউটে ${N(koSize(fmt, n))} দল`, `${koSize(fmt, n)}-team knockout`) : null].filter(Boolean).join(" · "); })()}</p>}
+      {edOpen && teams && <ScheduleEditor t={t} teams={teams} ms={ms || []} onClose={() => setEdOpen(false)} onDone={() => { setEdOpen(false); load(); }} toast={toast} />}
       {fmtOpen && teams && <FormatSheet t={t} teams={teams} ms={ms || []} onClose={() => setFmtOpen(false)} onDone={() => { setFmtOpen(false); load(); }} toast={toast} />}
       <div className="mp-tabs afp-tabs" role="tablist">
         {[["matches", L("ম্যাচ", "Matches")], !allMode && fmt?.type !== "ko" && ["table", fmt?.type === "groups" ? L("গ্রুপ", "Groups") : L("টেবিল", "Table")], !allMode && hasKo && ["ko", L("নকআউট", "Knockout")], ["stats", L("পরিসংখ্যান", "Stats")], !allMode && ["teams", L("দল", "Teams")], ["honours", L("রোল অব অনার", "Roll of honour")], seasons.length > 1 && ["seasons", L("মৌসুম তুলনা", "Seasons")]].filter(Boolean).map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}
