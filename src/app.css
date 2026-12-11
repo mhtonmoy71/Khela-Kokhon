@@ -3331,3 +3331,33 @@ button.lc-tag-potm svg { width: 12px; height: 12px; fill: none; stroke: currentC
 .tf-dvs span { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .tf-dvs i { font-style: normal; color: var(--muted); font-size: 12px; }
 .tf-din { width: 100%; height: 42px; margin-top: 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); padding: 0 10px; font: inherit; }
+/* দল খোঁজা, ছোট ফর্ম, নকআউটের বার্তা, দিন ধরে ম্যাচ */
+.tf-sug { display: flex; flex-direction: column; gap: 6px; margin: 2px 0 10px; }
+.tf-sug > small { font-size: 12px; margin: 0 2px; }
+.tf-sugr { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 10px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); }
+.tf-sugr.ex { border-color: var(--green); background: var(--greenDim); }
+.tf-sugr span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tf-sugr b { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tf-sugr small { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tf-sugr em { font-style: normal; font-weight: 700; font-size: 13px; color: #fff; background: var(--green); padding: 5px 12px; border-radius: 99px; }
+.tf-det { margin-top: 12px; padding: 0; overflow: hidden; }
+.tf-det summary { display: flex; align-items: center; gap: 10px; padding: 14px 16px; cursor: pointer; list-style: none; }
+.tf-det summary::-webkit-details-marker { display: none; }
+.tf-det summary span { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tf-det summary small { font-size: 12.5px; }
+.tf-det summary em { font-style: normal; color: var(--green); font-weight: 700; font-size: 13.5px; }
+.tf-det[open] summary em { opacity: .5; }
+.tf-detb { padding: 0 16px 14px; }
+.tf-acts3 { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.tf-acts3 .btn { padding: 0 12px; white-space: nowrap; flex: none; }
+.tf-next { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; padding: 12px 14px; margin-bottom: 10px; border-radius: 14px; background: #fff7e0; border: 1.5px solid #f5b301; color: #3d2a00; animation: tfIn .3s ease; }
+.tf-next b { font-size: 15px; }
+.tf-next small { font-size: 12.5px; opacity: .85; }
+.tf-day { margin: 14px 2px 2px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.tf-days > .tf-day:first-child { margin-top: 0; }
+.tf-day.now { color: var(--green); }
+.tf-tie { margin-top: 8px; padding: 8px; border-radius: 10px; background: #fff7e0; color: #3d2a00; display: flex; flex-direction: column; gap: 6px; }
+.tf-tie small { font-size: 12px; font-weight: 600; }
+.tf-tie span { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tf-next, :root:not([data-theme="light"]) .tf-tie { background: #3a2f0b; color: #ffe7a3; } }
+:root[data-theme="dark"] .tf-next, :root[data-theme="dark"] .tf-tie { background: #3a2f0b; color: #ffe7a3; }

@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { sb } from "./App.jsx";
 import { clockText } from "./cricket.js";
 import { useL, Pic, lgo, okr } from "./Local.jsx";
-import { GROUP_KEYS, GROUP_BN, splitGroups, shuffle, describe, stageFixtures, stageLabel, bracket, pendingKo, tables, koSize, THIRD, isIpl, unplayed, presets, roundStage } from "./tourFormat.js";
+import { GROUP_KEYS, GROUP_BN, splitGroups, shuffle, describe, stageFixtures, stageLabel, bracket, pendingKo, tables, koSize, THIRD, isIpl, unplayed, presets, roundStage, nextPow2 } from "./tourFormat.js";
 
 export const DEFAULT_FMT = { type: "league", legs: 1, adv: 2, groups: 2, third: false, draw: "order" };
 // ম্যাচের নিয়ম (ফরম্যাট ছাড়া), নতুন ম্যাচে বসানোর জন্য
@@ -368,6 +368,15 @@ export function Bracket({ t, teams, ms, items, can, onDone, toast }) {
     if (s.startsWith("T:")) return tById[s.slice(2)]?.name || "—";
     return s;
   };
+  async function setWin(m, id) {
+    if (!confirm(L(`${tById[id]?.name} পরের পর্বে যাবে?`, `Send ${tById[id]?.name} through?`))) return;
+    setBusy(true);
+    const { error } = await sb.from("lc_matches").update({ settings: { ...(m.settings || {}), koWin: id } }).eq("id", m.id);
+    setBusy(false);
+    if (error) return toast(L("সংরক্ষণ করা গেল না", "Couldn't save"), 3000);
+    toast(L("জয়ী ঠিক হলো", "Winner set"));
+    onDone();
+  }
   async function make() {
     setBusy(true);
     try {
@@ -397,6 +406,12 @@ export function Bracket({ t, teams, ms, items, can, onDone, toast }) {
         <Side id={s.a} s={s.srcA} m={s.m} side="a" win={s.win} />
         <Side id={s.b} s={s.srcB} m={s.m} side="b" win={s.win} />
         {s.m?.status === "live" && <small className="tf-live">{L("লাইভ", "Live")}</small>}
+        {can && s.m && (s.m.status === "done" || s.m.status === "abandoned") && !s.win && s.a && s.b && (
+          <div className="tf-tie" onClick={(e) => e.stopPropagation()}>
+            <small>{s.m.status === "abandoned" ? L("ম্যাচ পরিত্যক্ত। পরের পর্বে কে যাবে?", "Abandoned. Who goes through?") : L("টাই। সুপার ওভার বা টসে কে জিতল?", "Tied. Who won the super over or toss?")}</small>
+            <span>{[s.a, s.b].map((id) => <button type="button" key={id} className="chip" disabled={busy} onClick={() => setWin(s.m, id)}>{tById[id]?.name}</button>)}</span>
+          </div>
+        )}
       </>}
     </div>
   );
@@ -463,4 +478,18 @@ export function DateSheet({ m, onClose, onDone, toast }) {
       </div>
     </div>
   );
+}
+
+// ── টুর্নামেন্টের পাতায় ফরম্যাটের এক লাইন ──
+export function fmtShort(fmt, n, L, N) {
+  if (!fmt) return "";
+  const ko = (P) => stageLabel(roundStage(P), L);
+  if (fmt.type === "league") {
+    const lg = fmt.legs === 2 ? L("লিগ (দুবার করে)", "League (double)") : L("লিগ", "League");
+    if (isIpl(fmt)) return `${lg} · ${L("শীর্ষ ৪: আইপিএল ধাঁচের প্লে-অফ", "Top 4: IPL-style playoffs")}`;
+    if (fmt.adv >= 2) return `${lg} · ${fmt.adv === 2 ? L("শীর্ষ ২ দলের ফাইনাল", "Top 2 play the final") : L(`শীর্ষ ${N(fmt.adv)} দল থেকে ${ko(fmt.adv)}`, `Top ${fmt.adv} into the ${ko(fmt.adv)}`)}`;
+    return `${lg} · ${L("টেবিলের শীর্ষ দল চ্যাম্পিয়ন", "Top of the table wins")}`;
+  }
+  if (fmt.type === "groups") return `${L(`${N(fmt.groups || 2)} গ্রুপ`, `${fmt.groups || 2} groups`)} · ${L(`প্রতি গ্রুপের সেরা ${N(fmt.adv || 1)} দল থেকে ${ko(koSize(fmt, n))}`, `Top ${fmt.adv || 1} per group into the ${ko(koSize(fmt, n))}`)}`;
+  return n >= 2 ? L(`সরাসরি নকআউট · ${N(nextPow2(n))} দলের ড্র`, `Straight knockout · ${nextPow2(n)}-team draw`) : L("সরাসরি নকআউট", "Straight knockout");
 }
