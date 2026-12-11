@@ -137,6 +137,8 @@ export function stageDone(fmt, teamIds, groupsMap, matches) {
 
 // ম্যাচের জয়ী দলের id (টাই বা ফল না হলে null)
 export const winnerOf = (m) => {
+  // টাই বা পরিত্যক্ত নকআউট ম্যাচে অ্যাডমিনের বেছে দেওয়া জয়ী (সুপার ওভার, টস ইত্যাদি)
+  if (m.settings?.koWin && (m.settings.koWin === m.team_a || m.settings.koWin === m.team_b)) return m.settings.koWin;
   const r = m.result || m.summary?.res;
   if (!r || !r.winner) return null;
   return r.winner === "a" ? m.team_a : m.team_b;
