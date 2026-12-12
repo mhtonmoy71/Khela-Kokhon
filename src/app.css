@@ -3361,3 +3361,10 @@ button.lc-tag-potm svg { width: 12px; height: 12px; fill: none; stroke: currentC
 .tf-tie span { display: flex; flex-wrap: wrap; gap: 6px; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tf-next, :root:not([data-theme="light"]) .tf-tie { background: #3a2f0b; color: #ffe7a3; } }
 :root[data-theme="dark"] .tf-next, :root[data-theme="dark"] .tf-tie { background: #3a2f0b; color: #ffe7a3; }
+/* অ্যাপ খুললে প্রথম পাতা */
+.kv-start { flex-wrap: wrap; gap: 8px; }
+.kv-start > span { display: flex; flex-direction: column; gap: 2px; }
+.kv-start small { font-size: 12px; }
+.seg.seg3 { grid-template-columns: 1fr 1fr 1fr; width: 220px; }
+.seg.seg3 button { font-size: 13px; }
+@media (max-width: 380px) { .kv-start .seg3 { width: 100%; } }

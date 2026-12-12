@@ -4234,6 +4234,19 @@ const ADMIN_IDS = ["b9593729-5ea4-44f4-9083-7cf4d19721ee"];
 // লোকাল ক্রিকেট: সবার জন্য চালুর আগে শুধু অ্যাডমিন (বা ?local=1 দিয়ে একবার খুললে সেই ফোনে) দেখেন
 const LOCAL_FOR_ALL = true;
 const localOn = (user) => LOCAL_FOR_ALL || ADMIN_IDS.includes(user?.id) || stored("kk_local", "") === "1";
+function StartPref({ bn }) {
+  const [v, setV] = useState(() => stored("kk_start", "football"));
+  const set = (x) => { setV(x); store("kk_start", x); };
+  return (
+    <div className="kv kv-start"><span>{bn ? "অ্যাপ খুললে প্রথমে" : "Open the app on"}<small className="muted">{v === "last" ? (bn ? "শেষবার যে খেলা দেখছিলেন" : "Whichever sport you used last") : v === "cricket" ? (bn ? "লোকাল ক্রিকেটের পাতা" : "Local cricket") : (bn ? "ফুটবলের ম্যাচের পাতা" : "Football matches")}</small></span>
+      <div className="seg seg3">
+        <button className={v === "football" ? "on" : ""} onClick={() => set("football")}>{bn ? "ফুটবল" : "Football"}</button>
+        <button className={v === "cricket" ? "on" : ""} onClick={() => set("cricket")}>{bn ? "ক্রিকেট" : "Cricket"}</button>
+        <button className={v === "last" ? "on" : ""} onClick={() => set("last")}>{bn ? "শেষবারের" : "Last used"}</button>
+      </div>
+    </div>
+  );
+}
 function Profile({ user, profile, setProfile, toast, myTeams, teamsById, lang, setLang, theme, setTheme, onEditTeams }) {
   const [editName, setEditName] = useState(null);   // নাম বদলানো (হুক সব রিটার্নের আগে)
   const { t } = useT();
@@ -4267,6 +4280,7 @@ function Profile({ user, profile, setProfile, toast, myTeams, teamsById, lang, s
             <button className={lang === "en" ? "on" : ""} onClick={() => setLang("en")}>EN</button>
           </div>
         </div>
+        {localOn(user) && <StartPref bn={bn} />}
         <div className="kv">{t("theme")}
           <div className="seg" style={{ width: 150 }}>
             <button className={theme === "dark" ? "on" : ""} onClick={() => setTheme("dark")}><MoonIcon width={14} height={14} style={{ verticalAlign: -2 }} /> {t("dark")}</button>
@@ -6541,6 +6555,15 @@ function everyMin(fn, ms = 60000) {
 }
 const stored = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
 const store = (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
+// ── অ্যাপ খুললে প্রথম পাতা (প্রোফাইল → সেটিংস): "football" (আগের মতো), "cricket", বা "last" (শেষবার যে খেলায় ছিলেন)
+//    শুধু একদম শুরুর ঠিকানায় ("/") খুললে; অন্য লিংকে খুললে সেই পাতাই
+(() => {
+  try {
+    if (location.pathname !== "/" || !(LOCAL_FOR_ALL || stored("kk_local", "") === "1")) return;
+    const pref = stored("kk_start", "football");
+    if (pref === "cricket" || (pref === "last" && stored("kk_sport", "football") === "cricket")) history.replaceState(history.state, "", "/local" + location.search + location.hash);
+  } catch { /* ignore */ }
+})();
 
 // ডেস্কটপে হেডারের ভেতরে একই ট্যাবগুলো
 // ── ফুটবল ↔ ক্রিকেট: নিচের মেনুর প্রথম বোতাম। ম্যাচের পাতায় থাকা অবস্থায় আবার চাপলে খেলা বদলায়
