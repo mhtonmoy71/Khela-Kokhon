@@ -13,7 +13,8 @@ import { MatchViz, CardViz } from "./matchViz.jsx";
 import { DetailViz, hasDetail, Commentary, PlayerExtra } from "./ballDetail.jsx";
 import { FormatSheet, ScheduleEditor, DateSheet, FmtTables, Bracket, rulesOf, koSize, fmtShort } from "./TourFormat.jsx";
 import { KO_RE, unplayed, bracket, pendingKo, stageDone } from "./tourFormat.js";
-import { WinProb, LiveWin, Projected, Phases, Turning, Impact, useWin, topImpact } from "./insightsViz.jsx";
+import { WinProb, LiveWin, Projected, Phases, Turning, Impact, useWin } from "./insightsViz.jsx";
+import { autoPotm } from "./potm.js";
 
 // আলাদা অংশ নামাতে না পারলে (পুরোনো খোলা পাতা, সার্ভারে নতুন সংস্করণ): একবার নিজে থেকেই রিলোড, এরর পর্দা নয়
 const CHUNK_RE = /dynamically imported module|Importing a module script failed|error loading dynamically imported|ChunkLoadError|Loading chunk|Unable to preload CSS|Loading CSS chunk/i;
@@ -638,7 +639,7 @@ function MatchView({ id, user, goProfile, toast }) {
       {m.status !== "scheduled" && st && (
         <>
           <MatchTabs m={m} st={st} balls={balls} nm={nm} tab={tab} setTab={setTab}>
-            {(m.potm || (canAdmin && m.status === "done")) && <Potm m={m} st={st} nm={nm} canEdit={canAdmin && m.status === "done"} onSet={(pid) => setM({ ...m, potm: pid })} toast={toast} />}
+            {(m.potm || m.status === "done") && <Potm m={m} st={st} balls={balls} nm={nm} canEdit={canAdmin && m.status === "done"} onSet={(p) => setM((x) => ({ ...x, ...p }))} toast={toast} />}
           </MatchTabs>
         </>
       )}
@@ -762,7 +763,7 @@ function MatchStats({ m, st, nm, balls }) {
       {!st.card && balls?.length > 0 && <MatchViz m={m} st={st} balls={balls} nm={nm} />}
       {!st.test && <Phases m={m} st={st} balls={balls} />}
       {!st.card && balls?.length > 0 && <Turning m={m} st={st} balls={balls} nm={nm} win={win} />}
-      <Impact m={m} st={st} nm={nm} />
+      <Impact m={m} st={st} nm={nm} balls={balls} />
       {!st.card && hasDetail(balls) && <DetailViz m={m} st={st} balls={balls} nm={nm} />}
       <CardViz m={m} st={st} nm={nm} balls={balls} />
       <h2 className="lc-ts-h">{L("সেরা পারফরম্যান্স", "Top performers")}</h2>
@@ -1175,56 +1176,97 @@ function MatchSquads({ m, st, nm }) {
   );
 }
 
-// ═════════ ম্যাচসেরা: ছবি, নাম, এই ম্যাচে কী করেছেন; ম্যাচের অ্যাডমিন বদলাতে পারেন ═════════
-function Potm({ m, st, nm, canEdit, onSet, toast }) {
+// ═════════ ম্যাচসেরা: খেলা শেষে নিজে থেকে বাছাই (স্মার্ট ইমপ্যাক্ট), অ্যাডমিন চাইলে নিজে বাছতে পারেন ═════════
+// settings.potmBy: "auto" = স্বয়ংক্রিয়, "manual" = অ্যাডমিনের বাছাই (potm ফাঁকা হলে "কেউ না")
+function Potm({ m, st, balls, nm, canEdit, onSet, toast }) {
   const { L, N } = useL();
   const [edit, setEdit] = useState(false);
-  const id = m.potm;
-  const sug = useMemo(() => (edit && st ? topImpact(st) : null), [edit, st]);
-  const line = (() => {
-    if (!id || !st) return "";
+  const [why, setWhy] = useState(false);
+  const done = m.status === "done";
+  const by = m.settings?.potmBy || (m.potm ? "manual" : null);   // আগের ম্যাচে হাতে বাছা থাকলে সেটাই
+  const auto = useMemo(() => { if (!done || !st) return null; try { return autoPotm(m, balls, st); } catch { return null; } }, [done, m, st, balls]);
+  const id = by === "manual" ? m.potm : m.potm || auto?.id || null;
+  const isAuto = by !== "manual";
+  const save = async (pid, how, quiet) => {
+    const settings = { ...(m.settings || {}), potmBy: how };
+    const { error } = await sb.from("lc_matches").update({ potm: pid || null, settings }).eq("id", m.id);
+    if (error) return quiet ? null : toast(L("বদলানো গেল না", "Couldn't save"));
+    onSet({ potm: pid || null, settings }); setEdit(false);
+    if (!quiet) toast(how === "auto" ? L("স্বয়ংক্রিয় ম্যাচসেরা ফিরল", "Back to the automatic pick") : L("ম্যাচসেরা ঠিক হলো", "Player of the match saved"));
+  };
+  // স্বয়ংক্রিয় বাছাই সেভ রাখা (ক্যারিয়ারে গোনার জন্য); বল ঠিক করলে নতুন হিসাবে বদলায়
+  useEffect(() => { if (canEdit && done && isAuto && auto?.id && m.potm !== auto.id) save(auto.id, "auto", true); }, [canEdit, done, isAuto, auto?.id]);
+  const line = (pid) => {
+    if (!pid || !st) return "";
     const out = [], bw = [];
     for (const inn of st.inns) {
-      const b = inn.batters.find((x) => x.id === id);
+      const b = inn.batters.find((x) => x.id === pid);
       if (b && (b.b || b.r)) out.push(L(`${N(b.r)}${b.out ? "" : "*"} (${N(b.b)} বল)`, `${b.r}${b.out ? "" : "*"} (${b.b})`));
-      const w = inn.bowlers.find((x) => x.id === id);
+      const w = inn.bowlers.find((x) => x.id === pid);
       if (w && w.legal) bw.push(L(`${N(w.w)}/${N(w.r)} (${N(w.oversTxt)} ওভার)`, `${w.w}/${w.r} (${w.oversTxt} ov)`));
     }
     return [...out, ...bw].join(" · ");
-  })();
-  const team = id ? ((m.xi?.a || []).includes(id) ? m.a : (m.xi?.b || []).includes(id) ? m.b : null) : null;
-  const save = async (pid) => {
-    const { error } = await sb.from("lc_matches").update({ potm: pid || null }).eq("id", m.id);
-    if (error) return toast(L("বদলানো গেল না", "Couldn't save"));
-    onSet(pid || null); setEdit(false); toast(L("ম্যাচসেরা ঠিক হলো", "Player of the match saved"));
   };
+  const sideOf = (pid) => ((m.xi?.a || []).includes(pid) ? "a" : (m.xi?.b || []).includes(pid) ? "b" : null);
+  const team = id ? (sideOf(id) === "a" ? m.a : sideOf(id) === "b" ? m.b : null) : null;
+  const me = auto?.list.find((x) => x.id === id);
+  const top = (auto?.list || []).slice(0, 5);
+  const max = Math.max(1, ...top.map((x) => x.pts));
+  const win = st?.result?.winner;
+  if (!id && !canEdit) return null;
   return (
     <div className="sec">
       {id ? (
         <div className="lc-potm">
           <span className="lc-potm-ph"><Pic kind="player" id={id} name={nm(id)} size={58} /></span>
           <span className="lc-potm-t">
-            <small>{L("ম্যাচসেরা", "Player of the match")}</small>
+            <small>{L("ম্যাচসেরা", "Player of the match")}<i className={"lc-potm-by" + (isAuto ? "" : " man")}>{isAuto ? L("স্বয়ংক্রিয়", "Auto") : L("অ্যাডমিনের বাছাই", "Admin's pick")}</i></small>
             <button className="link" onClick={() => lgo(`/local/p/${id}`)}><b>{nm(id)}</b></button>
-            <em>{[team?.name, line].filter(Boolean).join(" · ")}</em>
+            <em>{[team?.name, line(id)].filter(Boolean).join(" · ")}</em>
+            {me && <em className="lc-potm-pts">{L(`ইমপ্যাক্ট ${N(me.pts)} পয়েন্ট`, `Impact ${me.pts} pts`)}</em>}
           </span>
-          {canEdit && <button className="lc-potm-e" onClick={() => setEdit((x) => !x)} aria-label={L("বদলান", "Change")}>{L("বদলান", "Change")}</button>}
+          {canEdit && <button className="lc-potm-e" onClick={() => setEdit((x) => !x)}>{L("বদলান", "Change")}</button>}
         </div>
-      ) : canEdit && !edit ? <button className="btn ghost block" onClick={() => setEdit(true)}>{L("ম্যাচসেরা বাছুন", "Pick player of the match")}</button> : null}
-      {edit && sug && sug.id !== id && (m.xi?.a || []).concat(m.xi?.b || []).includes(sug.id) && (
-        <button className="lc-potm-sug" onClick={() => save(sug.id)}>
-          <Pic kind="player" id={sug.id} name={nm(sug.id)} size={30} />
-          <span><small>{L("ইমপ্যাক্টে সবার ওপরে", "Top on impact")}</small><b>{nm(sug.id)}</b></span>
-          <em>{L(`${N(sug.pts)} পয়েন্ট · বাছুন`, `${sug.pts} pts · Pick`)}</em>
-        </button>
-      )}
+      ) : canEdit && done && !edit ? <button className="btn ghost block" onClick={() => setEdit(true)}>{L("ম্যাচসেরা বাছুন", "Pick player of the match")}</button> : null}
       {edit && (
-        <label className="field lc-potm-sel"><span>{L("ম্যাচসেরা", "Player of the match")}</span>
-          <select value={id || ""} onChange={(e) => save(e.target.value)}>
-            <option value="">{L("কেউ না", "None")}</option>
-            {[["a", m.a], ["b", m.b]].map(([sd, t]) => <optgroup key={sd} label={t?.name || ""}>{(m.xi?.[sd] || []).map((pid) => <option key={pid} value={pid}>{nm(pid)}</option>)}</optgroup>)}
-          </select>
-        </label>
+        <div className="lc-potm-ed">
+          <label className="field lc-potm-sel"><span>{L("নিজে বাছুন", "Pick yourself")}</span>
+            <select value={isAuto ? "" : m.potm || "none"} onChange={(e) => e.target.value && save(e.target.value === "none" ? null : e.target.value, "manual")}>
+              <option value="">{L("— খেলোয়াড় বাছুন —", "— Choose a player —")}</option>
+              {[["a", m.a], ["b", m.b]].map(([sd, t]) => <optgroup key={sd} label={t?.name || ""}>{(m.xi?.[sd] || []).map((pid) => <option key={pid} value={pid}>{nm(pid)}</option>)}</optgroup>)}
+              <option value="none">{L("কাউকে দেওয়া হবে না", "No award")}</option>
+            </select>
+          </label>
+          {!isAuto && auto?.id && <button className="btn ghost block" onClick={() => save(auto.id, "auto")}>{L(`স্বয়ংক্রিয় বাছাইয়ে ফেরান (${nm(auto.id)})`, `Use the automatic pick (${nm(auto.id)})`)}</button>}
+        </div>
+      )}
+      {top.length > 1 && (
+        <>
+          <button className="lc-potm-why" onClick={() => setWhy((x) => !x)} aria-expanded={why}>{why ? L("হিসাব লুকান", "Hide the numbers") : L("কীভাবে বাছা হলো?", "How was this decided?")}</button>
+          {why && (
+            <div className="card mv-card ix-im lc-potm-list">
+              {top.map((x, k) => (
+                <div key={x.id} className={"ix-im-r" + (x.id === auto.id ? " on" : "")}>
+                  <span className="ix-im-k">{N(k + 1)}</span>
+                  <Pic kind="player" id={x.id} name={nm(x.id)} size={30} />
+                  <span className="ix-im-n"><b>{nm(x.id)}{x.side === win ? <i className="lc-potm-w">{L("জয়ী দল", "Winners")}</i> : null}</b>
+                    <span className="ix-im-bar"><i className="bt" style={{ width: `${(Math.max(0, x.bat) * 100) / max}%` }} /><i className="bw" style={{ width: `${(Math.max(0, x.bowl) * 100) / max}%` }} /><i className="fd" style={{ width: `${(Math.max(0, x.field) * 100) / max}%` }} /></span>
+                    <small className="muted">{[x.b ? L(`ব্যাটিং ${N(x.bat)}`, `Bat ${x.bat}`) : null, x.legal ? L(`বোলিং ${N(x.bowl)}`, `Bowl ${x.bowl}`) : null, x.field ? L(`ফিল্ডিং ${N(x.field)}`, `Field ${x.field}`) : null].filter(Boolean).join(" · ")}{" · "}{line(x.id)}</small>
+                  </span>
+                  <b className="ix-im-v">{N(x.pts)}</b>
+                </div>
+              ))}
+              <div className="mv-key ix-im-key"><span><i className="bt" />{L("ব্যাটিং", "Batting")}</span><span><i className="bw" />{L("বোলিং", "Bowling")}</span><span><i className="fd" />{L("ফিল্ডিং", "Fielding")}</span></div>
+              <ul className="lc-potm-how muted">
+                <li>{L("প্রতিটা বল আলাদা করে মাপা হয়, শুধু মোট রান বা উইকেট নয়।", "Every ball is measured on its own, not just the totals.")}</li>
+                <li>{L("রান তাড়ায় দরকারি রান রেট বেশি বা উইকেট কম থাকলে রানের দাম বেশি; ভালো বোলারের বিপক্ষে করা রানের দামও বেশি।", "Runs under chase pressure or off the tightest bowlers are worth more.")}</li>
+                <li>{L("টপ অর্ডার বা থিতু হওয়া ব্যাটারকে আউট করলে, আর চাপের সময়ে উইকেট নিলে পয়েন্ট বেশি।", "Removing a top-order or set batter, or striking at a key moment, earns more.")}</li>
+                <li>{L("ম্যাচের গড়ের চেয়ে দ্রুত রান তোলা বা কম রান দেওয়ায় বাড়তি পয়েন্ট, ধীরে খেললে কাটা যায়।", "Scoring faster or conceding less than the match average adds points; slow scoring costs some.")}</li>
+                <li>{L("ম্যাচসেরা সাধারণত জয়ী দল থেকে; হারা দলের কেউ অনেক বেশি এগিয়ে থাকলে তিনিই পান।", "The award usually goes to the winning side, unless a player from the losing side is far ahead.")}</li>
+              </ul>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
