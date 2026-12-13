@@ -3368,3 +3368,19 @@ button.lc-tag-potm svg { width: 12px; height: 12px; fill: none; stroke: currentC
 .seg.seg3 { grid-template-columns: 1fr 1fr 1fr; width: 220px; }
 .seg.seg3 button { font-size: 13px; }
 @media (max-width: 380px) { .kv-start .seg3 { width: 100%; } }
+/* স্বয়ংক্রিয় ম্যাচসেরা */
+.lc-potm-by { display: inline-block; margin-left: 8px; font-style: normal; font-size: 10px; letter-spacing: .02em; text-transform: none; font-weight: 800; padding: 1px 7px 2px; border-radius: 999px; background: rgba(255,255,255,.7); color: #0b6b45; vertical-align: 1px; }
+.lc-potm-by.man { color: #8a4b00; }
+.lc-potm-t em.lc-potm-pts { font-weight: 700; color: #7a4f00; }
+.lc-potm-why { display: block; margin: 8px auto 0; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card, #fff); color: var(--g8, #0b6b45); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.lc-potm-list { margin-top: 10px; }
+.lc-potm-list .ix-im-r { cursor: default; }
+.lc-potm-list .ix-im-r.on { background: linear-gradient(90deg, rgba(247,183,51,.18), transparent); border-radius: 10px; }
+.lc-potm-w { font-style: normal; font-size: 10px; font-weight: 800; margin-left: 6px; padding: 0 6px 1px; border-radius: 999px; background: #e3f5ec; color: #0b6b45; vertical-align: 1px; }
+.lc-potm-how { margin: 10px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.55; }
+.lc-potm-ed { margin-top: 10px; display: grid; gap: 8px; }
+.lc-potm-ed .lc-potm-sel { margin-top: 0; }
+[data-theme="dark"] .lc-potm-by { background: rgba(0,0,0,.3); color: #7ee2b0; }
+[data-theme="dark"] .lc-potm-by.man { color: #f7c65a; }
+[data-theme="dark"] .lc-potm-t em.lc-potm-pts { color: #f7c65a; }
+[data-theme="dark"] .lc-potm-w { background: rgba(15,157,104,.2); color: #7ee2b0; }

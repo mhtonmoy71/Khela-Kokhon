@@ -2,6 +2,7 @@
 //  ম্যাচের গভীর হিসাবের দেখানো অংশ: জয়ের সম্ভাবনা, সম্ভাব্য স্কোর,
 //  ধাপ ধরে তুলনা, মোড় ঘোরানো মুহূর্ত, ইমপ্যাক্ট
 // ═══════════════════════════════════════════════════════════════
+import { smartImpact } from "./potm.js";
 import { useMemo } from "react";
 import { useL, Pic, lgo } from "./Local.jsx";
 import { winSeries, projections, phasesOf, turningPoints, impactOf, chaseProb } from "./cricketInsights.js";
@@ -147,9 +148,9 @@ export function Turning({ m, st, balls, nm, win }) {
 }
 
 // ── ইমপ্যাক্ট পয়েন্ট ──
-export function Impact({ m, st, nm }) {
+export function Impact({ m, st, nm, balls }) {
   const { L, N } = useL();
-  const list = useMemo(() => { try { return impactOf(st).slice(0, 6); } catch { return []; } }, [st]);
+  const list = useMemo(() => { try { return (smartImpact(m, balls, st)?.list || impactOf(st)).slice(0, 6); } catch { return []; } }, [m, st, balls]);
   if (list.length < 2) return null;
   const max = Math.max(1, ...list.map((x) => x.pts));
   return (
@@ -167,7 +168,7 @@ export function Impact({ m, st, nm }) {
         </button>
       ))}
       <div className="mv-key ix-im-key"><span><i className="bt" />{L("ব্যাটিং", "Batting")}</span><span><i className="bw" />{L("বোলিং", "Bowling")}</span><span><i className="fd" />{L("ফিল্ডিং", "Fielding")}</span></div>
-      <p className="mv-note muted">{L("রান, বাউন্ডারি, উইকেট, মেডেন, ডট, ক্যাচ আর রান আউট; সঙ্গে ম্যাচের গড়ের চেয়ে দ্রুত রান তোলা বা কম রান দেওয়ার হিসাব।", "Runs, boundaries, wickets, maidens, dots, catches and run outs, plus scoring faster or conceding less than the match average.")}</p>
+      <p className="mv-note muted">{L("প্রতিটা বল আলাদা করে মাপা: চাপের মুখে আর ভালো বোলারের বিপক্ষে রানের দাম বেশি; ভালো ব্যাটারকে বা জরুরি সময়ে আউট করলে উইকেটের দাম বেশি; সঙ্গে ম্যাচের গড়ের চেয়ে দ্রুত রান তোলা বা কম রান দেওয়া, ক্যাচ আর রান আউট।", "Every ball is weighed: runs under pressure or off a tight bowler count more; dismissing a set or top-order batter at a key moment counts more; plus scoring faster or conceding less than the match average, catches and run outs.")}</p>
     </div>
   );
 }

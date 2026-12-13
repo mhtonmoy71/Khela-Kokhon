@@ -2,6 +2,7 @@
 //  লোকাল ক্রিকেট: নতুন ম্যাচ খোলা (দল → নিয়ম → টস → একাদশ) আর মাঠ থেকে বল-বাই-বল স্কোর তোলা
 //  প্রতিটা বল lc_balls-এ এক সারি; হিসাব cricket.js-এর compute() থেকে। আগের বল মুছলে সব নিজে থেকে ঠিক হয়।
 // ═══════════════════════════════════════════════════════════════
+import { autoPotm } from "./potm.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { sb, Loading } from "./App.jsx";
 import { compute, summaryOf, resultText, battingSide, settingsOf, W_BN, bowlerCap, ballLabel } from "./cricket.js";
@@ -430,7 +431,15 @@ export function ScorePage({ id, user, goProfile, toast }) {
     const ns2 = compute(m, newBalls);
     const done = !!ns2.cur.over;
     const patch = { summary: { ...summaryOf(m, ns2) }, status: done ? "done" : "live", result: ns2.result || null, updated_at: new Date().toISOString() };
+    // খেলা শেষ হলে স্বয়ংক্রিয় ম্যাচসেরা (অ্যাডমিন হাতে বাছলে সেটাই থাকে); খেলা আবার চালু হলে স্বয়ংক্রিয়টা সরে যায়
+    const by = m.settings?.potmBy || (m.potm ? "manual" : null);
+    if (by !== "manual") {
+      let pick = null;
+      if (done) { try { pick = autoPotm(m, newBalls, ns2)?.id || null; } catch { pick = null; } }
+      if (pick !== (m.potm || null)) { patch.potm = pick; patch.settings = { ...(m.settings || {}), potmBy: "auto" }; }
+    }
     await sb.from("lc_matches").update(patch).eq("id", id);
+    if ("potm" in patch) setM((x) => ({ ...x, potm: patch.potm, settings: patch.settings }));
     if (done !== (m.status === "done")) setM((x) => ({ ...x, status: patch.status }));
   }
   async function push(data) {
