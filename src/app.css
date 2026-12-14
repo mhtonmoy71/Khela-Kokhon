@@ -3384,3 +3384,41 @@ button.lc-tag-potm svg { width: 12px; height: 12px; fill: none; stroke: currentC
 [data-theme="dark"] .lc-potm-by.man { color: #f7c65a; }
 [data-theme="dark"] .lc-potm-t em.lc-potm-pts { color: #f7c65a; }
 [data-theme="dark"] .lc-potm-w { background: rgba(15,157,104,.2); color: #7ee2b0; }
+
+/* ── ম্যাচসেরা কার্ড v2: শিরোনাম সারি, পরিসংখ্যানের চিপ, ভেতরে "কীভাবে বাছা হলো" ── */
+.lc-potm { flex-direction: column; align-items: stretch; gap: 10px; padding: 14px 16px 10px; }
+.lc-potm-top { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lc-potm-top small { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #9a5b00; }
+.lc-potm-top .lc-potm-by { margin-left: 0; white-space: nowrap; }
+.lc-potm-main { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; }
+.lc-potm-t b { font-size: 19px; }
+.lc-potm-chips { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; }
+.lc-potm-chips span { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 10px; border-radius: 10px; background: rgba(255,255,255,.62); font-size: 13px; font-weight: 800; color: #4a3208; font-variant-numeric: tabular-nums; }
+.lc-potm-chips small { font-size: 10.5px; font-weight: 700; color: #9a6a1c; text-transform: uppercase; letter-spacing: .04em; }
+.lc-potm-chips .pts { background: #fff; color: #0b6b45; }
+.lc-potm-chips .pts small { color: #0f9d68; }
+.lc-potm .lc-potm-why { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; width: 100%; margin: 2px 0 0; padding: 9px 2px 2px; border: 0; border-top: 1px solid rgba(154,91,0,.18); border-radius: 0; background: none; color: #7a4f00; font-size: 13px; }
+.lc-potm .lc-potm-why i { font-style: normal; font-size: 12px; }
+.lc-potm-e { white-space: nowrap; background: #fff; box-shadow: 0 1px 4px rgba(122,79,0,.15); }
+[data-theme="dark"] .lc-potm-top small { color: #f7c65a; }
+[data-theme="dark"] .lc-potm-chips span { background: rgba(0,0,0,.28); color: #fff3d1; }
+[data-theme="dark"] .lc-potm-chips small { color: #e8c27a; }
+[data-theme="dark"] .lc-potm-chips .pts { background: rgba(15,157,104,.25); color: #7ee2b0; }
+[data-theme="dark"] .lc-potm-chips .pts small { color: #7ee2b0; }
+[data-theme="dark"] .lc-potm .lc-potm-why { color: #f7c65a; border-top-color: rgba(247,198,90,.2); }
+[data-theme="dark"] .lc-potm-e { background: rgba(0,0,0,.3); color: #fff3d1; box-shadow: none; }
+
+/* ── স্কোরকার্ডের ইনিংস বাছাই: ট্যাবই এখন শিরোনাম, পুরো নাম আর স্কোর স্পষ্ট ── */
+.sc-tabs { grid-auto-columns: minmax(0, 1fr); gap: 8px; padding: 0; border: 0; background: none; overflow: visible; margin-bottom: 10px; }
+.sc-tabs button { position: relative; flex-direction: column; align-items: stretch; gap: 6px; padding: 10px 12px 11px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); color: var(--muted); }
+.sc-tab-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sc-tabs button .sc-tab-top b { font-size: 13px; font-weight: 700; line-height: 1.25; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sc-tab-s { display: flex; flex-direction: column; }
+.sc-tab-s strong { font-size: 22px; font-weight: 900; line-height: 1.05; color: var(--text); opacity: .55; font-variant-numeric: tabular-nums; }
+.sc-tabs button .sc-tab-s small { font-size: 11px; white-space: normal; line-height: 1.35; margin-top: 2px; }
+.sc-tabs button.on { border-color: var(--green); background: linear-gradient(135deg, var(--greenDim), var(--card) 75%); color: var(--text); box-shadow: 0 4px 14px rgba(15,157,104,.14); }
+.sc-tabs button.on .sc-tab-s strong { opacity: 1; color: var(--green); }
+.sc-tabs button.on::after { content: ""; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; transform: translateX(-50%) rotate(45deg); background: var(--card); border-right: 1.5px solid var(--green); border-bottom: 1.5px solid var(--green); }
+.sc-card.tabbed .sc-head { display: none; }
+.sc-tabs button .sc-tab-top { flex-direction: row; }
+.sc-tabs button .sc-tab-top > :first-child { flex: none; }
