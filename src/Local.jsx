@@ -1196,8 +1196,8 @@ function Potm({ m, st, balls, nm, canEdit, onSet, toast }) {
   };
   // স্বয়ংক্রিয় বাছাই সেভ রাখা (ক্যারিয়ারে গোনার জন্য); বল ঠিক করলে নতুন হিসাবে বদলায়
   useEffect(() => { if (canEdit && done && isAuto && auto?.id && m.potm !== auto.id) save(auto.id, "auto", true); }, [canEdit, done, isAuto, auto?.id]);
-  const line = (pid) => {
-    if (!pid || !st) return "";
+  const parts = (pid) => {
+    if (!pid || !st) return [[], []];
     const out = [], bw = [];
     for (const inn of st.inns) {
       const b = inn.batters.find((x) => x.id === pid);
@@ -1205,8 +1205,9 @@ function Potm({ m, st, balls, nm, canEdit, onSet, toast }) {
       const w = inn.bowlers.find((x) => x.id === pid);
       if (w && w.legal) bw.push(L(`${N(w.w)}/${N(w.r)} (${N(w.oversTxt)} ওভার)`, `${w.w}/${w.r} (${w.oversTxt} ov)`));
     }
-    return [...out, ...bw].join(" · ");
+    return [out, bw];
   };
+  const line = (pid) => parts(pid).flat().join(" · ");
   const sideOf = (pid) => ((m.xi?.a || []).includes(pid) ? "a" : (m.xi?.b || []).includes(pid) ? "b" : null);
   const team = id ? (sideOf(id) === "a" ? m.a : sideOf(id) === "b" ? m.b : null) : null;
   const me = auto?.list.find((x) => x.id === id);
@@ -1218,14 +1219,34 @@ function Potm({ m, st, balls, nm, canEdit, onSet, toast }) {
     <div className="sec">
       {id ? (
         <div className="lc-potm">
-          <span className="lc-potm-ph"><Pic kind="player" id={id} name={nm(id)} size={58} /></span>
-          <span className="lc-potm-t">
-            <small>{L("ম্যাচসেরা", "Player of the match")}<i className={"lc-potm-by" + (isAuto ? "" : " man")}>{isAuto ? L("স্বয়ংক্রিয়", "Auto") : L("অ্যাডমিনের বাছাই", "Admin's pick")}</i></small>
-            <button className="link" onClick={() => lgo(`/local/p/${id}`)}><b>{nm(id)}</b></button>
-            <em>{[team?.name, line(id)].filter(Boolean).join(" · ")}</em>
-            {me && <em className="lc-potm-pts">{L(`ইমপ্যাক্ট ${N(me.pts)} পয়েন্ট`, `Impact ${me.pts} pts`)}</em>}
-          </span>
-          {canEdit && <button className="lc-potm-e" onClick={() => setEdit((x) => !x)}>{L("বদলান", "Change")}</button>}
+          <div className="lc-potm-top">
+            <small>{L("ম্যাচসেরা", "Player of the match")}</small>
+            <i className={"lc-potm-by" + (isAuto ? "" : " man")}>{isAuto ? L("স্বয়ংক্রিয়", "Auto") : L("অ্যাডমিনের বাছাই", "Admin's pick")}</i>
+          </div>
+          <div className="lc-potm-main">
+            <span className="lc-potm-ph"><Pic kind="player" id={id} name={nm(id)} size={58} /></span>
+            <span className="lc-potm-t">
+              <button className="link" onClick={() => lgo(`/local/p/${id}`)}><b>{nm(id)}</b></button>
+              {team?.name && <em>{team.name}</em>}
+            </span>
+            {canEdit && <button className="lc-potm-e" onClick={() => setEdit((x) => !x)} aria-expanded={edit}>{edit ? L("বন্ধ", "Close") : L("বদলান", "Change")}</button>}
+          </div>
+          {(() => {
+            const [bt, bw] = parts(id);
+            if (!bt.length && !bw.length && !me) return null;
+            return (
+              <div className="lc-potm-chips">
+                {bt.map((t, i) => <span key={"b" + i}><small>{L("ব্যাটিং", "Bat")}</small>{t}</span>)}
+                {bw.map((t, i) => <span key={"w" + i}><small>{L("বোলিং", "Bowl")}</small>{t}</span>)}
+                {me && <span className="pts"><small>{L("ইমপ্যাক্ট", "Impact")}</small>{L(`${N(me.pts)} পয়েন্ট`, `${me.pts} pts`)}</span>}
+              </div>
+            );
+          })()}
+          {top.length > 1 && (
+            <button className="lc-potm-why" onClick={() => setWhy((x) => !x)} aria-expanded={why}>
+              <span>{why ? L("হিসাব লুকান", "Hide the numbers") : L("কীভাবে বাছা হলো?", "How was this decided?")}</span><i aria-hidden="true">{why ? "▴" : "▾"}</i>
+            </button>
+          )}
         </div>
       ) : canEdit && done && !edit ? <button className="btn ghost block" onClick={() => setEdit(true)}>{L("ম্যাচসেরা বাছুন", "Pick player of the match")}</button> : null}
       {edit && (
@@ -1242,7 +1263,6 @@ function Potm({ m, st, balls, nm, canEdit, onSet, toast }) {
       )}
       {top.length > 1 && (
         <>
-          <button className="lc-potm-why" onClick={() => setWhy((x) => !x)} aria-expanded={why}>{why ? L("হিসাব লুকান", "Hide the numbers") : L("কীভাবে বাছা হলো?", "How was this decided?")}</button>
           {why && (
             <div className="card mv-card ix-im lc-potm-list">
               {top.map((x, k) => (
@@ -1501,13 +1521,13 @@ export function Scorecard({ m, st, nm }) {
         <div className="sc-tabs" role="tablist">
           {st.inns.map((x, i) => (
             <button key={i} role="tab" aria-selected={i === k} className={i === k ? "on" : ""} onClick={() => setK(i)}>
-              <Pic kind="team" id={tm(x.bat)?.id} name={tm(x.bat)?.name} size={22} />
-              <span><b>{tm(x.bat)?.name}</b><small>{[innLabel(i), score(x)].filter(Boolean).join(" · ")}</small></span>
+              <span className="sc-tab-top"><Pic kind="team" id={tm(x.bat)?.id} name={tm(x.bat)?.name} size={24} /><b>{tm(x.bat)?.name}</b></span>
+              <span className="sc-tab-s"><strong>{score(x)}</strong><small>{[innLabel(i), L(`${N(x.oversTxt)} ওভার`, `${x.oversTxt} ov`), L(`রান রেট ${N(x.rr.toFixed(2))}`, `RR ${x.rr.toFixed(2)}`)].filter(Boolean).join(" · ")}</small></span>
             </button>
           ))}
         </div>
       )}
-      <div className="card sc-card">
+      <div className={"card sc-card" + (st.inns.length > 1 ? " tabbed" : "")}>
         <div className="sc-head">
           <Pic kind="team" id={tm(inn.bat)?.id} name={tm(inn.bat)?.name} size={36} />
           <span className="sc-head-t"><b>{tm(inn.bat)?.name}</b>{innLabel(k) && <small>{innLabel(k)}</small>}</span>
