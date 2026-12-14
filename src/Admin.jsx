@@ -8,7 +8,7 @@ const agoBn = (iso) => {
   return m < 1 ? "এইমাত্র" : m < 60 ? `${num(m, "bn")} মিনিট আগে` : m < 1440 ? `${num(Math.round(m / 60), "bn")} ঘণ্টা আগে` : `${num(Math.round(m / 1440), "bn")} দিন আগে`;
 };
 const uaShort = (ua) => (!ua ? "" : `${/iPhone|iPad/.test(ua) ? "আইফোন" : /Android/.test(ua) ? "অ্যান্ড্রয়েড" : /Windows/.test(ua) ? "উইন্ডোজ" : /Mac/.test(ua) ? "ম্যাক" : "অন্য"} · ${/SamsungBrowser/.test(ua) ? "স্যামসাং" : /Edg\//.test(ua) ? "এজ" : /Firefox/.test(ua) ? "ফায়ারফক্স" : /Chrome/.test(ua) ? "ক্রোম" : /Safari/.test(ua) ? "সাফারি" : "ব্রাউজার"}`);
-const ADMIN_TABS = [["ov", "ওভারভিউ"], ["live", "ম্যাচ"], ["quiz", "কুইজ"], ["usage", "ব্যবহার"], ["users", "ইউজার"], ["errors", "এরর"], ["news", "ঘোষণা"], ["ask", "জিজ্ঞেস"], ["coach", "কোচ"], ["sync", "আপডেট"]];
+const ADMIN_TABS = [["ov", "ওভারভিউ"], ["live", "ম্যাচ"], ["quiz", "কুইজ"], ["usage", "ব্যবহার"], ["users", "ইউজার"], ["errors", "এরর"], ["fb", "মতামত"], ["news", "ঘোষণা"], ["ask", "জিজ্ঞেস"], ["coach", "কোচ"], ["sync", "আপডেট"]];
 const RUN_LIST = [
   ["fd-quick", "আজকের ম্যাচ (ইউরোপের ৬ লিগ)", "গতকাল থেকে আগামীকাল পর্যন্ত স্কোর আর সময়"],
   ["fd-full", "পুরো সূচি (ইউরোপের ৬ লিগ)", "সিজনের সব ম্যাচ নতুন করে"],
@@ -618,7 +618,7 @@ function AdminApp({ user, toast, goProfile, onExit }) {
         {d && <button className="adm-ref" onClick={load} aria-label="রিফ্রেশ">রিফ্রেশ</button>}
         <button className="adm-exit" onClick={onExit}>সাইটে ফিরুন</button>
       </header>
-      {d && <nav className="adm-tabs">{ADMIN_TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); setView(null); }}>{l}{k === "errors" && d.errors.length > 0 ? <em>{num(d.errors.length, "bn")}</em> : null}</button>)}</nav>}
+      {d && <nav className="adm-tabs">{ADMIN_TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); setView(null); }}>{l}{k === "errors" && d.errors.length > 0 ? <em>{num(d.errors.length, "bn")}</em> : null}{k === "fb" && (d.feedback || []).some((x) => !x.done) ? <em>{num(d.feedback.filter((x) => !x.done).length, "bn")}</em> : null}</button>)}</nav>}
       <main className="adm-main">{body}</main>
     </div>
   );
@@ -778,6 +778,29 @@ function AdminApp({ user, toast, goProfile, onExit }) {
       <div className="muted adm-note" style={{ marginTop: 10 }}>নতুন ভুল ধরা পড়লে আপনার ফোনে নোটিফিকেশনও যায়। ঠিক করাতে "সব কপি" চেপে Claude-এর চ্যাটে পেস্ট করে লিখুন "এগুলো ঠিক করো"।</div>
     </>
   );
+  const FBK = { bug: "সমস্যা", idea: "পরামর্শ", like: "ভালো লাগা" };
+  const fbText = (f) => `[${FBK[f.kind] || f.kind}] ${f.body}${f.name ? ` — ${f.name}` : ""} (${f.via === "app" ? "অ্যাপ" : "ওয়েব"}, ${new Date(f.created_at).toLocaleDateString("bn-BD")})`;
+  const fbList = d?.feedback || [];
+  const fbTab = (
+    <>
+      <div className="adm-h">মতামত <span className="muted">{num(fbList.length, "bn")}টা</span>{fbList.length > 0 && <button className="link" onClick={() => copy(fbList.map(fbText).join("\n"))}>সব কপি</button>}</div>
+      {!fbList.length ? <div className="card empty">এখনো কোনো মতামত আসেনি। (supabase/feedback.sql একবার চালানো না থাকলে আগে সেটা চালান।)</div> : (
+        <div className="card adm-errs">
+          {fbList.map((f) => (
+            <div key={f.id} className="adm-err" style={f.done ? { opacity: 0.55 } : null}>
+              <div className="adm-err-h" style={{ cursor: "default" }}>
+                <span className="adm-cnt">{FBK[f.kind] || f.kind}</span>
+                <span className="adm-msg" style={{ whiteSpace: "pre-wrap" }}>{f.body}</span>
+              </div>
+              <div className="muted adm-meta">{agoBn(f.created_at)} · {f.name || "নাম নেই"} · {f.via === "app" ? "অ্যাপ" : "ওয়েব"} · {uaShort(f.ua)}{f.contact ? ` · ${f.contact}` : ""}</div>
+              {!f.done && <div className="adm-more" style={{ paddingTop: 6 }}><button className="btn ghost" onClick={async () => { await call({ fbDone: f.id }).catch(() => {}); toast("কাজ হয়েছে চিহ্ন দেওয়া হলো"); load(); }}>কাজ হয়েছে</button></div>}
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="muted adm-note" style={{ marginTop: 10 }}>প্লে স্টোরে আবার আবেদনের সময় এখান থেকে "সব কপি" করে দেখাতে পারবেন টেস্টাররা কী বলেছেন আর কোনটার কাজ হয়েছে।</div>
+    </>
+  );
   const news = (
     <>
       <div className="muted adm-note">নোটিফিকেশন চালু থাকা {num(d.pushUsers ?? 0, "bn")} জনের ফোনে যাবে। যাঁরা "ঘোষণা" বন্ধ রেখেছেন, তাঁরা পাবেন না।</div>
@@ -880,7 +903,7 @@ function AdminApp({ user, toast, goProfile, onExit }) {
   );
   if (view?.k === "person") return shell(<AdminPerson key={view.id} fetchQ={fetchQ} id={view.id} onBack={() => setView(null)} openLeague={openLeague} />);
   if (view?.k === "league") return shell(<AdminLeague key={view.id} fetchQ={fetchQ} id={view.id} onBack={() => setView(null)} openPerson={openPerson} />);
-  return shell(tab === "quiz" ? <AdminQuiz fetchQ={fetchQ} /> : tab === "live" ? live : tab === "usage" ? usage : tab === "users" ? users : tab === "errors" ? errors : tab === "news" ? news : tab === "ask" ? <AdminAsk call={call} fetchQ={fetchQ} toast={toast} /> : tab === "coach" ? <AdminCoach call={call} fetchQ={fetchQ} toast={toast} /> : tab === "sync" ? sync : ov);
+  return shell(tab === "quiz" ? <AdminQuiz fetchQ={fetchQ} /> : tab === "live" ? live : tab === "usage" ? usage : tab === "users" ? users : tab === "errors" ? errors : tab === "fb" ? fbTab : tab === "news" ? news : tab === "ask" ? <AdminAsk call={call} fetchQ={fetchQ} toast={toast} /> : tab === "coach" ? <AdminCoach call={call} fetchQ={fetchQ} toast={toast} /> : tab === "sync" ? sync : ov);
 }
 
 export { ADMIN_TABS, AdminApp, AdminLeague, AdminPeople, AdminPerson, AdminQuiz, PLAT_BN, RUN_LIST, SEC_BN, SRC_BN, agoBn, bdDayStr, clockBn, dayBn, durBn, minBn, uaShort };

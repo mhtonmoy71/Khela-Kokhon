@@ -3422,3 +3422,14 @@ button.lc-tag-potm svg { width: 12px; height: 12px; fill: none; stroke: currentC
 .sc-card.tabbed .sc-head { display: none; }
 .sc-tabs button .sc-tab-top { flex-direction: row; }
 .sc-tabs button .sc-tab-top > :first-child { flex: none; }
+
+/* ── মতামত দিন ফর্ম (যোগাযোগ পাতা) আর প্রোফাইলের লিংক-সারি ── */
+.fb-form { display: grid; gap: 10px; padding: 16px; margin: 14px 0 16px; }
+.fb-form h2 { margin: 0; font-size: 17px; }
+.fb-form textarea, .fb-form input { width: 100%; box-sizing: border-box; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card2); color: var(--text); font: inherit; font-size: 14.5px; resize: vertical; }
+.fb-form textarea:focus, .fb-form input:focus { outline: 2px solid var(--green); outline-offset: -1px; }
+.fb-seg { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
+.fb-err { color: #d64545; font-size: 13px; }
+.fb-ok b { font-size: 15.5px; color: var(--green); }
+.fb-ok p { margin: 0; font-size: 13.5px; }
+.kv-link { width: 100%; background: none; border-left: 0; border-right: 0; border-bottom: 0; color: var(--text); text-align: left; cursor: pointer; font: inherit; font-size: 14px; }

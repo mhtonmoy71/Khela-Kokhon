@@ -4287,6 +4287,9 @@ function Profile({ user, profile, setProfile, toast, myTeams, teamsById, lang, s
             <button className={theme === "light" ? "on" : ""} onClick={() => setTheme("light")}><SunIcon width={14} height={14} style={{ verticalAlign: -2 }} /> {t("light")}</button>
           </div>
         </div>
+        <button className="kv kv-link" onClick={() => nav.openPage("contact")}>
+          <span>{bn ? "মতামত দিন বা সমস্যা জানান" : "Send feedback or report a problem"}</span><span className="muted" aria-hidden="true">›</span>
+        </button>
       </div>
     </div>
   );
