@@ -202,6 +202,7 @@ export default async function handler(req, res) {
     if (req.method === "POST") {
       let b = req.body; if (typeof b === "string") b = JSON.parse(b || "{}");
       if (b?.fix) await fetch(`${base()}/rest/v1/client_errors?fp=eq.${encodeURIComponent(String(b.fix).slice(0, 40))}`, { method: "DELETE", headers: { ...H(), Prefer: "return=minimal" } });
+      if (b?.fbDone) await fetch(`${base()}/rest/v1/feedback?id=eq.${parseInt(b.fbDone, 10)}`, { method: "PATCH", headers: { ...H(), "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify({ done: true }) });
       if (b?.fixAll) await fetch(`${base()}/rest/v1/client_errors?fp=neq.__`, { method: "DELETE", headers: { ...H(), Prefer: "return=minimal" } });
       if (b?.broadcast) {
         const title = String(b.broadcast.title || "").trim().slice(0, 80), body = String(b.broadcast.body || "").trim().slice(0, 200);
@@ -366,6 +367,7 @@ export default async function handler(req, res) {
       live: lastLive[0] ? { at: lastLive[0].updated_at } : null,
       lastLiveError: lastErr[0] || null,
       errors, daily, recentUsers,
+      feedback: await get("feedback?select=*&order=created_at.desc&limit=100").then((x) => (Array.isArray(x) ? x : null)).catch(() => null),
       leagueList: await leagueList().catch(() => null),
       usage: await usageStats(now).catch(() => null),
       manual: await manualList().catch(() => null),

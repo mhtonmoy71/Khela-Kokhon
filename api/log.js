@@ -13,6 +13,7 @@ export default async function handler(req, res) {
   try {
     let b = req.body;
     if (typeof b === "string") b = JSON.parse(b || "{}");
+    if (b?.kind === "feedback") return feedback(req, res, b);
     const msg = String(b?.msg || "").slice(0, 500);
     const stack = String(b?.stack || "").slice(0, 2000);
     const src = String(b?.src || "");
@@ -43,4 +44,24 @@ export default async function handler(req, res) {
   } catch {
     return res.status(204).end();
   }
+}
+
+// ── মতামত দিন: feedback টেবিলে জমা, অ্যাডমিনের ফোনে নোটিফিকেশন ──
+async function feedback(req, res, b) {
+  const body = String(b?.body || "").trim().slice(0, 1500);
+  if (body.length < 3) return res.status(400).json({ ok: false });
+  const kind = ["bug", "idea", "like"].includes(b?.type) ? b.type : "idea";
+  const uid = /^[0-9a-f-]{36}$/i.test(String(b?.uid || "")) ? b.uid : null;
+  const row = { kind, body, contact: String(b?.contact || "").trim().slice(0, 120) || null, user_id: uid, name: String(b?.name || "").slice(0, 80) || null,
+    via: b?.via === "app" ? "app" : "web", url: String(b?.url || "").slice(0, 300), ua: String(req.headers["user-agent"] || "").slice(0, 300), build: String(b?.build || "").slice(0, 40) };
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const r = await fetch(`${process.env.SUPABASE_URL.replace(/\/$/, "")}/rest/v1/feedback`, {
+    method: "POST", headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify(row),
+  });
+  if (!r.ok) return res.status(500).json({ ok: false });
+  const [x] = await r.json().catch(() => [{}]);
+  const { adminAlert } = await import("./live.js");
+  const label = { bug: "সমস্যা", idea: "পরামর্শ", like: "ভালো লাগা" }[kind];
+  await adminAlert(`fb:${x?.id || Date.now()}`, `নতুন মতামত (${label}${row.via === "app" ? ", অ্যাপ" : ""})`, body.slice(0, 120), "/admin").catch(() => {});
+  return res.status(200).json({ ok: true });
 }

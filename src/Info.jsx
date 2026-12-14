@@ -1,6 +1,48 @@
 // Info.jsx: App.jsx থেকে আলাদা (দরকার হলে তখনই নামে)
+import { useState } from "react";
 import { FAQ } from "./faq.js";
 import { FbIcon, Friends, League, Leagues, MailIcon, Predict, Profile, answer, has, num, store, stored, useT, zone } from "./App.jsx";
+
+// ── মতামত দিন: সরাসরি অ্যাডমিন প্যানেলে জমা হয় (/api/log, kind: feedback) ──
+function FeedbackForm({ bn, user }) {
+  const [type, setType] = useState("idea");
+  const [body, setBody] = useState("");
+  const [contact, setContact] = useState("");
+  const [st, setSt] = useState("");   // "" | busy | ok | err
+  const T = [["bug", bn ? "সমস্যা" : "Problem"], ["idea", bn ? "পরামর্শ" : "Idea"], ["like", bn ? "ভালো লেগেছে" : "Liked it"]];
+  async function send(e) {
+    e.preventDefault();
+    if (body.trim().length < 3 || st === "busy") return;
+    setSt("busy");
+    const app = (() => { try { return matchMedia("(display-mode: standalone)").matches || document.referrer.startsWith("android-app://"); } catch { return false; } })();
+    try {
+      const r = await fetch("/api/log", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+        kind: "feedback", type, body: body.trim(), contact: contact.trim(), uid: user?.id || null,
+        name: user?.user_metadata?.full_name || user?.user_metadata?.name || null, via: app ? "app" : "web", url: location.href, build: window.__kkBuild }) });
+      if (!r.ok) throw new Error();
+      setSt("ok"); setBody(""); setContact("");
+    } catch { setSt("err"); }
+  }
+  if (st === "ok") return (
+    <div className="card fb-form fb-ok">
+      <b>{bn ? "ধন্যবাদ! আপনার মতামত পৌঁছেছে।" : "Thanks! Your feedback has been received."}</b>
+      <p className="muted">{bn ? "প্রতিটা মতামত পড়া হয়। যা ঠিক করা হবে, পরের আপডেটে দেখতে পাবেন।" : "Every message is read. Fixes show up in the next update."}</p>
+      <button className="btn ghost" onClick={() => setSt("")}>{bn ? "আরেকটা লিখুন" : "Write another"}</button>
+    </div>
+  );
+  return (
+    <form className="card fb-form" onSubmit={send}>
+      <h2>{bn ? "মতামত দিন" : "Send feedback"}</h2>
+      <div className="seg fb-seg">{T.map(([k, l]) => <button type="button" key={k} className={type === k ? "on" : ""} onClick={() => setType(k)}>{l}</button>)}</div>
+      <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={4} maxLength={1500} required
+        placeholder={type === "bug" ? (bn ? "কোন পাতায় কী সমস্যা হলো? যেমন: স্কোর করতে গিয়ে আউট বোতাম কাজ করছে না" : "What went wrong, and on which page?")
+          : type === "like" ? (bn ? "কোনটা ভালো লেগেছে?" : "What did you like?") : (bn ? "কী যোগ হলে বা বদলালে ভালো হয়?" : "What should we add or change?")} />
+      <input value={contact} onChange={(e) => setContact(e.target.value)} maxLength={120} placeholder={bn ? "ইমেইল বা ফোন (না দিলেও চলবে)" : "Email or phone (optional)"} />
+      {st === "err" && <div className="fb-err">{bn ? "পাঠানো গেল না। ইন্টারনেট দেখে আবার চেষ্টা করুন।" : "Couldn't send. Check your connection and try again."}</div>}
+      <button className="btn block" disabled={st === "busy" || body.trim().length < 3}>{st === "busy" ? (bn ? "পাঠানো হচ্ছে…" : "Sending…") : (bn ? "পাঠান" : "Send")}</button>
+    </form>
+  );
+}
 
 // ── ফুটারের আলাদা পাতা: আমাদের কথা / কীভাবে কাজ করে / প্রতিষ্ঠাতা ──
 function InfoPage({ id, user, goProfile }) {
@@ -76,6 +118,7 @@ function InfoPage({ id, user, goProfile }) {
         <div className="sec info">
           <h1>{bn ? "যোগাযোগ" : "Contact"}</h1>
           <p>{bn ? "খেলা কখন? একজন মানুষের হাতে বানানো আর চালানো সাইট। আপনার মতামত, প্রশ্ন বা ভুল ধরিয়ে দেওয়া, সবই সাইটটাকে আরও ভালো করে। নিচের যেকোনো উপায়ে লিখতে পারেন, প্রতিটা বার্তা পড়া হয়।" : "Khela Kokhon is built and run by one person. Your feedback, questions and bug reports all make it better. Reach out any way below; every message is read."}</p>
+          <FeedbackForm bn={bn} user={user} />
           <div className="contact-cards">
             <a className="card contact-card" href="mailto:khelakokhon@gmail.com">
               <span className="contact-ic"><MailIcon /></span>
