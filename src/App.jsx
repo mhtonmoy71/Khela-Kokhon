@@ -4183,12 +4183,12 @@ function PushCard({ user, hasFav, toast, bn }) {
     setBusy(false);
   }
   async function pref(k) {
-    const prefs = { start: true, goal: true, end: true, day: true, pred: true, predres: true, news: true, daily: true, ...(row.prefs || {}) };
+    const prefs = { start: true, goal: true, end: true, day: true, pred: true, predres: true, news: true, daily: true, lc: true, ...(row.prefs || {}) };
     prefs[k] = !prefs[k];
     setRow({ ...row, prefs });
     await sb.from("push_subs").update({ prefs }).eq("id", row.id);
   }
-  const P = { start: true, goal: true, end: true, day: true, pred: true, predres: true, news: true, daily: true, ...(row?.prefs || {}) };
+  const P = { start: true, goal: true, end: true, day: true, pred: true, predres: true, news: true, daily: true, lc: true, ...(row?.prefs || {}) };
   return (
     <div className="sec">
       <div className="sec-h"><h2>{bn ? "নোটিফিকেশন" : "Notifications"}</h2></div>
@@ -4205,7 +4205,7 @@ function PushCard({ user, hasFav, toast, bn }) {
             </div>
             {row && (
               <div className="push-prefs">
-                {[["start", bn ? "খেলা শুরু" : "Kick-off"], ["goal", bn ? "গোল" : "Goals"], ["end", bn ? "খেলা শেষ" : "Full time"], ["day", bn ? "আজ খেলা আছে" : "Match day"], ["pred", bn ? "প্রেডিকশন মনে করানো" : "Prediction reminder"], ["predres", bn ? "প্রেডিকশনের ফল" : "Prediction results"], ["news", bn ? "ঘোষণা" : "Announcements"], ["daily", bn ? "দৈনিক চ্যালেঞ্জ" : "Daily challenge"]].map(([k, l]) => (
+                {[["start", bn ? "খেলা শুরু" : "Kick-off"], ["goal", bn ? "গোল" : "Goals"], ["end", bn ? "খেলা শেষ" : "Full time"], ["day", bn ? "আজ খেলা আছে" : "Match day"], ["pred", bn ? "প্রেডিকশন মনে করানো" : "Prediction reminder"], ["predres", bn ? "প্রেডিকশনের ফল" : "Prediction results"], ["news", bn ? "ঘোষণা" : "Announcements"], ["daily", bn ? "দৈনিক চ্যালেঞ্জ" : "Daily challenge"], ["lc", bn ? "লোকাল ক্রিকেট" : "Local cricket"]].map(([k, l]) => (
                   <button key={k} className={"chip" + (P[k] ? " on" : "")} onClick={() => pref(k)}>{P[k] ? "✓ " : ""}{l}</button>
                 ))}
               </div>
@@ -7097,4 +7097,4 @@ export default function App() {
 
 
 // আলাদা করা পাতাগুলোর (Ask, Admin, Quiz…) দরকারি জিনিস
-export { DateStrip, dayRangeUTC, addDays, SportSeg, BallIcon, CricketIcon, poss, isGuideQuestion, getMatchesByIds, withLive, getStandings, coachName, whenText, BN_DAYS_SHORT, BN_MONTHS, BadgeGrid, BadgeIcon, CARD_FONT, CARD_W, CalIcon, Crest, DAILY_Q, DAILY_SEC, DEMO, DEMO_QUIZ_Q, DatedRows, EN_MONTHS, FavCtx, FbIcon, FlameIcon, Friends, GameSwitch, HELP_CHIPS, I, League, Leagues, LevelBadges, LevelIcon, Loading, Logo, MailIcon, MatchRow, MoonIcon, PlayIcon, Predict, Profile, QuizIcon, RES, RankBadge, ReplayIcon, S, SearchIcon, ShareIcon, SparkIcon, TargetIcon, Team, TrophyIcon, UserAvatar, UserIcon, UsersIcon, W, answer, badgeOf, clockLogo, compLabel, countdown, dailyCall, dayKey, dayLabel, everyMin, has, ls, lvParse, lvTier, num, ok, ord, pName, rpc, sb, shortName, store, stored, teamName, timeLabel, useBackClose, useDaily, useDailyProgress, useNav, useT, useWide, zone };
+export { enablePush, pushOk, BellIcon, DateStrip, dayRangeUTC, addDays, SportSeg, BallIcon, CricketIcon, poss, isGuideQuestion, getMatchesByIds, withLive, getStandings, coachName, whenText, BN_DAYS_SHORT, BN_MONTHS, BadgeGrid, BadgeIcon, CARD_FONT, CARD_W, CalIcon, Crest, DAILY_Q, DAILY_SEC, DEMO, DEMO_QUIZ_Q, DatedRows, EN_MONTHS, FavCtx, FbIcon, FlameIcon, Friends, GameSwitch, HELP_CHIPS, I, League, Leagues, LevelBadges, LevelIcon, Loading, Logo, MailIcon, MatchRow, MoonIcon, PlayIcon, Predict, Profile, QuizIcon, RES, RankBadge, ReplayIcon, S, SearchIcon, ShareIcon, SparkIcon, TargetIcon, Team, TrophyIcon, UserAvatar, UserIcon, UsersIcon, W, answer, badgeOf, clockLogo, compLabel, countdown, dailyCall, dayKey, dayLabel, everyMin, has, ls, lvParse, lvTier, num, ok, ord, pName, rpc, sb, shortName, store, stored, teamName, timeLabel, useBackClose, useDaily, useDailyProgress, useNav, useT, useWide, zone };
