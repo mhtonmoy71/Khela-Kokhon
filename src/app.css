@@ -3433,3 +3433,36 @@ button.lc-tag-potm svg { width: 12px; height: 12px; fill: none; stroke: currentC
 .fb-ok b { font-size: 15.5px; color: var(--green); }
 .fb-ok p { margin: 0; font-size: 13.5px; }
 .kv-link { width: 100%; background: none; border-left: 0; border-right: 0; border-bottom: 0; color: var(--text); text-align: left; cursor: pointer; font: inherit; font-size: 14px; }
+
+/* ── স্কোরকার্ডের জুটি: কে কত রান, ভাগ করা দণ্ডে ── */
+.sc-bh .sc-pt-key { float: right; display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; color: var(--muted); text-transform: none; letter-spacing: 0; }
+.sc-pt-key i { width: 8px; height: 8px; border-radius: 3px; margin-left: 6px; }
+.sc-pt-key i.a, .sc-pt-bar i.a { background: linear-gradient(90deg, #00875a, #19b37d); }
+.sc-pt-key i.b, .sc-pt-bar i.b { background: linear-gradient(90deg, #f0a500, #f6c344); }
+.sc-pt-key i.x, .sc-pt-bar i.x { background: repeating-linear-gradient(135deg, #b8c4bf 0 3px, #d7dfdb 3px 6px); }
+.sc-pt { padding: 10px 16px 12px; border-top: 1px solid var(--line); }
+.sc-pt:first-of-type { border-top: 0; }
+.sc-pt.top { background: linear-gradient(90deg, var(--greenDim), transparent 80%); }
+.sc-pt-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.sc-pt-h em { font-style: normal; margin-left: 6px; padding: 1px 7px; border-radius: 99px; background: var(--greenDim); color: var(--green); font-size: 10.5px; font-weight: 700; }
+.sc-pt-t { display: inline-flex; align-items: baseline; gap: 4px; }
+.sc-pt-t b { font-size: 18px; font-weight: 900; color: var(--text); font-variant-numeric: tabular-nums; }
+.sc-pt-t small { font-size: 11.5px; }
+.sc-pt-who { display: flex; justify-content: space-between; gap: 10px; margin: 4px 0 6px; font-size: 13px; }
+.sc-pt-who > span { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; }
+.sc-pt-who .b { justify-content: flex-end; text-align: right; }
+.sc-pt-who .sc-nm { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 38vw; }
+.sc-pt-who small { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sc-pt-who .a small { color: var(--green); }
+.sc-pt-who .b small { color: #c98a00; }
+.sc-pt-who small i { font-style: normal; font-weight: 500; color: var(--muted); }
+.sc-pt-track { height: 10px; border-radius: 99px; background: var(--card2); overflow: hidden; }
+.sc-pt-bar { display: flex; height: 100%; gap: 2px; border-radius: 99px; overflow: hidden; animation: scPtGrow .7s cubic-bezier(.2,.8,.2,1) both; transform-origin: left; }
+.sc-pt-bar i { display: block; height: 100%; min-width: 3px; flex-basis: 0; }
+.sc-pt-bar i.z { flex-grow: 1; background: var(--line); }
+.sc-pt-pc { display: flex; justify-content: space-between; margin-top: 4px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sc-pt-pc .x { opacity: .85; }
+@keyframes scPtGrow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .sc-pt-bar { animation: none; } }
+[data-theme="dark"] .sc-pt-key i.x, [data-theme="dark"] .sc-pt-bar i.x { background: repeating-linear-gradient(135deg, #4a5752 0 3px, #36413d 3px 6px); }
+[data-theme="dark"] .sc-pt-who .b small { color: #f6c344; }

@@ -211,7 +211,7 @@ export function compute(m, events) {
     if (st) st.retired = false;
     // জুটি
     const pk = [e.bat, e.ns].filter(Boolean).sort().join("|");
-    if (!part || part.key !== pk || part.i !== i) { part = { key: pk, i, a: e.bat, b: e.ns, runs: 0, balls: 0, wkt: inn.wkts + 1 }; inn.parts.push(part); }
+    if (!part || part.key !== pk || part.i !== i) { part = { key: pk, i, a: e.bat, b: e.ns, runs: 0, balls: 0, wkt: inn.wkts + 1, ind: {}, ex: 0 }; inn.parts.push(part); }
 
     const bat = e.r || 0, xr = e.xr || 0;
     const inPP = inn.pp?.ov && inn.legal < inn.pp.ov * S.bpo;
@@ -224,6 +224,9 @@ export function compute(m, events) {
     part.runs += total;
     if (inPP) inn.pp.r += total;
     if (e.x !== "wd") { part.balls++; }
+    // জুটিতে কার কত: ব্যাটের রান ব্যাটারের, বাকিটা অতিরিক্ত
+    if (e.bat && e.x !== "wd") { const me = (part.ind[e.bat] ||= { r: 0, b: 0 }); me.b++; me.r += bat; part.ex += total - bat; }
+    else part.ex += total;
     // ব্যাটার: ব্যাটের রান আর বল (ওয়াইড বাদে সব বলে বল খেলা)
     if (st && e.x !== "wd") {
       st.b++;
