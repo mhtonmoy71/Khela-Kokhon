@@ -3516,3 +3516,17 @@ button.lc-tag-potm svg { width: 12px; height: 12px; fill: none; stroke: currentC
 .mu-key i { display: inline-block; width: 10px; height: 4px; border-radius: 99px; margin-right: 5px; vertical-align: middle; }
 .mu-key i.r { background: #19b37d; }
 .mu-key i.d { background: rgba(120,130,125,.45); }
+
+/* ── কিউআর কোড ── */
+.qr-sheet { display: grid; gap: 12px; padding-bottom: 20px; }
+.qr-h { display: flex; justify-content: space-between; align-items: center; }
+.qr-h b { font-size: 16px; }
+.qr-img { display: grid; place-items: center; }
+.qr-img img { width: min(100%, 340px); aspect-ratio: 4 / 5; border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+.qr-wait { width: min(100%, 340px); aspect-ratio: 4 / 5; border-radius: 16px; background: var(--card2); animation: pulse 1.2s ease-in-out infinite alternate; }
+.qr-act { display: flex; gap: 8px; }
+.qr-act .btn { flex: 1; }
+.qr-warn { margin: 0; text-align: center; }
+.lc-adm-qr { margin-top: 8px; }
+.lc-join-ok { display: block; font-size: 17px; color: var(--green); margin-bottom: 6px; }
+.lc-hero-qr { right: 60px !important; }
