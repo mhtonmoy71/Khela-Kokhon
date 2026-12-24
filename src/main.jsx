@@ -109,10 +109,13 @@ class Guard extends React.Component {
 // লাইভ স্ট্রিমের স্কোর ওভারলে: অ্যাপের হেডার/ন্যাভ ছাড়া শুধু স্কোর বার
 const OV = location.pathname.match(/^\/local\/m\/([^/]+)\/overlay\/?$/);
 const Overlay = OV ? React.lazy(() => import("./LocalOverlay.jsx")) : null;
+// নিলামের পাবলিক পর্দা (ফেসবুক লাইভ/প্রজেক্টর)
+const AL = location.pathname.match(/^\/local\/t\/([^/]+)\/auction\/live\/?$/);
+const AuctionLive = AL ? React.lazy(() => import("./AuctionLive.jsx")) : null;
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <Guard>
-      {OV ? <React.Suspense fallback={null}><Overlay id={OV[1]} /></React.Suspense> : <App />}
+      {OV ? <React.Suspense fallback={null}><Overlay id={OV[1]} /></React.Suspense> : AL ? <React.Suspense fallback={null}><AuctionLive tid={AL[1]} /></React.Suspense> : <App />}
     </Guard>
   </React.StrictMode>
 );

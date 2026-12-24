@@ -75,6 +75,7 @@ const relocal = (x, nameKeyed) => {
   for (const k of ["name", "venue", "place"]) if (o[k + "_bn"]) o[k] = bn ? o[k + "_bn"] : o[k + "_en"] || o[k];
   return o;
 };
+export const stick = (k, v) => STICK.set(k, v);
 export function useStick(key, init) {
   const k = key;
   const [v, setV] = useState(() => (STICK.has(k) ? relocal(STICK.get(k), /names/.test(k)) : init));
@@ -322,6 +323,7 @@ export function LocalPage({ user, goProfile, toast }) {
   else if (k === "m" && id && sub === "start") page = <StartMatch key={id} id={id} {...P} />;
   else if (k === "m" && id) page = <MatchView key={id} id={id} {...P} />;
   else if (k === "join" && id) page = <JoinInvite key={id} token={id} {...P} />;
+  else if (k === "paddle" && id) page = <JoinPaddle key={id} token={id} {...P} />;
   else if (k === "new") page = <NewMatch {...P} />;
   else if (k === "t" && id) page = <TourPage key={id} id={id} {...P} />;
   else if (k === "team" && id) page = <TeamPage key={id} id={id} {...P} />;
@@ -743,6 +745,29 @@ function HighlightSheet({ m, st, nm, balls, toast, onClose }) {
         <button className="btn block" disabled={!cards} onClick={shareAll}>{L("সব একসাথে শেয়ার", "Share all")}</button>
       </div>
     </div>
+  );
+}
+
+// ── নিলামের পেডল: /local/paddle/<টোকেন> → সেই দলের অনুমোদিত বিডার ──
+function JoinPaddle({ token, user, goProfile }) {
+  const { L } = useL();
+  const [st, setSt] = useState(null);
+  useEffect(() => { if (user) lc.rpc("lc_auction_join", { p_token: token }).then(setSt).catch(() => setSt({ error: "x" })); }, [user?.id, token]);
+  useEffect(() => {
+    if (!st?.ok) return;
+    stick("t:tab:" + st.tournament, "auction");
+    const k = setTimeout(() => lgo(`/local/t/${st.tournament}`, true), 1400);
+    return () => clearTimeout(k);
+  }, [st]);
+  if (!user) return <><Back /><div className="sec"><NeedLogin goProfile={goProfile} text={L("দলের হয়ে নিলামে ডাক দিতে আগে লগইন করুন। তারপর আবার কিউআর স্ক্যান করুন বা এই পাতায় ফিরুন।", "Log in first to bid for your team, then scan the QR again.")} /></div></>;
+  if (!st) return <Loading />;
+  return (
+    <><Back /><div className="sec"><div className="card empty">
+      {st.ok ? <><b className="lc-join-ok">{L("আপনি এখন দলের বিডার", "You're now a team bidder")}</b><p className="muted">{L("নিলামের পাতা খুলছে…", "Opening the auction…")}</p></>
+        : st.error === "expired" ? L("এই পেডলের মেয়াদ শেষ। হোস্টের কাছে নতুন কিউআর চেয়ে নিন।", "This paddle has expired. Ask the host for a new QR.")
+        : st.error === "invalid" ? L("পেডলটি ঠিক নেই। হোস্টের কাছে নতুন কিউআর চেয়ে নিন।", "Invalid paddle. Ask the host for a new QR.")
+        : L("যুক্ত করা গেল না। নিলামের ডেটাবেস হালনাগাদ হয়েছে কি না হোস্টকে জিজ্ঞেস করুন।", "Couldn't join. Try again later.")}
+    </div></div></>
   );
 }
 
@@ -2564,7 +2589,7 @@ function TourPage({ id, user, toast }) {
       )}
       {tab === "honours" && <Honours seasons={seasons.length ? seasons : [t]} />}
       {tab === "seasons" && seasons.length > 1 && <Suspense fallback={<Loading />}><SeasonCompare seasons={seasons} /></Suspense>}
-      {tab === "auction" && !allMode && <div className="sec"><Suspense fallback={<Loading />}><Auction t={t} teams={teams || []} can={can} user={user} toast={toast} /></Suspense></div>}
+      {tab === "auction" && !allMode && <div className="sec"><Suspense fallback={<Loading />}><Auction t={t} can={can} user={user} toast={toast} /></Suspense></div>}
       {tab === "teams" && (
         <div className="sec">
           {teams === null ? <Loading /> : (
