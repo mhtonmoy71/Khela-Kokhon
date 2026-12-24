@@ -37,6 +37,7 @@ const ScorePage = lazyRetry(() => import("./LocalScore.jsx").then((m) => ({ defa
 const StartMatch = lazyRetry(() => import("./LocalScore.jsx").then((m) => ({ default: m.StartMatch })));
 const ComparePage = lazyRetry(() => import("./Compare.jsx"));
 const SeasonCompare = lazyRetry(() => import("./Compare.jsx").then((m) => ({ default: m.SeasonCompare })));
+const Auction = lazyRetry(() => import("./Auction.jsx"));
 
 // অ্যাপের ভেতরে পাতা বদল (App.jsx-এর popstate ঠিকানা দেখে পাতা বসায়)
 export const lgo = (path, replace) => {
@@ -2382,6 +2383,8 @@ function TourPage({ id, user, toast }) {
   const { L, N, lang } = useL();
   const [t, setT] = useStick("t:" + id, null);
   const [tqr, setTqr] = useState(false);
+  const [auc, setAuc] = useState(null);
+  useEffect(() => { sb.from("lc_auctions").select("id,status").eq("tournament_id", id).maybeSingle().then(({ data }) => setAuc(data || null), () => {}); }, [id]);
   const [teams, setTeams] = useStick("t:teams:" + id, null);
   const [ms, setMs] = useStick("t:ms:" + id, null);
   const [balls, setBalls] = useStick("t:balls:" + id, null);
@@ -2508,7 +2511,7 @@ function TourPage({ id, user, toast }) {
       {edOpen && teams && <ScheduleEditor t={t} teams={teams} ms={ms || []} onClose={() => setEdOpen(false)} onDone={() => { setEdOpen(false); load(); }} toast={toast} />}
       {fmtOpen && teams && <FormatSheet t={t} teams={teams} ms={ms || []} onClose={() => setFmtOpen(false)} onDone={() => { setFmtOpen(false); load(); }} toast={toast} />}
       <div className="mp-tabs afp-tabs" role="tablist">
-        {[["matches", L("ম্যাচ", "Matches")], !allMode && fmt?.type !== "ko" && ["table", fmt?.type === "groups" ? L("গ্রুপ", "Groups") : L("টেবিল", "Table")], !allMode && hasKo && ["ko", L("নকআউট", "Knockout")], (hasDone || seasons.length > 1 || allMode) && ["stats", L("পরিসংখ্যান", "Stats")], !allMode && ["teams", L("দল", "Teams")], (hasDone || seasons.length > 1 || allMode) && ["honours", L("রোল অব অনার", "Roll of honour")], seasons.length > 1 && ["seasons", L("মৌসুম তুলনা", "Seasons")]].filter(Boolean).map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}
+        {[["matches", L("ম্যাচ", "Matches")], !allMode && fmt?.type !== "ko" && ["table", fmt?.type === "groups" ? L("গ্রুপ", "Groups") : L("টেবিল", "Table")], !allMode && hasKo && ["ko", L("নকআউট", "Knockout")], (hasDone || seasons.length > 1 || allMode) && ["stats", L("পরিসংখ্যান", "Stats")], !allMode && ["teams", L("দল", "Teams")], (hasDone || seasons.length > 1 || allMode) && ["honours", L("রোল অব অনার", "Roll of honour")], seasons.length > 1 && ["seasons", L("মৌসুম তুলনা", "Seasons")], !allMode && (can || auc) && ["auction", L("নিলাম", "Auction")]].filter(Boolean).map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}
       </div>
       {!hasDone && seasons.length <= 1 && !allMode && ms && (tab === "stats" || tab === "honours") && <TabReset set={setTab} />}
       {tab === "matches" && (
@@ -2561,6 +2564,7 @@ function TourPage({ id, user, toast }) {
       )}
       {tab === "honours" && <Honours seasons={seasons.length ? seasons : [t]} />}
       {tab === "seasons" && seasons.length > 1 && <Suspense fallback={<Loading />}><SeasonCompare seasons={seasons} /></Suspense>}
+      {tab === "auction" && !allMode && <div className="sec"><Suspense fallback={<Loading />}><Auction t={t} teams={teams || []} can={can} user={user} toast={toast} /></Suspense></div>}
       {tab === "teams" && (
         <div className="sec">
           {teams === null ? <Loading /> : (
