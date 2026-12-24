@@ -1562,14 +1562,40 @@ export function Scorecard({ m, st, nm }) {
 
         {parts.length > 0 && (
           <div className="sc-block">
-            <div className="sc-bh">{L("জুটি", "Partnerships")}</div>
-            {parts.map((p, i) => (
-              <div key={i} className="sc-part">
-                <span className="sc-part-n">{nm(p.a)} <i>·</i> {nm(p.b)}</span>
-                <span className="sc-part-v"><b>{N(p.runs)}</b><small>{L(`${N(p.balls)} বল`, `${p.balls} b`)}</small></span>
-                <span className="sc-part-bar"><i style={{ width: `${(p.runs * 100) / maxPart}%` }} /></span>
-              </div>
-            ))}
+            <div className="sc-bh">{L("জুটি", "Partnerships")}<span className="sc-pt-key"><i className="a" />{L("প্রথম ব্যাটার", "Batter 1")}<i className="b" />{L("দ্বিতীয় ব্যাটার", "Batter 2")}<i className="x" />{L("অতিরিক্ত", "Extras")}</span></div>
+            {parts.map((p, i) => {
+              const ra = p.ind?.[p.a] || { r: 0, b: 0 }, rb = p.ind?.[p.b] || { r: 0, b: 0 }, ex = p.ex || 0;
+              const tot = Math.max(1, p.runs), unb = i === parts.length - 1 && inn.wkts < p.wkt;
+              const ord = L(["১ম", "২য়", "৩য়", "৪র্থ", "৫ম", "৬ষ্ঠ", "৭ম", "৮ম", "৯ম", "১০ম"][p.wkt - 1] || `${N(p.wkt)}তম`, `${p.wkt}${["st", "nd", "rd"][((p.wkt + 90) % 100 - 10) % 10 - 1] || "th"}`);
+              return (
+                <div key={i} className={"sc-pt" + (p.runs === maxPart && p.runs > 0 ? " top" : "")}>
+                  <div className="sc-pt-h">
+                    <span>{L(`${ord} উইকেট`, `${ord} wicket`)}{unb && <em>{L("অবিচ্ছিন্ন", "unbeaten")}</em>}</span>
+                    <span className="sc-pt-t"><b>{N(p.runs)}</b><small>{L(`${N(p.balls)} বল`, `${p.balls} b`)}</small></span>
+                  </div>
+                  {p.ind ? (
+                    <>
+                      <div className="sc-pt-who">
+                        <span className="a"><button className="sc-nm" onClick={() => lgo(`/local/p/${p.a}`)}>{nm(p.a)}</button><small>{N(ra.r)} <i>({N(ra.b)})</i></small></span>
+                        {p.b && <span className="b"><small>{N(rb.r)} <i>({N(rb.b)})</i></small><button className="sc-nm" onClick={() => lgo(`/local/p/${p.b}`)}>{nm(p.b)}</button></span>}
+                      </div>
+                      <div className="sc-pt-track"><span className="sc-pt-bar" style={{ width: `${Math.max(6, (p.runs * 100) / maxPart)}%` }}>
+                        {ra.r > 0 && <i className="a" style={{ flexGrow: ra.r }} title={`${nm(p.a)} ${ra.r}`} />}
+                        {ex > 0 && <i className="x" style={{ flexGrow: ex }} title={L(`অতিরিক্ত ${N(ex)}`, `Extras ${ex}`)} />}
+                        {rb.r > 0 && <i className="b" style={{ flexGrow: rb.r }} title={`${nm(p.b)} ${rb.r}`} />}
+                        {!p.runs && <i className="z" />}
+                      </span></div>
+                      {p.runs > 0 && <div className="sc-pt-pc"><span>{N(Math.round((ra.r * 100) / tot))}%</span>{ex > 0 && <span className="x">{L(`অতিরিক্ত ${N(ex)}`, `extras ${ex}`)}</span>}<span>{N(Math.round((rb.r * 100) / tot))}%</span></div>}
+                    </>
+                  ) : (
+                    <>
+                      <div className="sc-pt-who"><span className="a">{nm(p.a)}</span>{p.b && <span className="b">{nm(p.b)}</span>}</div>
+                      <div className="sc-pt-track"><span className="sc-pt-bar" style={{ width: `${Math.max(6, (p.runs * 100) / maxPart)}%` }}><i className="a" style={{ flexGrow: 1 }} /></span></div>
+                    </>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
