@@ -1,280 +1,374 @@
 // ═══════════════════════════════════════════════════════════════
-//  খেলোয়াড় নিলাম: টুর্নামেন্টের অ্যাডমিন চালান, দলের অ্যাডমিনরা নিজের ফোন থেকে ডাক দিতে পারেন,
-//  দর্শকেরা লাইভ দেখেন। বিক্রি হলেই খেলোয়াড় সেই দলের স্কোয়াডে।
-//  সব লেখা সার্ভারের ফাংশন দিয়ে (supabase/lc_auction.sql), এখানে শুধু দেখানো আর বোতাম
+//  খেলোয়াড় নিলাম (অ্যাপের ভেতরে), তিন রকম দেখা:
+//  • হোস্ট (টুর্নামেন্ট অ্যাডমিন): পুরো কনসোল। খেলোয়াড় তোলা, দলের হয়ে ডাক, গোয়িং ওয়ান্স/টোয়াইস, বিক্রি,
+//    দলের বিডারদের পেডল লিংক, খেলোয়াড়ের তালিকা আর সেট, পাবলিক পর্দার লিংক
+//  • দলের অনুমোদিত বিডার: নিজের দলের পেডল। বড় একটা ডাকের বোতাম, বাজেট, দলের খেলোয়াড়
+//  • দর্শক: পাবলিক পর্দার লিংক আর সংক্ষেপ
+//  সব লেখা সার্ভারের ফাংশন দিয়ে (supabase/lc_auction.sql, lc_auction_v2.sql)
 // ═══════════════════════════════════════════════════════════════
-import { useEffect, useMemo, useRef, useState } from "react";
-import { sb } from "./App.jsx";
-import { useL, lc, Pic, PersonPicker, nameMap, lgo } from "./Local.jsx";
+import { useEffect, useMemo, useState } from "react";
+import { useL, lc, Pic, PersonPicker, lgo } from "./Local.jsx";
+import { QrSheet } from "./Qr.jsx";
+import { useAuctionData, maxBid, nextBid, stepAt, aucMissing } from "./auctionData.js";
 
-const missing = (e) => /lc_auction|relation|function .* does not exist|schema cache/i.test(String(e?.message || e));
 const ERR = {
   forbidden: ["এটা করার অনুমতি নেই", "Not allowed"], budget: ["বাজেটে কুলাবে না", "Not enough budget"], leading: ["এই দলই এখন এগিয়ে", "Already the highest bid"],
-  stale: ["এর মধ্যেই অন্য ডাক এসেছে, আবার দেখুন", "Someone bid first, try again"], full: ["দলের খেলোয়াড় পূর্ণ", "Squad is full"], idle: ["এখন কোনো খেলোয়াড় তোলা নেই", "No player up"],
-  busy: ["আগের খেলোয়াড়ের ফয়সালা আগে করুন", "Settle the current player first"], empty: ["তালিকায় আর কেউ নেই", "No players left"], low: ["দাম বর্তমান ডাকের চেয়ে কম", "Bid too low"],
-  team: ["দলটি এই টুর্নামেন্টে নেই", "Team not in this tournament"], current: ["এখন যিনি নিলামে তাঁকে সরানো যাবে না", "Can't remove the player on the block"],
+  stale: ["এর মধ্যেই অন্য ডাক এসেছে, আবার চাপুন", "Someone bid first, tap again"], full: ["দলের খেলোয়াড় পূর্ণ", "Squad is full"], idle: ["এখন কোনো খেলোয়াড় তোলা নেই", "No player up"],
+  busy: ["আগের খেলোয়াড়ের ফয়সালা আগে করুন", "Settle the current player first"], empty: ["তালিকায় আর কেউ নেই", "No players left"], low: ["দাম পরের ডাকের চেয়ে কম", "Bid too low"],
+  team: ["দলটি এই টুর্নামেন্টে নেই", "Team not in this tournament"], current: ["এখন যিনি নিলামে তাঁকে সরানো যাবে না", "Can't remove the player on the block"], bad: ["সংখ্যাগুলো ঠিক নেই", "Check the numbers"],
 };
 
-export default function Auction({ t, teams, can, user, toast, goProfile }) {
-  const { L, N } = useL();
-  const [a, setA] = useState(undefined);          // undefined = আসছে, null = নেই, false = SQL চালানো হয়নি
-  const [pl, setPl] = useState([]);
-  const [bids, setBids] = useState([]);
-  const [names, setNames] = useState({});
-  const [mine, setMine] = useState([]);          // যেসব দলের হয়ে আমি ডাক দিতে পারি (দলের অ্যাডমিন)
+export default function Auction({ t, can, user, toast }) {
+  const { L, N, lang } = useL();
+  const D = useAuctionData(t.id, lang);
+  const { a, teams, pl, bids, bidders } = D;
   const [busy, setBusy] = useState(false);
-  const [flash, setFlash] = useState(null);      // বিক্রির ঘোষণা
-  const [tab, setTab] = useState("pool");
-  const [open, setOpen] = useState(null);        // কোন দলের তালিকা খোলা
   const [edit, setEdit] = useState(false);
-  const rev = useRef(-1), lastCur = useRef(null);
-  const T = useMemo(() => Object.fromEntries((teams || []).map((x) => [x.team.id, x.team])), [teams]);
+  const [qr, setQr] = useState(null);
+  const T = useMemo(() => Object.fromEntries(teams.map((x) => [x.id, x])), [teams]);
   const M = (n) => `৳${N(Number(n || 0).toLocaleString("en-IN"))}`;
-  const fail = (r) => toast(r?.error ? L(...(ERR[r.error] || ["হলো না, আবার চেষ্টা করুন", "Failed, try again"])) + (r.error === "budget" && r.left != null ? ` (${L("বাকি", "left")} ${M(r.left)})` : "") : L("হলো না, আবার চেষ্টা করুন", "Failed, try again"), 3000);
-
-  async function load(force) {
-    const { data, error } = await sb.from("lc_auctions").select("*").eq("tournament_id", t.id).maybeSingle();
-    if (error) { setA(missing(error) ? false : null); return; }
-    if (!data) { setA(null); return; }
-    if (!force && data.rev === rev.current) return;
-    rev.current = data.rev;
-    const [p, b] = await Promise.all([
-      sb.from("lc_auction_players").select("player_id,base,role,status,team_id,price,sold_at,ord,player:lc_players(id,name,name_bn,user_id,created_by)").eq("auction_id", data.id).order("ord"),
-      sb.from("lc_auction_bids").select("id,player_id,team_id,bid,created_at").eq("auction_id", data.id).order("id", { ascending: false }).limit(12),
-    ]);
-    const list = p.data || [];
-    setNames(nameMap(list.map((x) => x.player).filter(Boolean)));
-    // হাতুড়ি পড়লে ঘোষণা
-    const prev = lastCur.current;
-    if (prev && data.cur_player !== prev) {
-      const x = list.find((y) => y.player_id === prev);
-      if (x?.status === "sold") setFlash({ id: prev, team: x.team_id, price: x.price, at: Date.now() });
-      else if (x?.status === "unsold") setFlash({ id: prev, unsold: true, at: Date.now() });
-    }
-    lastCur.current = data.cur_player;
-    setPl(list); setBids(b.data || []); setA(data);
-  }
-  useEffect(() => { load(true); }, [t.id]);
-  // লাইভ চলাকালে ঘন ঘন দেখা
-  useEffect(() => {
-    if (!a) return;
-    const ms = a.status === "live" ? 2000 : 15000;
-    const iv = setInterval(() => !document.hidden && load(), ms);
-    return () => clearInterval(iv);
-  }, [a?.id, a?.status]);
-  useEffect(() => { if (!flash) return; const k = setTimeout(() => setFlash(null), 4200); return () => clearTimeout(k); }, [flash?.at]);
-  useEffect(() => {
-    if (!user || can || !teams?.length) { setMine([]); return; }
-    Promise.all(teams.map((x) => lc.can("team", x.team.id, "admin").then((ok) => (ok ? x.team.id : null)))).then((r) => setMine(r.filter(Boolean)));
-  }, [user?.id, can, teams?.length]);
-
+  const fail = (r) => toast(r?.error ? L(...(ERR[r.error] || ["হলো না, আবার চেষ্টা করুন", "Failed, try again"])) + (r.error === "budget" && r.left != null ? ` (${L("সর্বোচ্চ", "max")} ${M(r.left)})` : "") : L("হলো না, আবার চেষ্টা করুন", "Failed, try again"), 3000);
   async function call(fn, args, ok) {
     setBusy(true);
     try {
       const r = await lc.rpc(fn, args);
-      if (r?.ok) { ok?.(r); await load(true); } else fail(r);
+      if (r?.ok) { ok?.(r); await D.reload(); } else fail(r);
       return r;
-    } catch (e) { toast(missing(e) ? L("নিলামের ডেটাবেস এখনও চালু হয়নি", "Auction database not set up yet") : L("হলো না, আবার চেষ্টা করুন", "Failed, try again"), 3000); }
+    } catch (e) { toast(aucMissing(e) ? L("নিলামের নতুন ডেটাবেস (lc_auction_v2.sql) এখনও চালানো হয়নি", "Run lc_auction_v2.sql first") : L("হলো না, আবার চেষ্টা করুন", "Failed, try again"), 3500); }
     finally { setBusy(false); }
   }
+  const liveUrl = `${location.origin}/local/t/${t.id}/auction/live`;
 
   if (a === undefined) return <div className="card empty">{L("আসছে…", "Loading…")}</div>;
   if (a === false) return <div className="card empty">{L("নিলাম শিগগির চালু হবে", "Auctions are coming soon")}</div>;
   if (a === null) {
     if (!can) return <div className="card empty">{L("এই টুর্নামেন্টে এখনও নিলাম খোলা হয়নি", "No auction for this tournament yet")}</div>;
-    return <Setup L={L} onSave={(v) => call("lc_auction_setup", { p_tour: t.id, ...v })} busy={busy} intro />;
+    return <Setup L={L} busy={busy} intro onSave={(v) => call("lc_auction_setup", { p_tour: t.id, ...v })} />;
   }
 
-  const nm = (id) => names[id] || "…";
-  const spent = (tid) => pl.filter((x) => x.team_id === tid && x.status === "sold").reduce((s, x) => s + (x.price || 0), 0);
-  const count = (tid) => pl.filter((x) => x.team_id === tid && x.status === "sold").length;
+  const myTeam = user && bidders.find((b) => b.user_id === user.id)?.team_id;
   const cur = a.cur_player ? pl.find((x) => x.player_id === a.cur_player) : null;
-  const next = (tid) => (a.cur_team ? a.cur_bid + a.step : a.cur_bid);
-  const bidders = can ? (teams || []).map((x) => x.team.id) : mine;
+  const share = (
+    <div className="card auc-screen">
+      <div className="auc-screen-t"><b>{L("পাবলিক পর্দা", "Public screen")}</b><small className="muted">{L("ফেসবুক লাইভ, প্রজেক্টর বা টিভিতে দেখানোর জন্য। শব্দসহ, নিজে থেকেই বদলায়।", "For Facebook Live, a projector or TV. With sound, updates live.")}</small></div>
+      <div className="auc-screen-b">
+        <a className="btn" href={liveUrl} target="_blank" rel="noopener">{L("পর্দা খুলুন", "Open screen")}</a>
+        <button className="btn ghost" onClick={() => navigator.clipboard?.writeText(liveUrl).then(() => toast(L("লিংক কপি হয়েছে", "Link copied")))}>{L("লিংক কপি", "Copy link")}</button>
+        <button className="btn ghost" onClick={() => setQr({ url: liveUrl, title: t.name, note: L("স্ক্যান করে নিলাম লাইভ দেখুন", "Scan to watch the auction live") })}>{L("কিউআর", "QR")}</button>
+      </div>
+    </div>
+  );
+  const qrSheet = qr && <QrSheet bn={lang === "bn"} toast={toast} onClose={() => setQr(null)} url={qr.url} title={qr.title} sub={qr.sub} note={qr.note} extra={qr.extra} file="auction-qr.png" />;
+
+  // ── দলের বিডার: পেডল ──
+  if (!can && myTeam) return <>{qrSheet}<Paddle {...{ a, pl, bids, T, team: T[myTeam], cur, busy, call, L, N, M, liveUrl, user, toast }} /></>;
+
+  // ── দর্শক ──
+  if (!can) {
+    const sold = pl.filter((x) => x.status === "sold").sort((x, y) => (y.price || 0) - (x.price || 0));
+    return (
+      <div className="auc">
+        {qrSheet}{share}
+        {cur && <Stage {...{ a, cur, T, bids, L, M }} />}
+        <Purses {...{ a, pl, teams, L, N, M }} />
+        {sold.length > 0 && <><h2 className="lc-ts-h">{L("বিক্রি হয়েছেন", "Sold")}</h2><div className="card auc-list">{sold.map((x) => <Row key={x.player_id} x={x} T={T} M={M} />)}</div></>}
+        {user && <p className="muted lc-note">{L("আপনি কোনো দলের হয়ে ডাক দেবেন? হোস্টের কাছ থেকে আপনার দলের পেডল লিংক বা কিউআর চেয়ে নিন।", "Bidding for a team? Ask the host for your team's paddle link or QR.")}</p>}
+      </div>
+    );
+  }
+
+  // ── হোস্টের কনসোল ──
   const groups = { pool: pl.filter((x) => x.status === "pool"), sold: pl.filter((x) => x.status === "sold"), unsold: pl.filter((x) => x.status === "unsold") };
-  const top = [...groups.sold].sort((x, y) => (y.price || 0) - (x.price || 0))[0];
-  const exclude = pl.map((x) => x.player?.user_id).filter(Boolean);
-
-  const addIds = (ids) => call("lc_auction_add", { p_a: a.id, p_players: ids }, (r) => toast(L(`${N(r.added)} জন যোগ হয়েছে`, `${r.added} added`)));
-  async function addName(n) {
-    const parts = n.split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
-    if (!parts.length) return;
-    try { const made = []; for (const p of parts) made.push((await lc.newPlayer(p)).id); await addIds(made); }
-    catch { toast(L("যোগ করা গেল না", "Couldn't add"), 3000); }
-  }
-  async function addUser(x) {
-    try { const p = await lc.rpc("lc_player_for_user", { p_user: x.user_id }); await addIds([p.id]); } catch { toast(L("যোগ করা গেল না", "Couldn't add"), 3000); }
-  }
-
+  const sets = [...new Set(pl.filter((x) => x.status !== "sold" && x.grp).map((x) => x.grp))];
+  const paddle = async (tid) => {
+    const r = await call("lc_auction_paddle", { p_a: a.id, p_team: tid });
+    if (r?.ok) setQr({ url: `${location.origin}/local/paddle/${r.token}`, title: L(`${T[tid]?.name}: বিডারের পেডল`, `${T[tid]?.name}: bidder paddle`), sub: t.name,
+      note: L("স্ক্যান করে লগইন করলেই এই দলের বিডার · ৭ দিন", "Scan and log in to bid for this team · 7 days"),
+      extra: <p className="muted lc-note qr-warn">{L("শুধু এই দলের প্রতিনিধিকে দেখান বা পাঠান।", "Only share with this team's representative.")}</p> });
+  };
   return (
     <div className="auc">
-      {/* নিয়ম আর অবস্থা */}
+      {qrSheet}
       <div className="auc-top">
         <span className={"auc-st " + a.status}>{a.status === "live" ? L("লাইভ", "LIVE") : a.status === "done" ? L("শেষ", "Finished") : L("প্রস্তুতি", "Setting up")}</span>
-        <small className="muted">{[L(`বাজেট ${M(a.budget)}`, `Budget ${M(a.budget)}`), L(`ভিত্তি ${M(a.base)}`, `Base ${M(a.base)}`), L(`ধাপ ${M(a.step)}`, `Step ${M(a.step)}`), a.max_players ? L(`দলপ্রতি সর্বোচ্চ ${N(a.max_players)} জন`, `Max ${a.max_players}/team`) : null].filter(Boolean).join(" · ")}</small>
-        {can && <button className="link" onClick={() => setEdit((x) => !x)}>{L("নিয়ম", "Rules")}</button>}
+        <small className="muted">{[L(`বাজেট ${M(a.budget)}`, `Budget ${M(a.budget)}`), L(`ভিত্তি ${M(a.base)}`, `Base ${M(a.base)}`), L(`ধাপ ${M(a.step)}`, `Step ${M(a.step)}`),
+          a.min_players ? L(`দলপ্রতি কমপক্ষে ${N(a.min_players)}`, `Min ${a.min_players}`) : null, a.max_players ? L(`সর্বোচ্চ ${N(a.max_players)}`, `Max ${a.max_players}`) : null,
+          a.timer ? L(`টাইমার ${N(a.timer)} সে.`, `Timer ${a.timer}s`) : null].filter(Boolean).join(" · ")}</small>
+        <button className="link" onClick={() => setEdit((x) => !x)}>{L("নিয়ম", "Rules")}</button>
       </div>
-      {edit && can && <Setup L={L} a={a} busy={busy} onSave={(v) => call("lc_auction_setup", { p_tour: t.id, ...v }, () => setEdit(false))} />}
+      {edit && <Setup L={L} a={a} busy={busy} onSave={(v) => call("lc_auction_setup", { p_tour: t.id, ...v }, () => setEdit(false))} />}
+      {share}
 
       {/* মঞ্চ */}
-      <div className={"card auc-stage" + (cur ? " on" : "") + (flash ? (flash.unsold ? " unsold" : " sold") : "")}>
-        {flash ? (
-          <div className="auc-flash" key={flash.at}>
-            <Pic kind="player" id={flash.id} name={nm(flash.id)} size={84} />
-            <b>{nm(flash.id)}</b>
-            {flash.unsold ? <span className="auc-flash-l">{L("অবিক্রীত", "UNSOLD")}</span>
-              : <><span className="auc-flash-l">{L("বিক্রি!", "SOLD!")}</span><span className="auc-flash-t"><Pic kind="team" id={flash.team} name={T[flash.team]?.name} size={26} />{T[flash.team]?.name} · {M(flash.price)}</span></>}
+      {cur ? (
+        <div className="card auc-console">
+          <Stage {...{ a, cur, T, bids, L, M }} />
+          <div className="auc-sub">{L("দলের হয়ে ডাক দিন", "Bid for a team")}</div>
+          <div className="auc-bidders">
+            {teams.map((tm) => {
+              const m = maxBid(a, pl, tm.id), nb = nextBid(a), lead = a.cur_team === tm.id, full = a.max_players && m.count >= a.max_players;
+              return (
+                <button key={tm.id} className={"auc-bb" + (lead ? " lead" : "")} style={{ "--c": tm.color }} disabled={busy || lead || nb > m.max || full || a.status === "done"}
+                  onClick={() => call("lc_auction_bid", { p_a: a.id, p_team: tm.id, p_rev: a.rev })}>
+                  <Pic kind="team" id={tm.id} name={tm.name} size={28} />
+                  <span><b>{tm.short || tm.name}</b><small>{lead ? L("এগিয়ে", "Leading") : full ? L("পূর্ণ", "Full") : nb > m.max ? L("বাজেট নেই", "No budget") : M(nb)}</small></span>
+                </button>
+              );
+            })}
           </div>
-        ) : cur ? (
-          <>
-            <div className="auc-who">
-              <Pic kind="player" id={cur.player_id} name={nm(cur.player_id)} size={88} />
-              <div>
-                <small className="muted">{L("এখন নিলামে", "On the block")}</small>
-                <button className="auc-name" onClick={() => lgo(`/local/p/${cur.player_id}`)}>{nm(cur.player_id)}</button>
-                <small className="muted">{[cur.role, L(`ভিত্তিমূল্য ${M(cur.base ?? a.base)}`, `Base ${M(cur.base ?? a.base)}`)].filter(Boolean).join(" · ")}</small>
-              </div>
-            </div>
-            <div className="auc-bid" key={a.cur_bid + ":" + a.cur_team}>
-              <b>{M(a.cur_bid)}</b>
-              {a.cur_team ? <span className="auc-lead"><Pic kind="team" id={a.cur_team} name={T[a.cur_team]?.name} size={24} />{T[a.cur_team]?.name}</span>
-                : <span className="muted">{L("এখনও কেউ ডাকেনি", "No bids yet")}</span>}
-            </div>
-            {bidders.length > 0 && a.status !== "done" && (
-              <div className="auc-bidders">
-                {bidders.map((tid) => {
-                  const left = a.budget - spent(tid), nb = next(tid);
-                  const full = a.max_players && count(tid) >= a.max_players;
-                  const lead = a.cur_team === tid;
-                  return (
-                    <button key={tid} className={"auc-bb" + (lead ? " lead" : "")} disabled={busy || lead || nb > left || full}
-                      onClick={() => call("lc_auction_bid", { p_a: a.id, p_team: tid, p_rev: a.rev })}>
-                      <Pic kind="team" id={tid} name={T[tid]?.name} size={28} />
-                      <span><b>{T[tid]?.short || T[tid]?.name}</b><small>{lead ? L("এগিয়ে", "Leading") : full ? L("পূর্ণ", "Full") : nb > left ? L("বাজেট নেই", "No budget") : M(nb)}</small></span>
-                    </button>
-                  );
-                })}
+          <div className="auc-calls">
+            <button className={"btn ghost" + (a.call === 1 ? " on" : "")} disabled={busy || !a.cur_team} onClick={() => call("lc_auction_call", { p_a: a.id, p_call: a.call === 1 ? 0 : 1 })}>{L("গোয়িং ওয়ান্স", "Going once")}</button>
+            <button className={"btn ghost" + (a.call === 2 ? " on" : "")} disabled={busy || !a.cur_team} onClick={() => call("lc_auction_call", { p_a: a.id, p_call: a.call === 2 ? 0 : 2 })}>{L("গোয়িং টোয়াইস", "Going twice")}</button>
+          </div>
+          <div className="auc-ham">
+            <button className={"btn" + (a.cur_team ? " gold" : "")} disabled={busy} onClick={() => call("lc_auction_hammer", { p_a: a.id })}>{a.cur_team ? L(`সোল্ড: ${T[a.cur_team]?.short || T[a.cur_team]?.name}, ${M(a.cur_bid)}`, `SOLD to ${T[a.cur_team]?.short || T[a.cur_team]?.name}`) : L("অবিক্রীত", "Unsold")}</button>
+            <button className="btn ghost" disabled={busy} onClick={() => confirm(L("এই খেলোয়াড়কে নিলাম থেকে ফিরিয়ে নেবেন? ডাক বাতিল হবে।", "Withdraw this player? Bids are cancelled.")) && call("lc_auction_undo", { p_a: a.id })}>{L("ফিরিয়ে নিন", "Withdraw")}</button>
+          </div>
+        </div>
+      ) : (
+        <div className="card auc-console auc-idle">
+          {a.status === "done" ? <b>{L("নিলাম শেষ", "Auction finished")}</b> : <>
+            <b>{groups.pool.length || groups.unsold.length ? L("পরের খেলোয়াড় তুলুন", "Bring up the next player") : L("তালিকায় খেলোয়াড় যোগ করুন", "Add players to the pool")}</b>
+            {(groups.pool.length > 0 || groups.unsold.length > 0) && (
+              <div className="auc-nexts">
+                <button className="btn" disabled={busy} onClick={() => call("lc_auction_next", { p_a: a.id })}>{L("পরের জন (ক্রমে)", "Next in order")}</button>
+                {sets.map((g) => <button key={g} className="btn ghost" disabled={busy} onClick={() => call("lc_auction_next", { p_a: a.id, p_grp: g })}>{g}</button>)}
               </div>
             )}
-            {can && (
-              <div className="auc-ham">
-                <button className="btn" disabled={busy} onClick={() => call("lc_auction_hammer", { p_a: a.id })}>{a.cur_team ? L(`বিক্রি: ${T[a.cur_team]?.short || T[a.cur_team]?.name}, ${M(a.cur_bid)}`, `Sold to ${T[a.cur_team]?.short || T[a.cur_team]?.name}`) : L("অবিক্রীত", "Unsold")}</button>
-                <button className="btn ghost" disabled={busy} onClick={() => call("lc_auction_undo", { p_a: a.id })}>{L("ফিরিয়ে নিন", "Withdraw")}</button>
-              </div>
-            )}
-          </>
-        ) : (
-          <div className="auc-idle">
-            {a.status === "done" ? <><b>{L("নিলাম শেষ", "Auction finished")}</b>{top && <small className="muted">{L(`সবচেয়ে দামি: ${nm(top.player_id)}, ${M(top.price)} (${T[top.team_id]?.name || ""})`, `Top buy: ${nm(top.player_id)}, ${M(top.price)}`)}</small>}</>
-              : can ? <>
-                <b>{groups.pool.length || groups.unsold.length ? L("পরের খেলোয়াড় তুলুন", "Bring up the next player") : L("তালিকায় খেলোয়াড় যোগ করুন", "Add players to the pool")}</b>
-                {(groups.pool.length > 0 || groups.unsold.length > 0) && <button className="btn" disabled={busy} onClick={() => call("lc_auction_next", { p_a: a.id })}>{L("এলোমেলো একজন", "Random player")}</button>}
-                <small className="muted">{L("বা নিচের তালিকা থেকে কাউকে বেছে 'তুলুন' চাপুন", "or pick one from the list below")}</small>
-              </> : <><b>{L("পরের খেলোয়াড়ের অপেক্ষা", "Waiting for the next player")}</b><small className="muted">{L("পাতাটা খোলা রাখুন, নিজে থেকেই বদলাবে", "Keep this open, it updates live")}</small></>}
-          </div>
-        )}
-      </div>
-      {!user && a.status === "live" && <p className="muted lc-note">{L("দলের অ্যাডমিন হলে লগইন করে নিজের ফোন থেকেই ডাক দিতে পারবেন।", "Team admins can log in to bid from their own phone.")} {goProfile && <button className="link" onClick={goProfile}>{L("লগইন", "Log in")}</button>}</p>}
+            <small className="muted">{L("বা নিচের তালিকায় কারও পাশে 'তুলুন' চাপুন", "or tap 'Up' next to a player below")}</small>
+          </>}
+        </div>
+      )}
 
-      {/* দলের বাজেট */}
-      <h2 className="lc-ts-h">{L("দলের বাজেট", "Team purses")}</h2>
-      <div className="auc-purses">
-        {(teams || []).map(({ team }) => {
-          const s = spent(team.id), left = a.budget - s;
-          const mineList = pl.filter((x) => x.team_id === team.id && x.status === "sold").sort((x, y) => (y.price || 0) - (x.price || 0));
+      {/* দলের বিডার */}
+      <h2 className="lc-ts-h">{L("দলের অনুমোদিত বিডার", "Authorised bidders")}</h2>
+      <div className="card auc-list">
+        {teams.map((tm) => {
+          const mine = bidders.filter((b) => b.team_id === tm.id);
           return (
-            <div key={team.id} className={"card auc-purse" + (open === team.id ? " open" : "") + (a.cur_team === team.id ? " lead" : "")}>
-              <button className="auc-purse-h" onClick={() => setOpen(open === team.id ? null : team.id)}>
-                <Pic kind="team" id={team.id} name={team.name} size={34} />
-                <span className="auc-purse-t"><b>{team.name}</b><small className="muted">{L(`${N(mineList.length)} জন · খরচ ${M(s)}`, `${mineList.length} players · spent ${M(s)}`)}</small></span>
-                <span className="auc-left"><b>{M(left)}</b><small className="muted">{L("বাকি", "left")}</small></span>
-              </button>
-              <div className="auc-bar"><i style={{ width: `${Math.min(100, (s * 100) / a.budget)}%` }} /></div>
-              {open === team.id && (
-                <div className="auc-purse-l">
-                  {mineList.length ? mineList.map((x) => (
-                    <div key={x.player_id} className="auc-row">
-                      <Pic kind="player" id={x.player_id} name={nm(x.player_id)} size={26} /><span>{nm(x.player_id)}</span><b>{M(x.price)}</b>
-                    </div>
-                  )) : <small className="muted">{L("এখনও কেউ কেনা হয়নি", "No players bought yet")}</small>}
-                </div>
-              )}
+            <div key={tm.id} className="auc-row auc-bdr">
+              <Pic kind="team" id={tm.id} name={tm.name} size={30} />
+              <span className="auc-row-n"><b>{tm.name}</b><small className="muted">{mine.length ? mine.map((b) => b.name || L("নাম নেই", "No name")).join(", ") : L("এখনও কেউ নেই", "None yet")}</small></span>
+              {mine.map((b) => <button key={b.user_id} className="lc-x" title={b.name || ""} aria-label={L("সরান", "Remove")} onClick={() => confirm(L(`${b.name || "এই বিডার"}-কে সরাবেন?`, "Remove this bidder?")) && call("lc_auction_unbid", { p_a: a.id, p_user: b.user_id })}>×</button>)}
+              <button className="btn sm ghost" disabled={busy} onClick={() => paddle(tm.id)}>{L("পেডল", "Paddle")}</button>
             </div>
           );
         })}
       </div>
+      <p className="muted lc-note">{L("প্রতিটা দলের প্রতিনিধিকে তাঁর দলের পেডল কিউআর দিন। তিনি লগইন করে নিজের ফোন থেকে ডাক দেবেন, আর হোস্ট হিসেবে আপনি পর্দায় ঘোষণা করবেন। চাইলে আপনিও ওপরের বোতাম দিয়ে যেকোনো দলের হয়ে ডাক তুলতে পারেন।", "Give each team's representative their paddle QR. They log in and bid from their phone while you host.")}</p>
 
-      {/* খেলোয়াড়ের তালিকা */}
-      <h2 className="lc-ts-h">{L("খেলোয়াড়", "Players")}</h2>
-      <div className="seg auc-tabs">
-        {[["pool", L("অপেক্ষায়", "Waiting")], ["sold", L("বিক্রি", "Sold")], ["unsold", L("অবিক্রীত", "Unsold")]].map(([k, l]) => (
-          <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l} <small>{N(groups[k].length)}</small></button>
-        ))}
-      </div>
-      <div className="card auc-list">
-        {groups[tab].length === 0 && <div className="auc-row muted">{tab === "pool" ? L("তালিকা খালি", "Empty") : L("এখনও কেউ নেই", "None yet")}</div>}
-        {groups[tab].map((x) => (
-          <div key={x.player_id} className={"auc-row" + (x.player_id === a.cur_player ? " cur" : "")}>
-            <Pic kind="player" id={x.player_id} name={nm(x.player_id)} size={30} />
-            <span className="auc-row-n">{nm(x.player_id)}{x.role && <small className="muted"> · {x.role}</small>}</span>
-            {x.status === "sold" ? <span className="auc-row-s"><Pic kind="team" id={x.team_id} name={T[x.team_id]?.name} size={20} /><b>{M(x.price)}</b></span>
-              : <small className="muted">{M(x.base ?? a.base)}</small>}
-            {can && x.status !== "sold" && !a.cur_player && a.status !== "done" && <button className="link" disabled={busy} onClick={() => call("lc_auction_next", { p_a: a.id, p_player: x.player_id })}>{L("তুলুন", "Up")}</button>}
-            {can && x.status !== "sold" && x.player_id !== a.cur_player && <button className="lc-x" aria-label={L("সরান", "Remove")} onClick={() => confirm(L(`${nm(x.player_id)}-কে তালিকা থেকে সরাবেন?`, `Remove ${nm(x.player_id)}?`)) && call("lc_auction_remove", { p_a: a.id, p_player: x.player_id })}>×</button>}
-            {can && x.status === "sold" && <button className="link" onClick={() => confirm(L(`${nm(x.player_id)}-এর বিক্রি বাতিল করবেন? দল থেকে সরে আবার তালিকায় যাবেন।`, `Undo this sale?`)) && call("lc_auction_undo", { p_a: a.id, p_player: x.player_id })}>{L("বাতিল", "Undo")}</button>}
-          </div>
-        ))}
-      </div>
-      {can && a.status !== "done" && (
-        <div className="card auc-add">
-          <b>{L("তালিকায় খেলোয়াড় যোগ", "Add players to the pool")}</b>
-          <PersonPicker onPick={addUser} onPlayer={(p) => addIds([p.id])} onName={addName} exclude={exclude} busy={busy}
-            placeholder={L("নাম লিখুন (কমা দিয়ে একসাথে কয়েকজন)", "Type names (comma-separated for many)")} />
-          <small className="muted">{L("আগে থেকে থাকা খেলোয়াড় বা খেলা কখনে নিবন্ধিত কাউকে বাছলে তাঁর ক্যারিয়ার এক জায়গায় থাকবে।", "Pick existing players where possible so their career stays in one place.")}</small>
-        </div>
-      )}
-
-      {/* শেষ ডাকগুলো */}
+      <Purses {...{ a, pl, teams, L, N, M }} />
+      <Pool {...{ a, pl, groups, T, busy, call, L, N, M, toast }} />
       {bids.length > 0 && (
         <>
           <h2 className="lc-ts-h">{L("শেষ ডাক", "Recent bids")}</h2>
           <div className="card auc-list">
-            {bids.map((b) => (
+            {bids.slice(0, 12).map((b) => (
               <div key={b.id} className="auc-row">
                 <Pic kind="team" id={b.team_id} name={T[b.team_id]?.name} size={22} />
-                <span className="auc-row-n">{T[b.team_id]?.short || T[b.team_id]?.name} <small className="muted">→ {nm(b.player_id)}</small></span>
+                <span className="auc-row-n">{T[b.team_id]?.short || T[b.team_id]?.name} <small className="muted">→ {pl.find((x) => x.player_id === b.player_id)?.name || "…"}{b.by_name ? ` · ${b.by_name}` : ""}</small></span>
                 <b>{M(b.bid)}</b>
               </div>
             ))}
           </div>
         </>
       )}
-      {can && (
-        <div className="auc-end">
-          {a.status !== "done" ? <button className="btn ghost block" disabled={busy || !!a.cur_player} onClick={() => confirm(L("নিলাম শেষ ঘোষণা করবেন?", "Finish the auction?")) && call("lc_auction_status", { p_a: a.id, p_status: "done" })}>{L("নিলাম শেষ", "Finish auction")}</button>
-            : <button className="btn ghost block" disabled={busy} onClick={() => call("lc_auction_status", { p_a: a.id, p_status: "live" })}>{L("আবার খুলুন", "Reopen")}</button>}
+      <div className="auc-end">
+        {a.status !== "done" ? <button className="btn ghost block" disabled={busy || !!a.cur_player} onClick={() => confirm(L("নিলাম শেষ ঘোষণা করবেন? পাবলিক পর্দায় সব দলের স্কোয়াড দেখাবে।", "Finish the auction?")) && call("lc_auction_status", { p_a: a.id, p_status: "done" })}>{L("নিলাম শেষ", "Finish auction")}</button>
+          : <button className="btn ghost block" disabled={busy} onClick={() => call("lc_auction_status", { p_a: a.id, p_status: "live" })}>{L("আবার খুলুন", "Reopen")}</button>}
+      </div>
+    </div>
+  );
+}
+
+// মঞ্চ: এখন যিনি নিলামে
+function Stage({ a, cur, T, bids, L, M }) {
+  const lead = a.cur_team ? T[a.cur_team] : null;
+  const last = bids.find((b) => b.player_id === cur.player_id);
+  return (
+    <div className="auc-stage" style={lead ? { "--c": lead.color } : undefined}>
+      <div className="auc-who">
+        <Pic kind="player" id={cur.player_id} name={cur.name} size={72} />
+        <div>
+          <small className="muted">{[L("এখন নিলামে", "On the block"), cur.grp, cur.role].filter(Boolean).join(" · ")}</small>
+          <button className="auc-name" onClick={() => lgo(`/local/p/${cur.player_id}`)}>{cur.name}</button>
+          <small className="muted">{L(`ভিত্তিমূল্য ${M(cur.base ?? a.base)}`, `Base ${M(cur.base ?? a.base)}`)}</small>
+        </div>
+      </div>
+      <div className="auc-bid" key={a.cur_bid + ":" + a.cur_team}>
+        <b>{M(a.cur_bid)}</b>
+        {lead ? <span className="auc-lead"><Pic kind="team" id={lead.id} name={lead.name} size={24} />{lead.name}{last?.by_name && last.team_id === lead.id ? <small className="muted"> · {last.by_name}</small> : null}</span>
+          : <span className="muted">{L("এখনও কেউ ডাকেনি", "No bids yet")}</span>}
+      </div>
+      {a.call > 0 && <div className={"auc-callb c" + a.call}>{a.call === 1 ? L("গোয়িং ওয়ান্স…", "Going once…") : L("গোয়িং টোয়াইস…", "Going twice…")}</div>}
+    </div>
+  );
+}
+
+// দলের বিডারের পেডল
+function Paddle({ a, pl, bids, T, team, cur, busy, call, L, N, M, liveUrl }) {
+  const m = maxBid(a, pl, team.id), nb = nextBid(a), lead = a.cur_team === team.id;
+  const full = a.max_players && m.count >= a.max_players;
+  const mine = pl.filter((x) => x.team_id === team.id && x.status === "sold").sort((x, y) => (y.price || 0) - (x.price || 0));
+  const [flash, setFlash] = useState(false);
+  useEffect(() => { if (!flash) return; const k = setTimeout(() => setFlash(false), 700); return () => clearTimeout(k); }, [flash]);
+  const why = !cur ? L("পরের খেলোয়াড়ের অপেক্ষা", "Waiting for the next player") : lead ? L("আপনার দল এগিয়ে", "Your team leads") : full ? L("দলের খেলোয়াড় পূর্ণ", "Squad full") : nb > m.max ? L("বাজেটে কুলাবে না", "Over budget") : a.status === "done" ? L("নিলাম শেষ", "Finished") : null;
+  return (
+    <div className="auc pad" style={{ "--c": team.color }}>
+      <div className="card pad-team">
+        <Pic kind="team" id={team.id} name={team.name} size={48} />
+        <div><small className="muted">{L("আপনি ডাক দিচ্ছেন", "You're bidding for")}</small><b>{team.name}</b></div>
+        <div className="pad-purse"><b>{M(m.left)}</b><small className="muted">{L("বাকি", "left")}</small></div>
+      </div>
+      <div className="pad-mini muted">{[L(`${N(m.count)} জন কেনা`, `${m.count} bought`), a.max_players ? L(`সর্বোচ্চ ${N(a.max_players)}`, `max ${a.max_players}`) : null, a.min_players ? L(`এই খেলোয়াড়ে সর্বোচ্চ ডাক ${M(Math.max(0, m.max))}`, `max bid now ${M(Math.max(0, m.max))}`) : null].filter(Boolean).join(" · ")}</div>
+      {cur ? <div className="card"><Stage {...{ a, cur, T, bids, L, M }} /></div> : <div className="card auc-idle"><b>{L("পরের খেলোয়াড়ের অপেক্ষা", "Waiting for the next player")}</b><small className="muted">{L("পাতাটা খোলা রাখুন", "Keep this page open")}</small></div>}
+      <button className={"pad-btn" + (flash ? " hit" : "") + (lead ? " lead" : "")} disabled={busy || !!why}
+        onClick={async () => { const r = await call("lc_auction_bid", { p_a: a.id, p_team: team.id, p_rev: a.rev }); if (r?.ok) { setFlash(true); navigator.vibrate?.(40); } }}>
+        {why ? <span>{why}</span> : <><small>{L("ডাক দিন", "BID")}</small><b>{M(nb)}</b><small>{L(`+${M(stepAt(a, a.cur_bid))}`, `+${M(stepAt(a, a.cur_bid))}`)}</small></>}
+      </button>
+      <a className="btn ghost block" href={liveUrl} target="_blank" rel="noopener">{L("পাবলিক পর্দা দেখুন", "Watch the public screen")}</a>
+      <h2 className="lc-ts-h">{L("আপনার দলের কেনা খেলোয়াড়", "Your squad so far")}</h2>
+      <div className="card auc-list">{mine.length ? mine.map((x) => <Row key={x.player_id} x={x} T={T} M={M} />) : <div className="auc-row muted">{L("এখনও কেউ নেই", "None yet")}</div>}</div>
+    </div>
+  );
+}
+
+function Purses({ a, pl, teams, L, N, M }) {
+  const [open, setOpen] = useState(null);
+  return (
+    <>
+      <h2 className="lc-ts-h">{L("দলের বাজেট", "Team purses")}</h2>
+      <div className="auc-purses">
+        {teams.map((tm) => {
+          const m = maxBid(a, pl, tm.id);
+          const mine = pl.filter((x) => x.team_id === tm.id && x.status === "sold").sort((x, y) => (y.price || 0) - (x.price || 0));
+          return (
+            <div key={tm.id} className={"card auc-purse" + (a.cur_team === tm.id ? " lead" : "")} style={{ "--c": tm.color }}>
+              <button className="auc-purse-h" onClick={() => setOpen(open === tm.id ? null : tm.id)}>
+                <Pic kind="team" id={tm.id} name={tm.name} size={34} />
+                <span className="auc-purse-t"><b>{tm.name}</b><small className="muted">{L(`${N(m.count)} জন · খরচ ${M(m.spent)}`, `${m.count} players · spent ${M(m.spent)}`)}</small></span>
+                <span className="auc-left"><b>{M(m.left)}</b><small className="muted">{L("বাকি", "left")}</small></span>
+              </button>
+              <div className="auc-bar"><i style={{ width: `${Math.min(100, (m.spent * 100) / a.budget)}%` }} /></div>
+              {open === tm.id && <div className="auc-purse-l">{mine.length ? mine.map((x) => <div key={x.player_id} className="auc-row"><Pic kind="player" id={x.player_id} name={x.name} size={26} /><span>{x.name}</span><b>{M(x.price)}</b></div>) : <small className="muted">{L("এখনও কেউ কেনা হয়নি", "No players bought yet")}</small>}</div>}
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+function Row({ x, T, M }) {
+  return (
+    <div className="auc-row">
+      <Pic kind="player" id={x.player_id} name={x.name} size={28} />
+      <span className="auc-row-n">{x.name}{x.role && <small className="muted"> · {x.role}</small>}</span>
+      <span className="auc-row-s"><Pic kind="team" id={x.team_id} name={T[x.team_id]?.name} size={20} /><b>{M(x.price)}</b></span>
+    </div>
+  );
+}
+
+// খেলোয়াড়ের তালিকা (হোস্ট)
+function Pool({ a, pl, groups, T, busy, call, L, N, M, toast }) {
+  const [tab, setTab] = useState("pool");
+  const [def, setDef] = useState({ role: "", grp: "", base: "" });
+  const [ed, setEd] = useState(null);
+  const exclude = pl.map((x) => x.player?.user_id).filter(Boolean);
+  const addIds = (ids) => call("lc_auction_add", { p_a: a.id, p_players: ids, p_base: def.base === "" ? null : +def.base, p_role: def.role || null, p_grp: def.grp || null }, (r) => toast(L(`${N(r.added)} জন যোগ হয়েছে`, `${r.added} added`)));
+  async function addName(n) {
+    const parts = n.split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
+    if (!parts.length) return;
+    try { const made = []; for (const p of parts) made.push((await lc.newPlayer(p)).id); await addIds(made); } catch { toast(L("যোগ করা গেল না", "Couldn't add"), 3000); }
+  }
+  async function addUser(x) { try { const p = await lc.rpc("lc_player_for_user", { p_user: x.user_id }); await addIds([p.id]); } catch { toast(L("যোগ করা গেল না", "Couldn't add"), 3000); } }
+  const ROLES = [L("ব্যাটার", "Batter"), L("বোলার", "Bowler"), L("অলরাউন্ডার", "All-rounder"), L("উইকেটকিপার", "Keeper")];
+  return (
+    <>
+      <h2 className="lc-ts-h">{L("খেলোয়াড়", "Players")}</h2>
+      <div className="seg auc-tabs">
+        {[["pool", L("অপেক্ষায়", "Waiting")], ["sold", L("বিক্রি", "Sold")], ["unsold", L("অবিক্রীত", "Unsold")]].map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l} <small>{N(groups[k].length)}</small></button>)}
+      </div>
+      <div className="card auc-list">
+        {groups[tab].length === 0 && <div className="auc-row muted">{tab === "pool" ? L("তালিকা খালি", "Empty") : L("এখনও কেউ নেই", "None yet")}</div>}
+        {groups[tab].map((x) => ed === x.player_id ? (
+          <EditRow key={x.player_id} x={x} a={a} L={L} ROLES={ROLES} busy={busy} onCancel={() => setEd(null)} onSave={(v) => call("lc_auction_edit", { p_a: a.id, p_player: x.player_id, ...v }, () => setEd(null))} />
+        ) : (
+          <div key={x.player_id} className={"auc-row" + (x.player_id === a.cur_player ? " cur" : "")}>
+            <Pic kind="player" id={x.player_id} name={x.name} size={30} />
+            <button className="auc-row-n auc-row-btn" disabled={x.status === "sold"} onClick={() => setEd(x.player_id)}>{x.name}<small className="muted">{[x.grp, x.role].filter(Boolean).map((s) => " · " + s).join("")}</small></button>
+            {x.status === "sold" ? <span className="auc-row-s"><Pic kind="team" id={x.team_id} name={T[x.team_id]?.name} size={20} /><b>{M(x.price)}</b></span> : <small className="muted">{M(x.base ?? a.base)}</small>}
+            {x.status !== "sold" && !a.cur_player && a.status !== "done" && <button className="link" disabled={busy} onClick={() => call("lc_auction_next", { p_a: a.id, p_player: x.player_id })}>{L("তুলুন", "Up")}</button>}
+            {x.status !== "sold" && x.player_id !== a.cur_player && <button className="lc-x" aria-label={L("সরান", "Remove")} onClick={() => confirm(L(`${x.name}-কে তালিকা থেকে সরাবেন?`, `Remove ${x.name}?`)) && call("lc_auction_remove", { p_a: a.id, p_player: x.player_id })}>×</button>}
+            {x.status === "sold" && <button className="link" onClick={() => confirm(L(`${x.name}-এর বিক্রি বাতিল করবেন? দল থেকে সরে আবার তালিকায় যাবেন।`, "Undo this sale?")) && call("lc_auction_undo", { p_a: a.id, p_player: x.player_id })}>{L("বাতিল", "Undo")}</button>}
+          </div>
+        ))}
+      </div>
+      {a.status !== "done" && (
+        <div className="card auc-add">
+          <b>{L("তালিকায় খেলোয়াড় যোগ", "Add players to the pool")}</b>
+          <div className="auc-defs">
+            <select value={def.role} onChange={(e) => setDef({ ...def, role: e.target.value })}><option value="">{L("ভূমিকা", "Role")}</option>{ROLES.map((r) => <option key={r}>{r}</option>)}</select>
+            <input value={def.grp} onChange={(e) => setDef({ ...def, grp: e.target.value })} placeholder={L("সেট (যেমন মার্কি)", "Set (e.g. Marquee)")} />
+            <input type="number" inputMode="numeric" value={def.base} onChange={(e) => setDef({ ...def, base: e.target.value })} placeholder={L(`ভিত্তি ${a.base}`, `Base ${a.base}`)} />
+          </div>
+          <PersonPicker onPick={addUser} onPlayer={(p) => addIds([p.id])} onName={addName} exclude={exclude} busy={busy} placeholder={L("নাম লিখুন (কমা দিয়ে একসাথে কয়েকজন)", "Type names (comma-separated for many)")} />
+          <small className="muted">{L("ওপরের ভূমিকা, সেট আর ভিত্তিমূল্য নতুন যোগ হওয়া সবার ক্ষেত্রে বসবে। পরে কারও নামে চেপে আলাদা করে বদলানো যায়।", "Role, set and base above apply to everyone you add now. Tap a name later to change it.")}</small>
         </div>
       )}
-      <p className="muted lc-note">{L("বিক্রি হওয়া খেলোয়াড় সাথে সাথে দলের স্কোয়াডে যোগ হন। দলের অ্যাডমিনরা লগইন করে এই পাতা থেকেই নিজের দলের হয়ে ডাক দিতে পারেন।", "Sold players join the squad instantly. Team admins can bid for their team from this page.")}</p>
+    </>
+  );
+}
+
+function EditRow({ x, a, L, ROLES, busy, onSave, onCancel }) {
+  const [v, setV] = useState({ base: x.base ?? "", role: x.role || "", grp: x.grp || "" });
+  return (
+    <div className="auc-row auc-edit">
+      <b>{x.name}</b>
+      <div className="auc-defs">
+        <select value={v.role} onChange={(e) => setV({ ...v, role: e.target.value })}><option value="">{L("ভূমিকা", "Role")}</option>{[...new Set([...ROLES, v.role].filter(Boolean))].map((r) => <option key={r}>{r}</option>)}</select>
+        <input value={v.grp} onChange={(e) => setV({ ...v, grp: e.target.value })} placeholder={L("সেট", "Set")} />
+        <input type="number" inputMode="numeric" value={v.base} onChange={(e) => setV({ ...v, base: e.target.value })} placeholder={L(`ভিত্তি ${a.base}`, `Base ${a.base}`)} />
+      </div>
+      <div className="auc-edit-b">
+        <button className="btn sm" disabled={busy} onClick={() => onSave({ p_base: v.base === "" ? null : +v.base, p_role: v.role, p_grp: v.grp })}>{L("সেভ", "Save")}</button>
+        <button className="btn sm ghost" onClick={onCancel}>{L("বাদ", "Cancel")}</button>
+      </div>
     </div>
   );
 }
 
 function Setup({ L, a, onSave, busy, intro }) {
-  const [v, setV] = useState({ budget: a?.budget ?? 10000, base: a?.base ?? 500, step: a?.step ?? 100, max: a?.max_players ?? 0 });
-  const f = (k, label, hint) => (
-    <label className="auc-f"><span>{label}</span><input type="number" inputMode="numeric" min={k === "base" || k === "max" ? 0 : 1} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} />{hint && <small className="muted">{hint}</small>}</label>
+  const t0 = Array.isArray(a?.tiers) ? a.tiers : [];
+  const [v, setV] = useState({ title: a?.title || "", budget: a?.budget ?? 10000, base: a?.base ?? 500, step: a?.step ?? 100, min: a?.min_players ?? 0, max: a?.max_players ?? 0, timer: a?.timer ?? 20,
+    t1f: t0[0]?.from ?? "", t1s: t0[0]?.step ?? "", t2f: t0[1]?.from ?? "", t2s: t0[1]?.step ?? "" });
+  const f = (k, label, hint, type = "number") => (
+    <label className="auc-f"><span>{label}</span><input type={type} inputMode={type === "number" ? "numeric" : undefined} min={0} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} />{hint && <small className="muted">{hint}</small>}</label>
   );
-  const save = (e) => { e.preventDefault(); onSave({ p_budget: +v.budget || 0, p_base: +v.base || 0, p_step: +v.step || 0, p_max: +v.max || 0 }); };
+  const save = (e) => {
+    e.preventDefault();
+    const tiers = [[v.t1f, v.t1s], [v.t2f, v.t2s]].filter(([x, y]) => +x > 0 && +y > 0).map(([x, y]) => ({ from: +x, step: +y }));
+    onSave({ p_budget: +v.budget || 0, p_base: +v.base || 0, p_step: +v.step || 0, p_max: +v.max || 0, p_min: +v.min || 0, p_timer: +v.timer || 0, p_tiers: tiers.length ? tiers : null, p_title: v.title || null });
+  };
   return (
     <form className="card auc-setup" onSubmit={save}>
-      {intro && <><b className="auc-setup-h">{L("খেলোয়াড় নিলাম", "Player auction")}</b><p className="muted lc-note">{L("প্রতিটা দলকে সমান বাজেট দিন, খেলোয়াড়দের তালিকা বানান, তারপর একজন একজন করে তুলুন। দলের অ্যাডমিনরা নিজের ফোন থেকে ডাক দিতে পারবেন, বা আপনি নিজেই দলের নামে চেপে ডাক তুলবেন। বিক্রি হলেই খেলোয়াড় সেই দলের স্কোয়াডে।", "Give each team the same budget, build a player pool, then bring players up one by one. Sold players join the squad instantly.")}</p></>}
+      {intro && <><b className="auc-setup-h">{L("খেলোয়াড় নিলাম", "Player auction")}</b><p className="muted lc-note">{L("আইপিএলের মতো নিলাম: প্রতিটা দলের সমান বাজেট, দলের অনুমোদিত বিডার নিজের ফোন থেকে ডাক দেন, আপনি হোস্ট হিসেবে খেলোয়াড় তোলেন আর 'সোল্ড' ঘোষণা করেন। পাবলিক পর্দাটা ফেসবুক লাইভ বা প্রজেক্টরে দেখান।", "IPL-style: equal budgets, team bidders bid from their phones, you host and call SOLD. Show the public screen on Facebook Live or a projector.")}</p></>}
       <div className="auc-fs">
-        {f("budget", L("দলপ্রতি বাজেট", "Budget per team"))}
-        {f("base", L("ভিত্তিমূল্য", "Base price"))}
-        {f("step", L("প্রতি ডাকে বাড়বে", "Bid step"))}
+        <div className="auc-wide">{f("title", L("নিলামের নাম (ঐচ্ছিক)", "Auction title (optional)"), null, "text")}</div>
+        {f("budget", L("দলপ্রতি বাজেট (৳)", "Budget per team"))}
+        {f("base", L("ভিত্তিমূল্য (৳)", "Base price"))}
+        {f("step", L("প্রতি ডাকে বাড়বে (৳)", "Bid step"))}
+        {f("timer", L("প্রতি ডাকে সময় (সেকেন্ড)", "Seconds per bid"), L("০ মানে টাইমার নেই", "0 = no timer"))}
+        {f("min", L("দলপ্রতি কমপক্ষে খেলোয়াড়", "Min players per team"), L("এতজন কেনার টাকা রেখে ডাক", "Keeps budget for this many"))}
         {f("max", L("দলপ্রতি সর্বোচ্চ খেলোয়াড়", "Max players per team"), L("০ মানে সীমা নেই", "0 = no limit"))}
       </div>
+      <details className="auc-tiers">
+        <summary>{L("দাম বাড়লে ধাপ বাড়ানো (ঐচ্ছিক)", "Bigger steps at higher prices (optional)")}</summary>
+        <div className="auc-fs">
+          {f("t1f", L("দাম এত হলে…", "From price…"))}{f("t1s", L("…ধাপ হবে", "…step becomes"))}
+          {f("t2f", L("দাম এত হলে…", "From price…"))}{f("t2s", L("…ধাপ হবে", "…step becomes"))}
+        </div>
+      </details>
       <button className="btn block" disabled={busy}>{intro ? L("নিলাম খুলুন", "Create auction") : L("সেভ করুন", "Save")}</button>
     </form>
   );
