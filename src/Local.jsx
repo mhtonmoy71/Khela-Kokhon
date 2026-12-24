@@ -545,6 +545,7 @@ function MatchView({ id, user, goProfile, toast }) {
   const [canAdmin, setCanAdmin] = useState(false);
   const [tab, setTab] = useStick("m:tab:" + id, "sum");
   const [fx, fire] = useFx();
+  const [ovOpen, setOvOpen] = useState(false);
   const lastSeq = useRef(null);
   useEffect(() => {
     let a = true;
@@ -635,7 +636,9 @@ function MatchView({ id, user, goProfile, toast }) {
         {can && m.status === "live" && <button className="btn" onClick={() => lgo(`/local/m/${m.id}/score`)}>{L("স্কোর তুলুন", "Score")}</button>}
         <button className="btn ghost" onClick={share}>{L("শেয়ার", "Share")}</button>
         {m.status === "done" && <button className="btn ghost" onClick={pdf}>PDF</button>}
+        {can && m.status !== "done" && <button className="btn ghost" onClick={() => setOvOpen((x) => !x)} aria-expanded={ovOpen}>{L("স্ট্রিম ওভারলে", "Stream overlay")}</button>}
       </div>
+      {ovOpen && <OverlayBox m={m} toast={toast} onClose={() => setOvOpen(false)} />}
       {m.status !== "scheduled" && st && (
         <>
           <MatchTabs m={m} st={st} balls={balls} nm={nm} tab={tab} setTab={setTab}>
@@ -657,6 +660,36 @@ function MatchView({ id, user, goProfile, toast }) {
       )}
       {!user && m.status !== "done" && <div className="sec"><p className="muted lc-note">{L("স্কোরার হলে লগইন করুন।", "Scorer? Log in.")} <button className="link" onClick={goProfile}>{L("লগইন", "Log in")}</button></p></div>}
     </>
+  );
+}
+
+// ── লাইভ স্ট্রিমের ওভারলে: লিংক, বাছাই আর কীভাবে বসাবেন ──
+function OverlayBox({ m, toast, onClose }) {
+  const { L, lang } = useL();
+  const [o, setO] = useState({ lang, pos: "bottom", bg: "" });
+  const q = new URLSearchParams({ ...(o.lang === "en" ? { lang: "en" } : {}), ...(o.pos === "top" ? { pos: "top" } : {}), ...(o.bg ? { bg: o.bg } : {}) }).toString();
+  const url = `${location.origin}/local/m/${m.id}/overlay${q ? "?" + q : ""}`;
+  const copy = () => navigator.clipboard?.writeText(url).then(() => toast(L("ওভারলের লিংক কপি হয়েছে", "Overlay link copied"))).catch(() => window.prompt(L("কপি করুন:", "Copy:"), url));
+  const Seg = ({ k, opts }) => <div className="seg lc-ov-seg">{opts.map(([v, l]) => <button key={v} className={o[k] === v ? "on" : ""} onClick={() => setO({ ...o, [k]: v })}>{l}</button>)}</div>;
+  return (
+    <div className="sec">
+      <div className="card lc-ov">
+        <div className="lc-ov-h"><b>{L("লাইভ স্ট্রিমের স্কোর ওভারলে", "Live stream score overlay")}</b><button className="link" onClick={onClose}>{L("বন্ধ", "Close")}</button></div>
+        <p className="muted">{L("ফেসবুক বা ইউটিউবে লাইভ দেখালে ভিডিওর ওপর টিভির মতো স্কোর বার বসান। আপনি বল দিলেই বার আপনা থেকে বদলাবে, চার-ছক্কা-উইকেটে বড় ঘোষণা আসবে।", "Put a TV-style score bar over your Facebook or YouTube live video. It updates as you score.")}</p>
+        <div className="lc-ov-opts">
+          <span>{L("ভাষা", "Language")}</span><Seg k="lang" opts={[["bn", "বাংলা"], ["en", "English"]]} />
+          <span>{L("জায়গা", "Position")}</span><Seg k="pos" opts={[["bottom", L("নিচে", "Bottom")], ["top", L("ওপরে", "Top")]]} />
+          <span>{L("পটভূমি", "Background")}</span><Seg k="bg" opts={[["", L("স্বচ্ছ", "Transparent")], ["green", L("সবুজ পর্দা", "Green screen")]]} />
+        </div>
+        <code className="lc-ov-url">{url}</code>
+        <div className="lc-ov-act"><button className="btn" onClick={copy}>{L("লিংক কপি করুন", "Copy link")}</button><a className="btn ghost" href={url} target="_blank" rel="noopener noreferrer">{L("খুলে দেখুন", "Preview")}</a></div>
+        <ol className="lc-ov-steps">
+          <li>{L("কম্পিউটারে ওবিএস বা স্ট্রিমল্যাবস: Sources-এ + চেপে Browser নিন, লিংকটা বসান, মাপ ১৯২০ × ১০৮০।", "OBS / Streamlabs: add a Browser source, paste the link, size 1920 × 1080.")}</li>
+          <li>{L("মোবাইলে (যেমন Prism Live বা Streamlabs অ্যাপ): Overlay বা Web/Browser widget-এ লিংকটা দিন।", "On mobile (e.g. Prism Live, Streamlabs): add it as a web/browser overlay.")}</li>
+          <li>{L("যে অ্যাপে স্বচ্ছ পটভূমি কাজ করে না, সেখানে \"সবুজ পর্দা\" বেছে ক্রোমা কি চালু করুন।", "If transparency isn't supported, pick Green screen and use chroma key.")}</li>
+        </ol>
+      </div>
+    </div>
   );
 }
 
