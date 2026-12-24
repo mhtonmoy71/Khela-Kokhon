@@ -6,7 +6,8 @@ import { autoPotm } from "./potm.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { sb, Loading } from "./App.jsx";
 import { compute, summaryOf, resultText, battingSide, settingsOf, W_BN, bowlerCap, ballLabel } from "./cricket.js";
-import { MatchTabs, lc, lgo, useL, nameMap, sideName, RulesForm, ballCls, PersonPicker, Pic, useFx, FxOverlay, SoundBtn, Confetti } from "./Local.jsx";
+import { MatchTabs, lc, lgo, useL, nameMap, sideName, RulesForm, ballCls, PersonPicker, Pic, useFx, FxOverlay, SoundBtn, VoiceBtn, Confetti } from "./Local.jsx";
+import { voiceOn, callOf, speak } from "./lcVoice.js";
 import { fxOf, play } from "./lcFx.js";
 import { BallDetail, DetailStrip, BSTYLE } from "./ballDetail.jsx";
 
@@ -456,6 +457,7 @@ export function ScorePage({ id, user, goProfile, toast }) {
     if (k) fire(k);
     if ((det || ww) && row.data.t === "b") { setDetB(seq); setDetFull(false); }
     const after = compute(m, next);
+    if (voiceOn()) { const c = callOf(m, st, after, row.data, nm); if (c) setTimeout(() => speak(c.text, c.lang), k === "six" || k === "four" || k === "out" ? 900 : 150); }
     if (after.cur.over) setTimeout(() => fire("win"), 900);
     else milestone(row.data, after);
     // আগে থেকে বল জমা থাকলে এটাও লাইনে (ক্রম ঠিক রাখতে)
@@ -597,7 +599,7 @@ export function ScorePage({ id, user, goProfile, toast }) {
     <>
       <FxOverlay fx={fx} />
       <div className="lc-topbar"><button className="lc-back" onClick={() => lgo(`/local/m/${id}`)} aria-label="back">←</button><span className="lc-topbar-t">{sideName(m, "a")} {L("বনাম", "vs")} {sideName(m, "b")}</span>
-        <button className="lc-snd" onClick={shareLive} aria-label={L("লাইভ লিংক শেয়ার", "Share live link")}><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></svg></button><SoundBtn /></div>
+        <button className="lc-snd" onClick={shareLive} aria-label={L("লাইভ লিংক শেয়ার", "Share live link")}><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></svg></button><VoiceBtn /><SoundBtn /></div>
       {pend > 0 && <div className="lc-offline"><i />{L(`নেট নেই। ${N(pend)}টি বল ফোনে জমা আছে, নেট ফিরলে নিজে থেকে সেভ হবে।`, `Offline. ${pend} ball${pend > 1 ? "s" : ""} saved on this phone, will sync automatically.`)}</div>}
       {cele && <div key={cele.at} className={"lc-cele k-" + cele.k} onClick={() => setCele(null)}><Confetti k={cele.at} kind="six" /><div className="lc-cele-in"><Pic kind="player" id={cele.who} name={nm(cele.who)} size={72} /><b>{cele.t}</b><span>{nm(cele.who)}</span><small>{cele.sub}</small></div></div>}
       <div className="lc-board lc-board-score">
