@@ -16,6 +16,7 @@ import { FormatSheet, ScheduleEditor, DateSheet, FmtTables, Bracket, rulesOf, ko
 import { KO_RE, unplayed, bracket, pendingKo, stageDone } from "./tourFormat.js";
 import { WinProb, LiveWin, Projected, Phases, Turning, Impact, useWin } from "./insightsViz.jsx";
 import { autoPotm } from "./potm.js";
+import { MatchMatchups, PlayerMatchups } from "./Matchup.jsx";
 
 // আলাদা অংশ নামাতে না পারলে (পুরোনো খোলা পাতা, সার্ভারে নতুন সংস্করণ): একবার নিজে থেকেই রিলোড, এরর পর্দা নয়
 const CHUNK_RE = /dynamically imported module|Importing a module script failed|error loading dynamically imported|ChunkLoadError|Loading chunk|Unable to preload CSS|Loading CSS chunk/i;
@@ -865,6 +866,7 @@ function MatchStats({ m, st, nm, balls }) {
       {!st.test && <Phases m={m} st={st} balls={balls} />}
       {!st.card && balls?.length > 0 && <Turning m={m} st={st} balls={balls} nm={nm} win={win} />}
       <Impact m={m} st={st} nm={nm} balls={balls} />
+      {!st.card && balls?.length > 0 && <MatchMatchups m={m} st={st} balls={balls} nm={nm} />}
       {!st.card && hasDetail(balls) && <DetailViz m={m} st={st} balls={balls} nm={nm} />}
       <CardViz m={m} st={st} nm={nm} balls={balls} />
       <h2 className="lc-ts-h">{L("সেরা পারফরম্যান্স", "Top performers")}</h2>
@@ -2857,6 +2859,7 @@ function PlayerPage({ id, user, toast }) {
           )}
             <PlayerDeep id={id} shown={shown} teamOf={teamOf} />
             <PlayerExtra id={id} shown={shown} balls={balls} />
+            <PlayerMatchups id={id} shown={shown} balls={balls} />
           </div>
           {mergeOpen && <MergeSheet id={id} toast={toast} onClose={() => setMergeOpen(false)} onDone={(to, from) => { setMergeOpen(false); if (from === id) lgo(`/local/p/${to}`); else location.reload(); }} />}
           {user && <div className="sec"><DupePairs player={id} toast={toast} compact title={L("এটা কি আরেকটা প্রোফাইলেরও মানুষ?", "Same person as another profile?")} onDone={(to, from) => { if (from === id) lgo(`/local/p/${to}`); else location.reload(); }} /></div>}

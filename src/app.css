@@ -3486,3 +3486,33 @@ button.lc-tag-potm svg { width: 12px; height: 12px; fill: none; stroke: currentC
 .lc-voice.on { background: var(--greenDim); border-color: var(--green); }
 .lc-voice.on svg { stroke: var(--green); }
 .lc-topbar .lc-voice { margin-right: 6px; }
+
+/* ── ব্যাটার বনাম বোলার ── */
+.mu { padding: 14px 0 12px; }
+.mu-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0 16px 10px; flex-wrap: wrap; }
+.mu-h b { font-size: 15px; }
+.mu-seg { width: 190px; }
+.mu-seg button { height: 30px; font-size: 12.5px; }
+.mu-chips { padding: 0 16px 8px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.mu-chips .chip small { opacity: .7; margin-left: 2px; font-variant-numeric: tabular-nums; }
+.mu-sum { padding: 0 16px 8px; font-size: 12.5px; }
+.mu-rows { display: grid; }
+.mu-hd, .mu-row { display: grid; grid-template-columns: minmax(0, 1fr) 62px 36px 34px 30px; gap: 4px 6px; align-items: center; padding: 0 16px; }
+.mu-hd { font-size: 11px; font-weight: 700; color: var(--muted); padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.mu-hd > span:not(:first-child), .mu-row > span:not(.mu-who):not(.mu-bar) { text-align: right; font-variant-numeric: tabular-nums; }
+.mu-row { width: 100%; padding-top: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.mu-row:last-child { border-bottom: 0; }
+.mu-row.out { background: linear-gradient(90deg, rgba(229,57,53,.06), transparent 70%); }
+.mu-who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mu-who b { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mu-rb b { font-size: 14px; }
+.mu-rb small, .mu-sr, .mu-fs { color: var(--muted); font-size: 12px; }
+.mu-o i { font-style: normal; font-weight: 800; font-size: 11px; color: #fff; background: #e53935; padding: 1px 6px; border-radius: 99px; }
+.mu-o em { font-style: normal; color: var(--muted); }
+.mu-bar { grid-column: 1 / -1; position: relative; height: 4px; border-radius: 99px; background: var(--card2); overflow: hidden; }
+.mu-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: linear-gradient(90deg, #00875a, #19b37d); }
+.mu-bar s { position: absolute; right: 0; top: 0; bottom: 0; background: rgba(120,130,125,.35); text-decoration: none; }
+.mu-key { display: flex; gap: 14px; padding: 8px 16px 0; font-size: 11px; }
+.mu-key i { display: inline-block; width: 10px; height: 4px; border-radius: 99px; margin-right: 5px; vertical-align: middle; }
+.mu-key i.r { background: #19b37d; }
+.mu-key i.d { background: rgba(120,130,125,.45); }
