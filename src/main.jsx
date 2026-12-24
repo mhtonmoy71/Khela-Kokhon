@@ -106,10 +106,13 @@ class Guard extends React.Component {
   }
 }
 
+// লাইভ স্ট্রিমের স্কোর ওভারলে: অ্যাপের হেডার/ন্যাভ ছাড়া শুধু স্কোর বার
+const OV = location.pathname.match(/^\/local\/m\/([^/]+)\/overlay\/?$/);
+const Overlay = OV ? React.lazy(() => import("./LocalOverlay.jsx")) : null;
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <Guard>
-      <App />
+      {OV ? <React.Suspense fallback={null}><Overlay id={OV[1]} /></React.Suspense> : <App />}
     </Guard>
   </React.StrictMode>
 );

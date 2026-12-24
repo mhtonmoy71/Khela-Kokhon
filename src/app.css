@@ -3466,3 +3466,15 @@ button.lc-tag-potm svg { width: 12px; height: 12px; fill: none; stroke: currentC
 @media (prefers-reduced-motion: reduce) { .sc-pt-bar { animation: none; } }
 [data-theme="dark"] .sc-pt-key i.x, [data-theme="dark"] .sc-pt-bar i.x { background: repeating-linear-gradient(135deg, #4a5752 0 3px, #36413d 3px 6px); }
 [data-theme="dark"] .sc-pt-who .b small { color: #f6c344; }
+
+/* ── স্ট্রিম ওভারলের বাক্স (ম্যাচ পাতা) ── */
+.lc-ov { display: grid; gap: 10px; padding: 16px; }
+.lc-ov-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.lc-ov-h b { font-size: 15.5px; }
+.lc-ov p { margin: 0; font-size: 13.5px; line-height: 1.55; }
+.lc-ov-opts { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center; font-size: 13px; color: var(--muted); }
+.lc-ov-seg button { height: 32px; font-size: 13px; }
+.lc-ov-url { display: block; padding: 9px 11px; border-radius: 10px; background: var(--card2); border: 1px solid var(--line); font-size: 12px; word-break: break-all; color: var(--text); }
+.lc-ov-act { display: flex; gap: 8px; }
+.lc-ov-act .btn { flex: 1; text-align: center; text-decoration: none; }
+.lc-ov-steps { margin: 0; padding-left: 20px; font-size: 12.5px; color: var(--muted); line-height: 1.6; display: grid; gap: 4px; }

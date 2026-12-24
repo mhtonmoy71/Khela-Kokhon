@@ -1,0 +1,55 @@
+/* ═══ লাইভ স্ট্রিমের স্কোর ওভারলে (/local/m/:id/overlay) ═══ */
+.ov-root { position: fixed; inset: 0; pointer-events: none; font-family: "Hind Siliguri", "Inter", sans-serif; display: flex; justify-content: center; padding: calc(28px * var(--ov-s, 1)) 24px; }
+.ov-bottom { align-items: flex-end; }
+.ov-top { align-items: flex-start; }
+.ov-wrap { position: relative; transform: scale(var(--ov-s, 1)); transform-origin: bottom center; max-width: 100%; }
+.ov-top .ov-wrap { transform-origin: top center; }
+.ov-bar { display: flex; align-items: stretch; border-radius: 14px 14px 0 0; overflow: hidden; background: linear-gradient(180deg, #0b2a22, #06201a); color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.45); animation: ovIn .6s cubic-bezier(.2,.9,.2,1) both; }
+.ov-bar > div { display: flex; flex-direction: column; justify-content: center; padding: 10px 18px; border-left: 1px solid rgba(255,255,255,.08); white-space: nowrap; }
+.ov-team { background: linear-gradient(135deg, #00a86b, #00875a); border-left: 0 !important; align-items: center; }
+.ov-badge { font-family: Inter, sans-serif; font-weight: 800; font-size: 24px; letter-spacing: .04em; line-height: 1; }
+.ov-vs { font-size: 12px; opacity: .85; margin-top: 3px; font-weight: 600; }
+.ov-score b { font-family: Inter, "Hind Siliguri", sans-serif; font-size: 34px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.ov-score b i { font-style: normal; color: #7ee2b0; }
+.ov-score small { font-size: 13px; opacity: .8; margin-top: 3px; }
+.ov-bats { gap: 4px; min-width: 210px; }
+.ov-bat { display: flex; justify-content: space-between; align-items: baseline; gap: 18px; font-size: 16px; opacity: .75; }
+.ov-bat.on { opacity: 1; }
+.ov-bat.on span { color: #ffd166; }
+.ov-bat span { font-weight: 600; max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+.ov-bat b, .ov-bowl b { font-family: Inter, "Hind Siliguri", sans-serif; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ov-bat small, .ov-bowl small { font-weight: 500; opacity: .7; font-size: 13px; }
+.ov-bowl { font-size: 16px; gap: 3px; }
+.ov-bowl span { font-size: 13px; opacity: .75; font-weight: 600; }
+.ov-balls { flex-direction: row !important; align-items: center !important; gap: 5px; }
+.ov-balls i { min-width: 28px; height: 28px; padding: 0 5px; box-sizing: border-box; border-radius: 99px; display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 13px; background: rgba(255,255,255,.12); animation: ovBall .4s ease both; }
+.ov-balls i.dot { color: rgba(255,255,255,.6); }
+.ov-balls i.four { background: #1e88e5; }
+.ov-balls i.six { background: #8e24aa; }
+.ov-balls i.w { background: #e53935; }
+.ov-balls i.ex { background: #f0a500; color: #2a1d00; }
+.ov-strip { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 6px 18px; border-radius: 0 0 14px 14px; background: #ffd166; color: #2a1d00; font-weight: 700; font-size: 15px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.ov-strip-min { background: #eaf6f0; color: #06201a; }
+.ov-brand { font-size: 12px; font-weight: 700; opacity: .7; white-space: nowrap; }
+.ov-pop { position: absolute; left: 50%; bottom: calc(100% + 14px); transform: translateX(-50%); display: flex; align-items: center; gap: 16px; padding: 12px 26px; border-radius: 16px; color: #fff; white-space: nowrap; box-shadow: 0 16px 40px rgba(0,0,0,.5); animation: ovPop 4.5s cubic-bezier(.2,.9,.2,1) both; }
+.ov-top .ov-pop { bottom: auto; top: calc(100% + 14px); }
+.ov-pop b { font-family: Inter, "Hind Siliguri", sans-serif; font-size: 44px; font-weight: 900; line-height: 1; letter-spacing: .02em; }
+.ov-pop span { display: flex; flex-direction: column; font-size: 20px; font-weight: 700; line-height: 1.2; }
+.ov-pop em { font-style: normal; font-size: 15px; opacity: .85; font-weight: 600; }
+.ov-pop.four { background: linear-gradient(135deg, #1565c0, #1e88e5); }
+.ov-pop.six { background: linear-gradient(135deg, #6a1b9a, #ab47bc); }
+.ov-pop.out { background: linear-gradient(135deg, #b71c1c, #e53935); }
+@keyframes ovIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
+@keyframes ovBall { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes ovPop { 0% { opacity: 0; transform: translate(-50%, 30px) scale(.7); } 8% { opacity: 1; transform: translate(-50%, 0) scale(1.06); } 14% { transform: translate(-50%, 0) scale(1); } 88% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, 10px) scale(.95); } }
+@media (max-width: 760px) {
+  .ov-root { padding: 10px 6px; }
+  .ov-bar > div { padding: 7px 10px; }
+  .ov-bowl, .ov-balls { display: none !important; }
+  .ov-score b { font-size: 26px; }
+  .ov-badge { font-size: 18px; }
+  .ov-bat { font-size: 13px; gap: 10px; }
+  .ov-bats { min-width: 150px; }
+  .ov-pop b { font-size: 30px; }
+  .ov-pop span { font-size: 15px; }
+}
