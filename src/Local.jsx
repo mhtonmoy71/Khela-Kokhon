@@ -17,6 +17,7 @@ import { KO_RE, unplayed, bracket, pendingKo, stageDone } from "./tourFormat.js"
 import { WinProb, LiveWin, Projected, Phases, Turning, Impact, useWin } from "./insightsViz.jsx";
 import { autoPotm } from "./potm.js";
 import { MatchMatchups, PlayerMatchups } from "./Matchup.jsx";
+import { QrSheet } from "./Qr.jsx";
 
 // আলাদা অংশ নামাতে না পারলে (পুরোনো খোলা পাতা, সার্ভারে নতুন সংস্করণ): একবার নিজে থেকেই রিলোড, এরর পর্দা নয়
 const CHUNK_RE = /dynamically imported module|Importing a module script failed|error loading dynamically imported|ChunkLoadError|Loading chunk|Unable to preload CSS|Loading CSS chunk/i;
@@ -318,6 +319,7 @@ export function LocalPage({ user, goProfile, toast }) {
   if (k === "m" && id && sub === "score") page = <ScorePage key={id} id={id} {...P} />;
   else if (k === "m" && id && sub === "start") page = <StartMatch key={id} id={id} {...P} />;
   else if (k === "m" && id) page = <MatchView key={id} id={id} {...P} />;
+  else if (k === "join" && id) page = <JoinInvite key={id} token={id} {...P} />;
   else if (k === "new") page = <NewMatch {...P} />;
   else if (k === "t" && id) page = <TourPage key={id} id={id} {...P} />;
   else if (k === "team" && id) page = <TeamPage key={id} id={id} {...P} />;
@@ -564,6 +566,7 @@ function MatchView({ id, user, goProfile, toast }) {
   const [tab, setTab] = useStick("m:tab:" + id, "sum");
   const [fx, fire] = useFx();
   const [ovOpen, setOvOpen] = useState(false);
+  const [qr, setQr] = useState(false);
   const namesRef = useRef(names); namesRef.current = names;
   const lastSeq = useRef(null);
   useEffect(() => {
@@ -660,11 +663,14 @@ function MatchView({ id, user, goProfile, toast }) {
         {can && m.status === "scheduled" && <button className="btn" onClick={() => lgo(`/local/m/${m.id}/start`)}>{L("ম্যাচ শুরু করুন", "Start match")}</button>}
         {can && m.status === "live" && <button className="btn" onClick={() => lgo(`/local/m/${m.id}/score`)}>{L("স্কোর তুলুন", "Score")}</button>}
         <button className="btn ghost" onClick={share}>{L("শেয়ার", "Share")}</button>
+        <button className="btn ghost" onClick={() => setQr(true)}>{L("কিউআর", "QR")}</button>
         {m.status !== "done" && m.status !== "abandoned" && <FollowBtn user={user} kind="match" id={m.id} goProfile={goProfile} toast={toast} />}
         {m.status === "done" && <button className="btn ghost" onClick={pdf}>PDF</button>}
         {can && m.status !== "done" && <button className="btn ghost" onClick={() => setOvOpen((x) => !x)} aria-expanded={ovOpen}>{L("স্ট্রিম ওভারলে", "Stream overlay")}</button>}
       </div>
       {ovOpen && <OverlayBox m={m} toast={toast} onClose={() => setOvOpen(false)} />}
+      {qr && <QrSheet bn={lang === "bn"} toast={toast} onClose={() => setQr(false)} url={`${location.origin}/local/m/${m.id}`} file={`match-${m.id.slice(0, 8)}-qr.png`}
+        title={`${m.a?.name || ""} ${L("বনাম", "vs")} ${m.b?.name || ""}`} sub={m.tour?.name || (m.venue || "")} note={L("স্ক্যান করে বল-বাই-বল লাইভ স্কোর দেখুন", "Scan for ball-by-ball live score")} />}
       {m.status !== "scheduled" && st && (
         <>
           <MatchTabs m={m} st={st} balls={balls} nm={nm} tab={tab} setTab={setTab}>
@@ -685,6 +691,37 @@ function MatchView({ id, user, goProfile, toast }) {
         </div>
       )}
       {!user && m.status !== "done" && <div className="sec"><p className="muted lc-note">{L("স্কোরার হলে লগইন করুন।", "Scorer? Log in.")} <button className="link" onClick={goProfile}>{L("লগইন", "Log in")}</button></p></div>}
+    </>
+  );
+}
+
+// ── কিউআর আমন্ত্রণে যোগ: /local/join/<টোকেন> ──
+function JoinInvite({ token, user, goProfile }) {
+  const { L } = useL();
+  const [st, setSt] = useState(null);   // null | {ok,...} | {error}
+  useEffect(() => {
+    if (!user) return;
+    lc.rpc("lc_use_invite", { p_token: token }).then(setSt).catch(() => setSt({ error: "x" }));
+  }, [user?.id, token]);
+  useEffect(() => {
+    if (!st?.ok) return;
+    const to = st.scope === "match" ? `/local/m/${st.id}` : st.scope === "tournament" ? `/local/t/${st.id}` : `/local/team/${st.id}`;
+    const t = setTimeout(() => lgo(to, true), 1600);
+    return () => clearTimeout(t);
+  }, [st]);
+  if (!user) return <><Back /><div className="sec"><NeedLogin goProfile={goProfile} text={L("স্কোরার বা অ্যাডমিন হিসেবে যুক্ত হতে আগে লগইন করুন। তারপর আবার কিউআর স্ক্যান করুন বা এই পাতায় ফিরুন।", "Log in first, then scan the QR again.")} /></div></>;
+  if (!st) return <Loading />;
+  return (
+    <>
+      <Back />
+      <div className="sec">
+        <div className="card empty">
+          {st.ok ? <><b className="lc-join-ok">{st.role === "admin" ? L("আপনি এখন অ্যাডমিন", "You're now an admin") : L("আপনি এখন স্কোরার", "You're now a scorer")}</b><p className="muted">{L("পাতা খুলছে…", "Opening…")}</p></>
+            : st.error === "expired" ? L("এই আমন্ত্রণের মেয়াদ শেষ। নতুন কিউআর চেয়ে নিন।", "This invite has expired. Ask for a new QR.")
+            : st.error === "invalid" ? L("আমন্ত্রণটি ঠিক নেই। নতুন কিউআর চেয়ে নিন।", "Invalid invite. Ask for a new QR.")
+            : L("যুক্ত করা গেল না। পরে আবার চেষ্টা করুন।", "Couldn't join. Try again later.")}
+        </div>
+      </div>
     </>
   );
 }
@@ -1969,6 +2006,8 @@ export function AdminBox({ scope, id, toast, title }) {
   const [role, setRole] = useState(scope === "team" ? "admin" : "scorer");
   const [open, setOpen] = useState(false);
   const [byEmail, setByEmail] = useState(false);
+  const [qr, setQr] = useState(null);
+  const { lang } = useL();
   const load = () => lc.rpc("lc_admin_list", { p_scope: scope, p_id: id }).then(setList).catch(() => setList([]));
   async function addUser(x) {
     const r = await lc.rpc("lc_add_admin_user", { p_scope: scope, p_id: id, p_user: x.user_id, p_role: role }).catch(() => null);
@@ -1981,12 +2020,22 @@ export function AdminBox({ scope, id, toast, title }) {
     if (r?.ok) { setEmail(""); toast(L("যোগ হয়েছে", "Added")); load(); }
     else toast(r?.error === "nouser" ? L("এই ইমেইলে খেলা কখনে কোনো অ্যাকাউন্ট নেই। আগে তাঁকে সাইন আপ করতে বলুন।", "No account with this email. Ask them to sign up first.") : L("যোগ করা গেল না", "Couldn't add"), 4000);
   }
+  // কিউআর আমন্ত্রণ: স্ক্যান করে লগইন করলেই স্কোরার/অ্যাডমিন (২৪ ঘণ্টা)
+  async function invite() {
+    const r = await lc.rpc("lc_make_invite", { p_scope: scope, p_id: id, p_role: role }).catch((e) => ({ error: missingDb(e) ? "db" : "x" }));
+    if (r?.ok) setQr(r.token);
+    else toast(r?.error === "db" ? L("কিউআর আমন্ত্রণ শিগগির চালু হবে", "QR invites are coming soon") : L("আমন্ত্রণ তৈরি করা গেল না", "Couldn't create the invite"), 3000);
+  }
   async function remove(u) {
     const r = await lc.rpc("lc_remove_admin", { p_scope: scope, p_id: id, p_user: u }).catch(() => null);
     if (r?.ok) load(); else toast(r?.error === "last" ? L("শেষ অ্যাডমিনকে সরানো যায় না", "Can't remove the last admin") : L("সরানো গেল না", "Couldn't remove"), 3000);
   }
   return (
     <div className="card lc-admins">
+      {qr && <QrSheet bn={lang === "bn"} toast={toast} onClose={() => setQr(null)} url={`${location.origin}/local/join/${qr}`} file="scorer-invite-qr.png"
+        title={role === "admin" ? L("অ্যাডমিন হওয়ার আমন্ত্রণ", "Admin invite") : L("স্কোরার হওয়ার আমন্ত্রণ", "Scorer invite")} sub={title}
+        note={L("স্ক্যান করে লগইন করলেই যুক্ত হবেন · ২৪ ঘণ্টা", "Scan and log in to join · valid 24 hours")}
+        extra={<p className="muted lc-note qr-warn">{L("যাঁকে যুক্ত করতে চান শুধু তাঁকেই দেখান বা পাঠান। যিনি স্ক্যান করবেন তিনিই যুক্ত হবেন।", "Only show this to the person you want to add.")}</p>} />}
       <button className="lc-inn-h" onClick={() => setOpen((x) => !x)}><b>{title}</b><span className="muted">{open ? "−" : "+"}</span></button>
       {open && (
         <div className="lc-pad">
@@ -2010,6 +2059,7 @@ export function AdminBox({ scope, id, toast, title }) {
             ) : (
               <PersonPicker onPick={addUser} exclude={(list || []).map((a) => a.user_id)} placeholder={role === "admin" ? L("অ্যাডমিন করতে নাম লিখুন", "Type a name to add an admin") : L("স্কোরার করতে নাম লিখুন", "Type a name to add a scorer")} />
             )}
+            <button type="button" className="btn ghost block lc-adm-qr" onClick={invite}>{role === "admin" ? L("কিউআর দিয়ে অ্যাডমিন যোগ", "Add admin by QR") : L("কিউআর দিয়ে স্কোরার যোগ", "Add scorer by QR")}</button>
             <button type="button" className="link lc-adm-alt" onClick={() => setByEmail((x) => !x)}>{byEmail ? L("নাম দিয়ে খুঁজুন", "Search by name") : L("নামে না পেলে ইমেইল দিয়ে যোগ করুন", "Not found? Add by email")}</button>
             <small className="muted">{L("অ্যাডমিন সব বদলাতে পারেন; স্কোরার শুধু স্কোর তোলেন।", "Admins can change everything; scorers only score.")}</small>
           </div>
@@ -2281,6 +2331,7 @@ let PICKED_SEASON = null;   // ড্রপডাউন থেকে শেষ �
 function TourPage({ id, user, toast }) {
   const { L, N, lang } = useL();
   const [t, setT] = useStick("t:" + id, null);
+  const [tqr, setTqr] = useState(false);
   const [teams, setTeams] = useStick("t:teams:" + id, null);
   const [ms, setMs] = useStick("t:ms:" + id, null);
   const [balls, setBalls] = useStick("t:balls:" + id, null);
@@ -2382,6 +2433,7 @@ function TourPage({ id, user, toast }) {
     <>
       <div className="lc-topbar"><Back /><span className="lc-topbar-t">{L("টুর্নামেন্ট", "Tournament")}</span></div>
       <div className="lc-hero2 tour">
+        <button className="lc-hero-share lc-hero-qr" onClick={() => setTqr(true)} aria-label={L("কিউআর কোড", "QR code")}><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z" /></svg></button>
         <button className="lc-hero-share" onClick={share} aria-label={L("শেয়ার", "Share")}><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></svg></button>
         {can ? <PicEdit kind="tour" id={t.id} name={t.name} size={84} toast={toast} /> : <Pic kind="tour" id={t.id} name={t.name} size={84} />}
         <div className="lc-hero2-t"><h1>{t.name}{can && <button className="lc-name-e" onClick={() => setRename({ kind: "tour", id: t.id, series: t.series, en: t.name_en || t.name, bn: t.name_bn || "" })}>{L("নাম বদলান", "Edit name")}</button>}</h1>
@@ -2396,6 +2448,8 @@ function TourPage({ id, user, toast }) {
           )}
           <small>{[t.place, `${L("কোড", "Code")} ${t.code}`, (allMode ? allMs : ms) ? L(`${N((allMode ? allMs : ms).length)}টি ম্যাচ`, `${(allMode ? allMs : ms).length} matches`) : null].filter(Boolean).join(" · ")}</small></div>
       </div>
+      {tqr && <QrSheet bn={lang === "bn"} toast={toast} onClose={() => setTqr(false)} url={`${location.origin}/local/t/${t.id}`} file={`tournament-${t.code}-qr.png`}
+        title={t.name} sub={[t.place, L(`কোড ${t.code}`, `Code ${t.code}`)].filter(Boolean).join(" · ")} note={L("স্ক্যান করে লাইভ স্কোর, সূচি আর টেবিল দেখুন", "Scan for live scores, fixtures and table")} />}
       {rename && <RenameSheet r={rename} onClose={() => setRename(null)} onDone={() => { setRename(null); load(); }} toast={toast} />}
       {newSeason && <NewSeasonSheet t={t} n={seasons.length || 1} onClose={() => setNewSeason(false)} toast={toast} />}
       {can && <div className="lc-actions tf-acts3"><button className="btn" onClick={() => setFix({})}>{L("+ ম্যাচ", "+ Match")}</button><button className="btn ghost" onClick={() => setFmtOpen(true)}>{L("ফরম্যাট ও সূচি", "Format & fixtures")}</button>{(ms || []).some(unplayed) && <button className="btn ghost" onClick={() => setEdOpen(true)}>{L("সূচি সম্পাদনা", "Edit schedule")}</button>}</div>}
