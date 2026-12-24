@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { sb, DEMO, enablePush, pushOk, BellIcon, nameScore, bnSound, soundOf, useT, Loading, TrophyIcon, UserAvatar, DateStrip, dayRangeUTC, dayKey } from "./App.jsx";
 import { compute, resultText, pointsTable, playerStats, rankings, W_BN, bnNum, settingsOf, followOnMargin, stageName, keepersOf, ppOvers, statInns, BOWLER_W, clockText } from "./cricket.js";
 import { play, fxOf, soundOn, setSound } from "./lcFx.js";
+import { voiceOk, voiceOn, setVoice, speak, stopVoice, bnVoice, callOf } from "./lcVoice.js";
 import { makePlayerCard, shareImage } from "./localCard.js";
 import { MatchViz, CardViz } from "./matchViz.jsx";
 import { DetailViz, hasDetail, Commentary, PlayerExtra } from "./ballDetail.jsx";
@@ -280,6 +281,22 @@ export function SoundBtn() {
   );
 }
 
+// কণ্ঠে ঘোষণা চালু/বন্ধ (চার, ছক্কা, আউট, ওভার শেষ, ফল বাংলায় বলে)
+export function VoiceBtn() {
+  const { L } = useL();
+  const [on, setOn] = useState(voiceOn());
+  if (!voiceOk()) return null;
+  const click = () => {
+    const v = !on; setVoice(v); setOn(v);
+    if (v) speak(bnVoice() ? "কণ্ঠে ঘোষণা চালু হলো" : "Voice commentary on", bnVoice() ? "bn" : "en"); else stopVoice();
+  };
+  return (
+    <button className={"lc-snd lc-voice" + (on ? " on" : "")} onClick={click} aria-pressed={on} aria-label={L("কণ্ঠে ঘোষণা", "Voice commentary")} title={L("কণ্ঠে ঘোষণা", "Voice commentary")}>
+      <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" />{!on && <path d="M4 4l16 16" />}</svg>
+    </button>
+  );
+}
+
 // ছোট সহায়ক
 export function useL() {
   const { lang } = useT();
@@ -546,6 +563,7 @@ function MatchView({ id, user, goProfile, toast }) {
   const [tab, setTab] = useStick("m:tab:" + id, "sum");
   const [fx, fire] = useFx();
   const [ovOpen, setOvOpen] = useState(false);
+  const namesRef = useRef(names); namesRef.current = names;
   const lastSeq = useRef(null);
   useEffect(() => {
     let a = true;
@@ -555,7 +573,13 @@ function MatchView({ id, user, goProfile, toast }) {
         if (!a) return;
         // নতুন বল এলে (দর্শকের পাতায়) চার/ছক্কা/আউটের ঝলক আর শব্দ
         const top = bb?.[bb.length - 1];
-        if (lastSeq.current != null && top && top.seq > lastSeq.current) fire(fxOf(top.data));
+        if (lastSeq.current != null && top && top.seq > lastSeq.current) {
+          fire(fxOf(top.data));
+          if (voiceOn() && mm) {
+            const c = callOf(mm, compute(mm, bb.slice(0, -1)), compute(mm, bb), top.data, (pid) => namesRef.current[pid] || "");
+            if (c) setTimeout(() => speak(c.text, c.lang), 700);
+          }
+        }
         lastSeq.current = top?.seq ?? 0;
         setM(mm || false); setBalls(bb);
         if (mm) {
@@ -601,7 +625,7 @@ function MatchView({ id, user, goProfile, toast }) {
   return (
     <>
       <FxOverlay fx={fx} />
-      <div className="lc-topbar"><Back /><span className="lc-topbar-t">{m.tour ? <button className="link" onClick={() => lgo(`/local/t/${m.tour.id}`)}>{m.tour.name}</button> : L("ফ্রেন্ডলি ম্যাচ", "Friendly match")}</span><SoundBtn /></div>
+      <div className="lc-topbar"><Back /><span className="lc-topbar-t">{m.tour ? <button className="link" onClick={() => lgo(`/local/t/${m.tour.id}`)}>{m.tour.name}</button> : L("ফ্রেন্ডলি ম্যাচ", "Friendly match")}</span>{m.status === "live" && <VoiceBtn />}<SoundBtn /></div>
       <div className="lc-board">
         <div className="lc-board-k">
           {m.status === "live" ? <span className="lc-pill live">{L("লাইভ", "LIVE")}</span> : m.status === "done" ? <span className="lc-pill">{L("ফল", "RESULT")}</span> : m.status === "abandoned" ? <span className="lc-pill">{L("পরিত্যক্ত", "ABANDONED")}</span> : <span className="lc-pill">{L("আসছে", "UPCOMING")}</span>}
