@@ -567,6 +567,7 @@ function MatchView({ id, user, goProfile, toast }) {
   const [fx, fire] = useFx();
   const [ovOpen, setOvOpen] = useState(false);
   const [qr, setQr] = useState(false);
+  const [hl, setHl] = useState(false);
   const namesRef = useRef(names); namesRef.current = names;
   const lastSeq = useRef(null);
   useEffect(() => {
@@ -666,9 +667,11 @@ function MatchView({ id, user, goProfile, toast }) {
         <button className="btn ghost" onClick={() => setQr(true)}>{L("কিউআর", "QR")}</button>
         {m.status !== "done" && m.status !== "abandoned" && <FollowBtn user={user} kind="match" id={m.id} goProfile={goProfile} toast={toast} />}
         {m.status === "done" && <button className="btn ghost" onClick={pdf}>PDF</button>}
+        {m.status === "done" && st && <button className="btn ghost" onClick={() => setHl(true)}>{L("হাইলাইট কার্ড", "Highlights")}</button>}
         {can && m.status !== "done" && <button className="btn ghost" onClick={() => setOvOpen((x) => !x)} aria-expanded={ovOpen}>{L("স্ট্রিম ওভারলে", "Stream overlay")}</button>}
       </div>
       {ovOpen && <OverlayBox m={m} toast={toast} onClose={() => setOvOpen(false)} />}
+      {hl && st && <HighlightSheet m={m} st={st} nm={nm} balls={balls} toast={toast} onClose={() => setHl(false)} />}
       {qr && <QrSheet bn={lang === "bn"} toast={toast} onClose={() => setQr(false)} url={`${location.origin}/local/m/${m.id}`} file={`match-${m.id.slice(0, 8)}-qr.png`}
         title={`${m.a?.name || ""} ${L("বনাম", "vs")} ${m.b?.name || ""}`} sub={m.tour?.name || (m.venue || "")} note={L("স্ক্যান করে বল-বাই-বল লাইভ স্কোর দেখুন", "Scan for ball-by-ball live score")} />}
       {m.status !== "scheduled" && st && (
@@ -692,6 +695,52 @@ function MatchView({ id, user, goProfile, toast }) {
       )}
       {!user && m.status !== "done" && <div className="sec"><p className="muted lc-note">{L("স্কোরার হলে লগইন করুন।", "Scorer? Log in.")} <button className="link" onClick={goProfile}>{L("লগইন", "Log in")}</button></p></div>}
     </>
+  );
+}
+
+// ── ম্যাচ শেষের হাইলাইট কার্ড: স্টোরির মাপে কয়েকটা ছবি, একটা একটা করে বা একসাথে শেয়ার ──
+function HighlightSheet({ m, st, nm, balls, toast, onClose }) {
+  const { L, lang } = useL();
+  const ids = useMemo(() => { const s = new Set([m.potm]); for (const inn of st.inns) { inn.batters.forEach((b) => s.add(b.id)); inn.bowlers.forEach((b) => s.add(b.id)); } return [...s].filter(Boolean); }, [st]);
+  const photo = useImgs("player", ids);
+  const logo = useImgs("team", [m.a?.id, m.b?.id]);
+  const [cards, setCards] = useState(null);
+  const potm = m.potm || (() => { try { return autoPotm(m, balls || [], st)?.id || null; } catch { return null; } })();
+  useEffect(() => {
+    let a = true;
+    // ছবিগুলো আসার একটু সময় দিয়ে আঁকা
+    const t = setTimeout(async () => {
+      try {
+        const { makeHighlights } = await import("./highlights.js");
+        const list = await makeHighlights({ m, st, nm, photo, logo, potm, bn: lang === "bn" });
+        const withBlob = await Promise.all(list.map((x) => new Promise((ok) => x.c.toBlob((b) => ok({ k: x.k, url: x.c.toDataURL("image/jpeg", 0.85), blob: b }), "image/png"))));
+        if (a) setCards(withBlob);
+      } catch { if (a) setCards(false); }
+    }, 700);
+    return () => { a = false; clearTimeout(t); };
+  }, []);
+  const name = (k) => `${(m.a?.name || "a").slice(0, 12)}-${(m.b?.name || "b").slice(0, 12)}-${k}.png`.replace(/\s+/g, "-");
+  const text = `${m.a?.name} ${L("বনাম", "vs")} ${m.b?.name}\n${location.origin}/local/m/${m.id}`;
+  const shareAll = async () => {
+    const files = cards.map((c) => new File([c.blob], name(c.k), { type: "image/png" }));
+    try { if (navigator.canShare?.({ files })) { await navigator.share({ files, text }); return; } } catch (e) { if (e?.name === "AbortError") return; }
+    for (const c of cards) await shareImage(c.blob, name(c.k), text, null, lang === "bn");
+    toast(L("সব ছবি ডাউনলোড হয়েছে", "All images downloaded"));
+  };
+  return (
+    <div className="veil" onClick={onClose}>
+      <div className="sheet hl-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+        <div className="grab" />
+        <div className="qr-h"><b>{L("ম্যাচের হাইলাইট কার্ড", "Match highlight cards")}</b><button className="link" onClick={onClose}>{L("বন্ধ", "Close")}</button></div>
+        <p className="muted lc-note">{L("ফেসবুক বা ইনস্টাগ্রাম স্টোরির মাপে। যেকোনো ছবিতে চাপলে সেটা শেয়ার হবে।", "Story-sized. Tap any card to share it.")}</p>
+        <div className="hl-row">
+          {cards === null ? [0, 1, 2].map((k) => <div key={k} className="hl-card wait" />)
+            : cards === false ? <p className="muted">{L("ছবি তৈরি করা গেল না", "Couldn't create the cards")}</p>
+            : cards.map((c) => <button key={c.k} className="hl-card" onClick={() => shareImage(c.blob, name(c.k), text, toast, lang === "bn")}><img src={c.url} alt="" /></button>)}
+        </div>
+        <button className="btn block" disabled={!cards} onClick={shareAll}>{L("সব একসাথে শেয়ার", "Share all")}</button>
+      </div>
+    </div>
   );
 }
 
