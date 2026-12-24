@@ -16,6 +16,9 @@ const buzz = (p = 12) => { try { navigator.vibrate?.(p); } catch { /* ignore */ 
 const qKey = (id) => `kk_lc_q_${id}`;
 const readQ = (id) => { try { return JSON.parse(localStorage.getItem(qKey(id)) || "[]"); } catch { return []; } };
 const writeQ = (id, q) => { try { if (q.length) localStorage.setItem(qKey(id), JSON.stringify(q)); else localStorage.removeItem(qKey(id)); } catch { /* ignore */ } };
+// ফলো করা দর্শকদের নোটিফিকেশন: সার্ভার নিজেই বল দেখে নতুন ঘটনা বের করে (একই ঘটনা একবারই যায়)
+let pingT = 0;
+const pingFollowers = (id) => { clearTimeout(pingT); pingT = setTimeout(() => fetch(`/api/extra?type=lcpush&id=${id}`, { keepalive: true }).catch(() => {}), 1500); };
 const isNet = (e) => (typeof navigator !== "undefined" && navigator.onLine === false) || !e?.code || /fetch|network|timeout|load failed/i.test(e?.message || "");
 
 function Head({ title, back }) {
@@ -356,7 +359,7 @@ export function ScorePage({ id, user, goProfile, toast }) {
     if (!q.length) {
       toast(L("নেট ফিরেছে, সব বল সেভ হয়েছে", "Back online, all balls saved"), 2600);
       const fresh = await lc.balls(id).catch(() => null);
-      if (fresh && mRef.current) { setBalls(fresh); const ns2 = compute(mRef.current, fresh); sb.from("lc_matches").update({ summary: { ...summaryOf(mRef.current, ns2) }, status: ns2.cur.over ? "done" : "live", result: ns2.result || null, updated_at: new Date().toISOString() }).eq("id", id).then(() => {}, () => {}); }
+      if (fresh && mRef.current) { pingFollowers(id); setBalls(fresh); const ns2 = compute(mRef.current, fresh); sb.from("lc_matches").update({ summary: { ...summaryOf(mRef.current, ns2) }, status: ns2.cur.over ? "done" : "live", result: ns2.result || null, updated_at: new Date().toISOString() }).eq("id", id).then(() => {}, () => {}); }
     }
   }
   useEffect(() => {
@@ -466,7 +469,7 @@ export function ScorePage({ id, user, goProfile, toast }) {
     } else if (error) {
       toast(L("সেভ হয়নি। আবার চেষ্টা করুন।", "Not saved. Please retry."), 3500);
       setBalls(await lc.balls(id).catch(() => balls));
-    } else saveSummary(next).catch(() => {});
+    } else { saveSummary(next).catch(() => {}); pingFollowers(id); }
     setBusy(false);
   }
   // ফিফটি, সেঞ্চুরি, হ্যাটট্রিক, পাঁচ উইকেট: বড় করে উদযাপন

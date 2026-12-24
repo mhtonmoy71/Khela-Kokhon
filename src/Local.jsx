@@ -5,7 +5,7 @@
 // ═══════════════════════════════════════════════════════════════
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
-import { sb, DEMO, nameScore, bnSound, soundOf, useT, Loading, TrophyIcon, UserAvatar, DateStrip, dayRangeUTC, dayKey } from "./App.jsx";
+import { sb, DEMO, enablePush, pushOk, BellIcon, nameScore, bnSound, soundOf, useT, Loading, TrophyIcon, UserAvatar, DateStrip, dayRangeUTC, dayKey } from "./App.jsx";
 import { compute, resultText, pointsTable, playerStats, rankings, W_BN, bnNum, settingsOf, followOnMargin, stageName, keepersOf, ppOvers, statInns, BOWLER_W, clockText } from "./cricket.js";
 import { play, fxOf, soundOn, setSound } from "./lcFx.js";
 import { makePlayerCard, shareImage } from "./localCard.js";
@@ -635,6 +635,7 @@ function MatchView({ id, user, goProfile, toast }) {
         {can && m.status === "scheduled" && <button className="btn" onClick={() => lgo(`/local/m/${m.id}/start`)}>{L("ম্যাচ শুরু করুন", "Start match")}</button>}
         {can && m.status === "live" && <button className="btn" onClick={() => lgo(`/local/m/${m.id}/score`)}>{L("স্কোর তুলুন", "Score")}</button>}
         <button className="btn ghost" onClick={share}>{L("শেয়ার", "Share")}</button>
+        {m.status !== "done" && m.status !== "abandoned" && <FollowBtn user={user} kind="match" id={m.id} goProfile={goProfile} toast={toast} />}
         {m.status === "done" && <button className="btn ghost" onClick={pdf}>PDF</button>}
         {can && m.status !== "done" && <button className="btn ghost" onClick={() => setOvOpen((x) => !x)} aria-expanded={ovOpen}>{L("স্ট্রিম ওভারলে", "Stream overlay")}</button>}
       </div>
@@ -660,6 +661,49 @@ function MatchView({ id, user, goProfile, toast }) {
       )}
       {!user && m.status !== "done" && <div className="sec"><p className="muted lc-note">{L("স্কোরার হলে লগইন করুন।", "Scorer? Log in.")} <button className="link" onClick={goProfile}>{L("লগইন", "Log in")}</button></p></div>}
     </>
+  );
+}
+
+// ── ফলো: ম্যাচ বা দলের খবর ফোনে (উইকেট, ফিফটি, ইনিংস শেষ, ফল) · lc_follows, পাঠায় /api/extra?type=lcpush ──
+const followCache = new Map();
+function FollowBtn({ user, kind, id, goProfile, toast, small }) {
+  const { L } = useL();
+  const key = `${user?.id}:${kind}:${id}`;
+  const [on, setOn] = useState(followCache.get(key) ?? null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!user || DEMO) { setOn(false); return; }
+    if (followCache.has(key)) return;
+    sb.from("lc_follows").select("target_id").eq("user_id", user.id).eq("kind", kind).eq("target_id", id).maybeSingle()
+      .then(({ data, error }) => { const v = error ? false : !!data; followCache.set(key, v); setOn(v); });
+  }, [key]);
+  const click = async () => {
+    if (!user) return goProfile?.();
+    setBusy(true);
+    try {
+      if (on) {
+        const { error } = await sb.from("lc_follows").delete().eq("user_id", user.id).eq("kind", kind).eq("target_id", id);
+        if (error) throw error;
+        followCache.set(key, false); setOn(false); toast(L("ফলো বন্ধ করা হয়েছে", "Unfollowed"));
+      } else {
+        const { error } = await sb.from("lc_follows").upsert({ user_id: user.id, kind, target_id: id }, { onConflict: "user_id,kind,target_id" });
+        if (error) throw error;
+        followCache.set(key, true); setOn(true);
+        // এই ফোনে নোটিফিকেশন চালু না থাকলে চালু করা
+        const r = pushOk() && Notification.permission === "granted" ? "ok" : await enablePush(user);
+        if (r === "ok") toast(kind === "team" ? L("ফলো করছেন। এই দলের প্রতিটা ম্যাচের উইকেট, ফিফটি আর ফল ফোনে আসবে", "Following: you'll get this team's match alerts") : L("ফলো করছেন। উইকেট, ফিফটি, ইনিংস শেষ আর ফল ফোনে আসবে", "Following: wickets, fifties and the result will come to your phone"), 3600);
+        else if (r === "blocked") toast(L("ফলো হয়েছে, তবে এই ব্রাউজারে নোটিফিকেশন আটকানো। সাইটের সেটিংস থেকে চালু করুন", "Followed, but notifications are blocked in this browser"), 4200);
+        else toast(L("ফলো হয়েছে। খবর পেতে প্রোফাইল থেকে নোটিফিকেশন চালু করুন", "Followed. Turn on notifications in Profile to get alerts"), 3800);
+      }
+    } catch (e) {
+      toast(missingDb(e) ? L("ফলো করার সুবিধা শিগগির চালু হবে", "Following is coming soon") : L("হলো না, আবার চেষ্টা করুন", "Didn't work, try again"), 3000);
+    }
+    setBusy(false);
+  };
+  return (
+    <button className={"btn ghost lc-follow" + (on ? " on" : "") + (small ? " sm" : "")} onClick={click} disabled={busy || on === null} aria-pressed={!!on}>
+      <BellIcon on={!!on} size={small ? 15 : 17} />{on ? L("ফলো করছেন", "Following") : L("ফলো", "Follow")}
+    </button>
   );
 }
 
@@ -2009,6 +2053,7 @@ function TeamPage({ id, user, goProfile, toast }) {
         {can ? <PicEdit kind="team" id={t.id} name={t.name} size={84} toast={toast} /> : <Pic kind="team" id={t.id} name={t.name} size={84} />}
         <div><h1>{t.name}</h1><small>{[t.place, mem ? L(`${N(mem.length)} জন খেলোয়াড়`, `${mem.length} players`) : null].filter(Boolean).join(" · ")}</small>
           {can && <button className="lc-name-e" onClick={() => setRename({ kind: "team", id: t.id, en: t.name_en || t.name, bn: t.name_bn || "" })}>{L("নাম বদলান", "Edit name")}</button>}
+          <FollowBtn user={user} kind="team" id={t.id} goProfile={goProfile} toast={toast} small />
           <button className="lc-card-btn ghost lc-cmp-btn" onClick={() => lgo(`/local/compare?t=${t.id}`)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16M16 4v16M3 9l5-5 5 5M11 15l5 5 5-5" /></svg>{L("অন্য দলের সাথে তুলনা", "Compare with a team")}</button></div>
       </div>
       {(can || isMember) && (
