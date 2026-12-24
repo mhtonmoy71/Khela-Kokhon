@@ -3530,3 +3530,10 @@ button.lc-tag-potm svg { width: 12px; height: 12px; fill: none; stroke: currentC
 .lc-adm-qr { margin-top: 8px; }
 .lc-join-ok { display: block; font-size: 17px; color: var(--green); margin-bottom: 6px; }
 .lc-hero-qr { right: 60px !important; }
+
+/* ── হাইলাইট কার্ড ── */
+.hl-sheet { display: grid; gap: 10px; padding-bottom: 20px; }
+.hl-row { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 8px; scroll-snap-type: x mandatory; scrollbar-width: thin; }
+.hl-card { flex: none; width: 150px; aspect-ratio: 9 / 16; border-radius: 14px; overflow: hidden; padding: 0; border: 0; background: var(--card2); scroll-snap-align: start; box-shadow: 0 6px 18px rgba(0,0,0,.18); cursor: pointer; }
+.hl-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.hl-card.wait { animation: pulse 1.2s ease-in-out infinite alternate; }
