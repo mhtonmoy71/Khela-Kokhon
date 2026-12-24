@@ -18,6 +18,7 @@ import { WinProb, LiveWin, Projected, Phases, Turning, Impact, useWin } from "./
 import { autoPotm } from "./potm.js";
 import { MatchMatchups, PlayerMatchups } from "./Matchup.jsx";
 import { QrSheet } from "./Qr.jsx";
+import { TourBestXI } from "./BestXI.jsx";
 
 // আলাদা অংশ নামাতে না পারলে (পুরোনো খোলা পাতা, সার্ভারে নতুন সংস্করণ): একবার নিজে থেকেই রিলোড, এরর পর্দা নয়
 const CHUNK_RE = /dynamically imported module|Importing a module script failed|error loading dynamically imported|ChunkLoadError|Loading chunk|Unable to preload CSS|Loading CSS chunk/i;
@@ -2555,7 +2556,7 @@ function TourPage({ id, user, toast }) {
               </label>
             </div>
           )}
-          {(() => { const its = scope === id ? items : other[scope] || null; return <><Leaderboard key={scope} items={its} names={names} />{its?.length > 0 && <h2 className="lc-ts-h">{L("সামগ্রিক পরিসংখ্যান", "Tournament overview")}</h2>}<TourSummary items={its} names={names} />{its?.length > 1 && <Records items={its} names={names} />}</>; })()}
+          {(() => { const its = scope === id ? items : other[scope] || null; return <><Leaderboard key={scope} items={its} names={names} />{its?.length > 0 && <h2 className="lc-ts-h">{L("সামগ্রিক পরিসংখ্যান", "Tournament overview")}</h2>}<TourSummary items={its} names={names} />{its?.length > 1 && <TourBestXI items={its} names={names} tour={t.name} toast={toast} />}{its?.length > 1 && <Records items={its} names={names} />}</>; })()}
         </div>
       )}
       {tab === "honours" && <Honours seasons={seasons.length ? seasons : [t]} />}

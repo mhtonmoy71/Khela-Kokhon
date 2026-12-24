@@ -3537,3 +3537,25 @@ button.lc-tag-potm svg { width: 12px; height: 12px; fill: none; stroke: currentC
 .hl-card { flex: none; width: 150px; aspect-ratio: 9 / 16; border-radius: 14px; overflow: hidden; padding: 0; border: 0; background: var(--card2); scroll-snap-align: start; box-shadow: 0 6px 18px rgba(0,0,0,.18); cursor: pointer; }
 .hl-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .hl-card.wait { animation: pulse 1.2s ease-in-out infinite alternate; }
+
+/* ── সেরা একাদশ ── */
+.xi-pot { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; text-align: left; color: var(--text); font: inherit; cursor: pointer; background: linear-gradient(135deg, rgba(245,183,51,.16), rgba(245,183,51,.03)); border: 1px solid rgba(245,183,51,.45); }
+.xi-pot-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.xi-pot-t small { font-size: 11px; font-weight: 700; color: #b7791f; letter-spacing: .02em; }
+.xi-pot-t b { font-size: 18px; }
+.xi-pot-t em { font-style: normal; font-size: 12.5px; color: var(--muted); }
+.xi-pts { font-style: normal; display: grid; text-align: center; font-size: 22px; font-weight: 800; color: #b7791f; line-height: 1.1; }
+.xi-pts small { font-size: 10.5px; font-weight: 600; color: var(--muted); }
+.xi-run { margin: 6px 2px 0; }
+.xi-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.xi-h .btn.sm { height: 30px; padding: 0 12px; font-size: 12.5px; }
+.xi { padding: 4px 0; }
+.xi-r { display: grid; grid-template-columns: 20px 38px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; padding: 8px 14px; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.xi-r:last-child { border-bottom: 0; }
+.xi-n { font-size: 12px; font-weight: 700; color: var(--muted); text-align: center; }
+.xi-who { display: grid; min-width: 0; }
+.xi-who b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xi-who small { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xi-c { font-style: normal; font-size: 10px; font-weight: 800; background: #f5b733; color: #3a2a00; border-radius: 99px; padding: 1px 6px; margin-left: 6px; vertical-align: 2px; }
+.xi-st { font-size: 12px; color: var(--muted); text-align: right; max-width: 150px; }
+[data-theme="dark"] .xi-pot-t small, [data-theme="dark"] .xi-pts { color: #fcd34d; }
