@@ -19,6 +19,7 @@ import { autoPotm } from "./potm.js";
 import { MatchMatchups, PlayerMatchups } from "./Matchup.jsx";
 import { QrSheet } from "./Qr.jsx";
 import { TourBestXI } from "./BestXI.jsx";
+import AuctionBanner from "./AuctionBanner.jsx";
 
 // আলাদা অংশ নামাতে না পারলে (পুরোনো খোলা পাতা, সার্ভারে নতুন সংস্করণ): একবার নিজে থেকেই রিলোড, এরর পর্দা নয়
 const CHUNK_RE = /dynamically imported module|Importing a module script failed|error loading dynamically imported|ChunkLoadError|Loading chunk|Unable to preload CSS|Loading CSS chunk/i;
@@ -419,7 +420,7 @@ const when = (iso, lang) => `${new Date(iso).toLocaleDateString(lang === "bn" ? 
 
 // ═════════ লোকাল হোম: ফুটবলের মতো তারিখের সারি, দিনের ম্যাচ টুর্নামেন্ট ধরে ═════════
 function LocalHome({ user, goProfile, toast }) {
-  const { L, N } = useL();
+  const { L, N, lang } = useL();
   const [day, setDay] = useState(() => dayKey(new Date()));
   const [list, setList] = useStick("home:list", null);
   const [live, setLive] = useStick("home:live", null);
@@ -471,6 +472,7 @@ function LocalHome({ user, goProfile, toast }) {
         </form>
       )}
       {err && missingDb(err) && <div className="sec"><div className="card empty">{L("লোকাল ক্রিকেট এখনো চালু হয়নি।", "Local cricket isn't set up yet.")}</div></div>}
+      <AuctionBanner lang={lang} onOpen={(p) => lgo(p)} />
       <div className="sec">
         <div className="sec-h"><h2>{liveOn ? L("এখন চলছে", "Live now") : dayTitle(day, L, N)}</h2></div>
         {shown === null ? <div className="card"><div className="spin" /></div> : shown.length ? <TourGroups list={shown} /> : (
@@ -2416,6 +2418,11 @@ function TourPage({ id, user, toast }) {
   const [names, setNames] = useStick("t:names:" + id, {});
   const [can, setCan] = useState(false);
   const [tab, setTab] = useStick("t:tab:" + id, "matches");
+  // হোমপেজের নিলামের জানালা থেকে এলে সরাসরি নিলাম ট্যাব (?tab=auction)
+  useEffect(() => {
+    const q = new URLSearchParams(location.search).get("tab");
+    if (q) { setTab(q); history.replaceState(history.state, "", location.pathname); }
+  }, [id]);
   const [adding, setAdding] = useState(false);
   const [fix, setFix] = useState(null);
   const [fmtOpen, setFmtOpen] = useState(false);

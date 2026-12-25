@@ -2888,6 +2888,7 @@ function Matches({ user, myTeams, comps, preds, onOpen, goProfile }) {
       {/* প্রথমবার: প্রিয় দলের খেলা আসার আগে জায়গা রাখা, যাতে নিচের তালিকা লাফিয়ে না নামে */}
       {fav.length > 0 && mine === null && <div className="sec"><div className="card fol-ph" style={{ height: 56 + Math.min(fav.length, 3) * 44 }} /></div>}
 
+      {!DEMO && <Suspense fallback={null}><AuctionBanner lang={lang} onOpen={(p) => nav.openLocal(p)} /></Suspense>}
       {!mid && <div className="sec dl-teaser-wrap"><DailyTeaser user={user} /></div>}
       <div className={liveOn ? "ds-off" : undefined}><DateStrip day={day} setDay={setDay} /></div>
       {!wide && <div className="chips">
@@ -6758,6 +6759,7 @@ const LocalPage = lazyPick(() => import("./Local.jsx"), "LocalPage");
 const LocalProfileCard = lazyPick(() => import("./Local.jsx"), "LocalProfileCard");
 const ClaimSheet = lazyPick(() => import("./Local.jsx"), "ClaimSheet");
 const LocalSearch = lazyPick(() => import("./Local.jsx"), "LocalSearch");
+const AuctionBanner = lazy(() => import("./AuctionBanner.jsx"));
 
 export default function App() {
   // হোম ছাড়া অন্য পাতায় খুললেও স্প্ল্যাশ বেশিক্ষণ না থাকে

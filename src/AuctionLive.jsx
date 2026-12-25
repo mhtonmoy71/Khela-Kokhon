@@ -97,7 +97,10 @@ export default function AuctionLive({ tid }) {
         {cur ? (
           <>
             <section className="aul-player" key={cur.player_id}>
-              <div className="aul-ph">{photo(cur.player_id) ? <img src={photo(cur.player_id)} alt="" /> : <span>{cur.name.slice(0, 1)}</span>}</div>
+              <div className="aul-ph">
+                {photo(cur.player_id) ? <img src={photo(cur.player_id)} alt="" /> : <span>{cur.name.slice(0, 1)}</span>}
+                <em className="aul-ph-n">#{N(pl.indexOf(cur) + 1)}<small>/{N(pl.length)}</small></em>
+              </div>
               <div className="aul-pinfo">
                 <div className="aul-chips">{cur.grp && <i className="gold">{cur.grp}</i>}{cur.role && <i>{cur.role}</i>}</div>
                 <h1>{cur.name}</h1>
@@ -106,6 +109,8 @@ export default function AuctionLive({ tid }) {
               </div>
             </section>
             <section className={"aul-bid" + (lead ? " has" : "")}>
+              {lead && logos[lead.id] && <img className="aul-wm" src={logos[lead.id]} alt="" key={"wm" + lead.id} />}
+              {lead && <i className="aul-pulse" key={"p" + a.cur_bid} />}
               <small>{lead ? L("বর্তমান ডাক", "Current bid") : L("ডাক শুরু", "Opening bid")}</small>
               <div className="aul-amt" key={a.cur_bid + ":" + a.cur_team}>{M(a.cur_bid)}</div>
               {lead ? (
@@ -121,7 +126,7 @@ export default function AuctionLive({ tid }) {
               </div>
               {myBids.length > 0 && (
                 <ol className="aul-hist">
-                  {myBids.slice(0, 5).map((b, i) => <li key={b.id} className={i === 0 ? "top" : ""}><Logo t={T[b.team_id]} src={logos[b.team_id]} /><span>{T[b.team_id]?.short || T[b.team_id]?.name}</span><b>{M(b.bid)}</b></li>)}
+                  {myBids.slice(0, 4).map((b, i) => <li key={b.id} className={i === 0 ? "top" : ""}><Logo t={T[b.team_id]} src={logos[b.team_id]} /><span>{T[b.team_id]?.name}{b.by_name && <small> · {b.by_name}</small>}</span><b>{M(b.bid)}</b></li>)}
                 </ol>
               )}
             </section>
@@ -133,6 +138,15 @@ export default function AuctionLive({ tid }) {
         )}
       </main>
 
+      <div className="aul-bottom">
+      {/* সদ্য বিক্রির চলমান লেখা */}
+      {sold.length > 0 && (
+        <div className="aul-ticker"><b>{L("সদ্য বিক্রি", "Just sold")}</b>
+          <div className="aul-tick-in"><div className="aul-tick-run" style={{ animationDuration: `${Math.max(18, Math.min(sold.length, 10) * 6)}s` }}>
+            {[0, 1].map((k) => <span key={k}>{[...sold].sort((x, y) => new Date(y.sold_at) - new Date(x.sold_at)).slice(0, 10).map((x) => <i key={x.player_id}><Logo t={T[x.team_id]} src={logos[x.team_id]} />{x.name} <s>→</s> {T[x.team_id]?.short || T[x.team_id]?.name} <em>{M(x.price)}</em></i>)}</span>)}
+          </div></div>
+        </div>
+      )}
       {/* দলের বাজেট */}
       <footer className="aul-purses" style={{ "--n": teams.length || 1 }}>
         {teams.map((t) => {
@@ -150,6 +164,7 @@ export default function AuctionLive({ tid }) {
           );
         })}
       </footer>
+      </div>
 
       {stamp && <Stamp s={stamp} T={T} logos={logos} photo={photo} L={L} M={M} />}
     </div>
@@ -232,6 +247,7 @@ function Stamp({ s, T, logos, photo, L, M }) {
   const x = s.x, t = T[x.team_id], ok = x.status === "sold";
   return (
     <div className={"aul-stamp " + (ok ? "sold" : "unsold")} style={t ? { "--c": t.color } : undefined}>
+      {ok && <div className="aul-confetti">{Array.from({ length: 48 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 12) * 0.12}s`, animationDuration: `${2.6 + (i % 5) * 0.4}s`, background: i % 3 === 0 ? "var(--c, #fbbf24)" : i % 3 === 1 ? "#fbbf24" : "#fff" }} />)}</div>}
       <div className="aul-stamp-card">
         <div className="aul-stamp-ph">{photo(x.player_id) ? <img src={photo(x.player_id)} alt="" /> : <span>{x.name.slice(0, 1)}</span>}</div>
         <h2>{x.name}</h2>
