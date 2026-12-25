@@ -7,6 +7,7 @@
 //  সব লেখা সার্ভারের ফাংশন দিয়ে (supabase/lc_auction.sql, lc_auction_v2.sql)
 // ═══════════════════════════════════════════════════════════════
 import { useEffect, useMemo, useState } from "react";
+import { sb } from "./App.jsx";
 import { useL, lc, Pic, PersonPicker, lgo } from "./Local.jsx";
 import { QrSheet } from "./Qr.jsx";
 import { useAuctionData, maxBid, nextBid, stepAt, aucMissing } from "./auctionData.js";
@@ -158,7 +159,7 @@ export default function Auction({ t, can, user, toast }) {
       <p className="muted lc-note">{L("প্রতিটা দলের প্রতিনিধিকে তাঁর দলের পেডল কিউআর দিন। তিনি লগইন করে নিজের ফোন থেকে ডাক দেবেন, আর হোস্ট হিসেবে আপনি পর্দায় ঘোষণা করবেন। চাইলে আপনিও ওপরের বোতাম দিয়ে যেকোনো দলের হয়ে ডাক তুলতে পারেন।", "Give each team's representative their paddle QR. They log in and bid from their phone while you host.")}</p>
 
       <Purses {...{ a, pl, teams, L, N, M }} />
-      <Pool {...{ a, pl, groups, T, busy, call, L, N, M, toast }} />
+      <Pool {...{ t, a, pl, groups, T, busy, call, L, N, M, toast }} reload={D.reload} />
       {bids.length > 0 && (
         <>
           <h2 className="lc-ts-h">{L("শেষ ডাক", "Recent bids")}</h2>
@@ -270,10 +271,11 @@ function Row({ x, T, M }) {
 }
 
 // খেলোয়াড়ের তালিকা (হোস্ট)
-function Pool({ a, pl, groups, T, busy, call, L, N, M, toast }) {
+function Pool({ t, a, pl, groups, T, busy, call, L, N, M, toast, reload }) {
   const [tab, setTab] = useState("pool");
   const [def, setDef] = useState({ role: "", grp: "", base: "" });
   const [ed, setEd] = useState(null);
+  const [imp, setImp] = useState(null);   // "hist" | "file"
   const exclude = pl.map((x) => x.player?.user_id).filter(Boolean);
   const addIds = (ids) => call("lc_auction_add", { p_a: a.id, p_players: ids, p_base: def.base === "" ? null : +def.base, p_role: def.role || null, p_grp: def.grp || null }, (r) => toast(L(`${N(r.added)} জন যোগ হয়েছে`, `${r.added} added`)));
   async function addName(n) {
@@ -304,6 +306,7 @@ function Pool({ a, pl, groups, T, busy, call, L, N, M, toast }) {
           </div>
         ))}
       </div>
+      {imp && <ImportSheet mode={imp} t={t} a={a} pl={pl} def={def} L={L} N={N} toast={toast} reload={reload} onClose={() => setImp(null)} />}
       {a.status !== "done" && (
         <div className="card auc-add">
           <b>{L("তালিকায় খেলোয়াড় যোগ", "Add players to the pool")}</b>
@@ -311,6 +314,10 @@ function Pool({ a, pl, groups, T, busy, call, L, N, M, toast }) {
             <select value={def.role} onChange={(e) => setDef({ ...def, role: e.target.value })}><option value="">{L("ভূমিকা", "Role")}</option>{ROLES.map((r) => <option key={r}>{r}</option>)}</select>
             <input value={def.grp} onChange={(e) => setDef({ ...def, grp: e.target.value })} placeholder={L("সেট (যেমন মার্কি)", "Set (e.g. Marquee)")} />
             <input type="number" inputMode="numeric" value={def.base} onChange={(e) => setDef({ ...def, base: e.target.value })} placeholder={L(`ভিত্তি ${a.base}`, `Base ${a.base}`)} />
+          </div>
+          <div className="auc-imp-b">
+            <button className="btn ghost" onClick={() => setImp("hist")}>{L("আগের খেলোয়াড় একসাথে আনুন", "Import past players")}</button>
+            <button className="btn ghost" onClick={() => setImp("file")}>{L("এক্সেল / CSV ফাইল", "Excel / CSV file")}</button>
           </div>
           <PersonPicker onPick={addUser} onPlayer={(p) => addIds([p.id])} onName={addName} exclude={exclude} busy={busy} placeholder={L("নাম লিখুন (কমা দিয়ে একসাথে কয়েকজন)", "Type names (comma-separated for many)")} />
           <small className="muted">{L("ওপরের ভূমিকা, সেট আর ভিত্তিমূল্য নতুন যোগ হওয়া সবার ক্ষেত্রে বসবে। পরে কারও নামে চেপে আলাদা করে বদলানো যায়।", "Role, set and base above apply to everyone you add now. Tap a name later to change it.")}</small>
@@ -371,5 +378,194 @@ function Setup({ L, a, onSave, busy, intro }) {
       </details>
       <button className="btn block" disabled={busy}>{intro ? L("নিলাম খুলুন", "Create auction") : L("সেভ করুন", "Save")}</button>
     </form>
+  );
+}
+
+// ── একসাথে খেলোয়াড় আনা: আগের মৌসুম/টুর্নামেন্ট থেকে, বা এক্সেল/CSV ফাইল থেকে ──
+async function pastPlayers(tourIds) {
+  const ids = new Map();   // খেলোয়াড় → কত ম্যাচ
+  const ms = (await sb.from("lc_matches").select("xi").in("tournament_id", tourIds).neq("status", "scheduled").limit(2000)).data || [];
+  for (const m of ms) for (const id of [...(m.xi?.a || []), ...(m.xi?.b || [])]) if (/^[0-9a-f-]{36}$/.test(id)) ids.set(id, (ids.get(id) || 0) + 1);
+  const tt = (await sb.from("lc_tournament_teams").select("team_id").in("tournament_id", tourIds)).data || [];
+  if (tt.length) {
+    const sq = (await sb.from("lc_team_players").select("player_id").in("team_id", tt.map((x) => x.team_id)).limit(3000)).data || [];
+    for (const x of sq) if (!ids.has(x.player_id)) ids.set(x.player_id, 0);
+  }
+  const all = [...ids.keys()], out = [];
+  for (let i = 0; i < all.length; i += 150) out.push(...((await sb.from("lc_players").select("id,name,name_bn").in("id", all.slice(i, i + 150))).data || []));
+  return out.map((p) => ({ ...p, n: ids.get(p.id) || 0 })).sort((x, y) => y.n - x.n || x.name.localeCompare(y.name));
+}
+const clean = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+const key = (s) => clean(s).toLowerCase();
+function parseCSV(text) {
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === "," || c === "\t" || c === ";") { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter((r) => r.some((x) => clean(x)));
+}
+// প্রথম সারি শিরোনাম হলে কলাম চেনা; না হলে প্রথম কলাম নাম
+function toRows(grid) {
+  if (!grid.length) return [];
+  const h = grid[0].map((x) => key(x));
+  const find = (re) => h.findIndex((x) => re.test(x));
+  const ci = { name: find(/^(name|player|নাম|খেলোয়াড়)/), role: find(/(role|ভূমিকা|ধরন|type)/), grp: find(/(set|সেট|group|grp|ক্যাটাগরি|category)/), base: find(/(base|ভিত্তি|price|দাম|মূল্য)/) };
+  const header = ci.name >= 0 || ci.role >= 0 || ci.base >= 0;
+  if (ci.name < 0) ci.name = 0;
+  const num = (v) => { const n = parseInt(String(v ?? "").replace(/[০-৯]/g, (d) => "০১২৩৪৫৬৭৮৯".indexOf(d)).replace(/[^0-9]/g, ""), 10); return Number.isFinite(n) ? n : null; };
+  return (header ? grid.slice(1) : grid).map((r) => ({ name: clean(r[ci.name]).slice(0, 60), role: ci.role >= 0 ? clean(r[ci.role]) : "", grp: ci.grp >= 0 ? clean(r[ci.grp]) : "", base: ci.base >= 0 ? num(r[ci.base]) : null })).filter((r) => r.name);
+}
+
+function ImportSheet({ mode, t, a, pl, def, L, N, toast, reload, onClose }) {
+  const inPool = useMemo(() => new Set(pl.map((x) => x.player_id)), [pl]);
+  const [src, setSrc] = useState("series");
+  const [tours, setTours] = useState([]);
+  const [list, setList] = useState(null);        // আগের খেলোয়াড়
+  const [pick, setPick] = useState(new Set());
+  const [q, setQ] = useState("");
+  const [rows, setRows] = useState(null);        // ফাইলের সারি
+  const [busy, setBusy] = useState(false);
+  const [prog, setProg] = useState(null);
+  const nm = (p) => p.name_bn || p.name;
+  useEffect(() => { if (mode === "hist") sb.from("lc_tournaments").select("id,name,name_bn,season,series").eq("hidden", false).order("created_at", { ascending: false }).limit(200).then(({ data }) => setTours(data || [])); }, [mode]);
+  useEffect(() => {
+    if (mode !== "hist") return;
+    let ok = true; setList(null); setPick(new Set());
+    const ids = src === "series" ? (tours.filter((x) => t.series && x.series === t.series).map((x) => x.id).concat(t.id)) : [src];
+    if (src === "series" && !tours.length) return;
+    pastPlayers([...new Set(ids)]).then((r) => { if (!ok) return; const fresh = r.filter((p) => !inPool.has(p.id)); setList(fresh); setPick(new Set(fresh.map((p) => p.id))); }).catch(() => ok && setList([]));
+    return () => { ok = false; };
+  }, [mode, src, tours.length]);
+
+  async function readFile(f) {
+    if (!f) return;
+    setBusy(true);
+    try {
+      let grid;
+      if (/\.xlsx?$/i.test(f.name)) { const { default: readXlsx } = await import("read-excel-file"); grid = (await readXlsx(f)).map((r) => r.map((c) => (c == null ? "" : String(c)))); }
+      else grid = parseCSV(await f.text());
+      const r = toRows(grid);
+      if (!r.length) { toast(L("ফাইলে কোনো নাম পাওয়া যায়নি", "No names found in the file"), 3000); return; }
+      // একই নামের আগের প্রোফাইল খোঁজা (এই সিরিজে খেলেছেন এমন আগে)
+      const names = [...new Set(r.map((x) => x.name))];
+      const found = [];
+      for (let i = 0; i < names.length; i += 100) {
+        const part = names.slice(i, i + 100);
+        const [x1, x2] = await Promise.all([sb.from("lc_players").select("id,name,name_bn").in("name", part), sb.from("lc_players").select("id,name,name_bn").in("name_bn", part)]);
+        found.push(...(x1.data || []), ...(x2.data || []));
+      }
+      const seriesIds = t.series ? ((await sb.from("lc_tournaments").select("id").eq("series", t.series)).data || []).map((x) => x.id) : [t.id];
+      const known = new Set((await pastPlayers(seriesIds)).map((p) => p.id));
+      const byName = new Map();
+      for (const p of found) for (const k of [key(p.name), key(p.name_bn)]) if (k) { const l = byName.get(k) || []; if (!l.some((y) => y.id === p.id)) l.push(p); byName.set(k, l); }
+      setRows(r.map((x) => {
+        const c = (byName.get(key(x.name)) || []).sort((p, q2) => (known.has(q2.id) ? 1 : 0) - (known.has(p.id) ? 1 : 0));
+        return { ...x, match: c[0] || null, many: c.length, use: !!c[0], dup: c[0] && inPool.has(c[0].id) };
+      }));
+    } catch { toast(L("ফাইলটা পড়া গেল না। .xlsx বা .csv দিন।", "Couldn't read the file. Use .xlsx or .csv."), 3500); }
+    finally { setBusy(false); }
+  }
+  function template() {
+    const csv = "\ufeffনাম,ভূমিকা,সেট,ভিত্তিমূল্য\nসাকিব আল হাসান,অলরাউন্ডার,মার্কি,2000\nতামিম ইকবাল,ব্যাটার,সেট ১,1000\nমুস্তাফিজুর রহমান,বোলার,সেট ১,1000\n";
+    const u = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    const el = document.createElement("a"); el.href = u; el.download = "nilam-players.csv"; el.click(); setTimeout(() => URL.revokeObjectURL(u), 3000);
+  }
+  async function addGroups(items) {   // items: [{id, base, role, grp}]
+    const g = new Map();
+    for (const x of items) { const k = [x.base ?? "", x.role || "", x.grp || ""].join("|"); if (!g.has(k)) g.set(k, { ...x, ids: [] }); g.get(k).ids.push(x.id); }
+    let added = 0;
+    for (const x of g.values()) for (let i = 0; i < x.ids.length; i += 200) {
+      const r = await lc.rpc("lc_auction_add", { p_a: a.id, p_players: x.ids.slice(i, i + 200), p_base: x.base ?? null, p_role: x.role || null, p_grp: x.grp || null });
+      if (!r?.ok) throw new Error(r?.error || "x");
+      added += r.added || 0;
+    }
+    return added;
+  }
+  const dBase = def.base === "" ? null : +def.base;
+  async function importHist() {
+    setBusy(true);
+    try { const n = await addGroups([...pick].map((id) => ({ id, base: dBase, role: def.role, grp: def.grp }))); toast(L(`${N(n)} জন যোগ হয়েছে`, `${n} added`)); await reload(); onClose(); }
+    catch { toast(L("যোগ করা গেল না", "Couldn't add"), 3000); } finally { setBusy(false); }
+  }
+  async function importFile() {
+    setBusy(true);
+    try {
+      const todo = rows.filter((r) => !r.dup);
+      const items = [];
+      for (const [i, r] of todo.entries()) {
+        setProg(`${N(i + 1)}/${N(todo.length)}`);
+        const id = r.use && r.match ? r.match.id : (await lc.newPlayer(r.name)).id;
+        items.push({ id, base: r.base ?? dBase, role: r.role || def.role, grp: r.grp || def.grp });
+      }
+      const n = await addGroups(items);
+      toast(L(`${N(n)} জন যোগ হয়েছে`, `${n} added`)); await reload(); onClose();
+    } catch { toast(L("সবাইকে যোগ করা গেল না, তালিকা দেখে আবার চেষ্টা করুন", "Some couldn't be added"), 3500); }
+    finally { setBusy(false); setProg(null); }
+  }
+  const shown = (list || []).filter((p) => !q.trim() || key(nm(p)).includes(key(q)) || key(p.name).includes(key(q)));
+  const series = tours.filter((x) => t.series && x.series === t.series && x.id !== t.id);
+  return (
+    <div className="veil" onClick={onClose}>
+      <div className="sheet auc-imp" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+        <div className="grab" />
+        <div className="qr-h"><b>{mode === "hist" ? L("আগের খেলোয়াড় একসাথে আনুন", "Import past players") : L("এক্সেল / CSV থেকে খেলোয়াড়", "Players from Excel / CSV")}</b><button className="link" onClick={onClose}>{L("বন্ধ", "Close")}</button></div>
+        {(def.role || def.grp || def.base !== "") && <small className="muted">{L("সবার জন্য বসবে: ", "Applied to all: ")}{[def.role, def.grp, def.base !== "" ? `৳${N(def.base)}` : null].filter(Boolean).join(" · ")}</small>}
+        {mode === "hist" ? (
+          <>
+            <select className="auc-imp-src" value={src} onChange={(e) => setSrc(e.target.value)}>
+              <option value="series">{L(`এই টুর্নামেন্টের সব মৌসুম${series.length ? ` (${N(series.length + 1)}টি)` : ""}`, "All seasons of this tournament")}</option>
+              {tours.filter((x) => x.id !== t.id).map((x) => <option key={x.id} value={x.id}>{x.name_bn || x.name}{x.season ? ` · ${L("মৌসুম", "S")} ${N(x.season)}` : ""}</option>)}
+            </select>
+            {list === null ? <div className="auc-imp-wait">{L("খেলোয়াড় খুঁজছি…", "Finding players…")}</div> : !list.length ? <p className="muted lc-note">{L("এখান থেকে নতুন কেউ নেই। সবাই হয় তালিকায় আছেন, নয়তো এই টুর্নামেন্টে কোনো খেলা বা স্কোয়াড নেই।", "No new players here.")}</p> : (
+              <>
+                <div className="auc-imp-bar">
+                  <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("নাম খুঁজুন", "Search")} />
+                  <button className="link" onClick={() => setPick(pick.size === list.length ? new Set() : new Set(list.map((p) => p.id)))}>{pick.size === list.length ? L("কাউকে না", "None") : L("সবাই", "All")}</button>
+                </div>
+                <div className="auc-imp-list">
+                  {shown.map((p) => (
+                    <label key={p.id} className="auc-imp-r">
+                      <input type="checkbox" checked={pick.has(p.id)} onChange={() => { const s2 = new Set(pick); s2.has(p.id) ? s2.delete(p.id) : s2.add(p.id); setPick(s2); }} />
+                      <Pic kind="player" id={p.id} name={nm(p)} size={28} />
+                      <span>{nm(p)}</span>
+                      <small className="muted">{p.n ? L(`${N(p.n)} ম্যাচ`, `${p.n} m`) : L("স্কোয়াডে", "squad")}</small>
+                    </label>
+                  ))}
+                </div>
+                <button className="btn block" disabled={busy || !pick.size} onClick={importHist}>{busy ? L("যোগ হচ্ছে…", "Adding…") : L(`${N(pick.size)} জনকে তালিকায় যোগ করুন`, `Add ${pick.size} players`)}</button>
+              </>
+            )}
+          </>
+        ) : !rows ? (
+          <>
+            <p className="muted lc-note">{L("এক্সেল (.xlsx) বা CSV ফাইলে প্রথম সারিতে কলামের নাম দিন: নাম, ভূমিকা, সেট, ভিত্তিমূল্য। শুধু নামের একটা কলাম হলেও চলবে।", "First row: Name, Role, Set, Base. A single name column also works.")}</p>
+            <label className="btn block auc-file">{busy ? L("পড়ছি…", "Reading…") : L("ফাইল বাছুন", "Choose file")}<input type="file" accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => readFile(e.target.files?.[0])} disabled={busy} /></label>
+            <button className="link" onClick={template}>{L("নমুনা ফাইল নামান", "Download a sample file")}</button>
+          </>
+        ) : (
+          <>
+            <small className="muted">{L(`${N(rows.length)} জন · ${N(rows.filter((r) => r.match).length)} জনের আগের প্রোফাইল পাওয়া গেছে`, `${rows.length} rows · ${rows.filter((r) => r.match).length} matched`)}</small>
+            <div className="auc-imp-list">
+              {rows.map((r, i) => (
+                <div key={i} className={"auc-imp-r" + (r.dup ? " dup" : "")}>
+                  <span className="auc-imp-n"><b>{r.name}</b><small className="muted">{[r.role, r.grp, r.base != null ? `৳${N(r.base)}` : null].filter(Boolean).join(" · ")}</small></span>
+                  {r.dup ? <em className="auc-tag">{L("আগেই তালিকায়", "Already in")}</em>
+                    : r.match ? <label className="auc-imp-use"><input type="checkbox" checked={r.use} onChange={() => setRows(rows.map((y, k) => (k === i ? { ...y, use: !y.use } : y)))} />{r.use ? L(`আগের প্রোফাইল${r.many > 1 ? ` (${N(r.many)} জন একই নামে)` : ""}`, "Existing profile") : L("নতুন প্রোফাইল", "New profile")}</label>
+                    : <em className="auc-tag new">{L("নতুন", "New")}</em>}
+                </div>
+              ))}
+            </div>
+            <button className="btn block" disabled={busy || !rows.some((r) => !r.dup)} onClick={importFile}>{busy ? (prog ? L(`যোগ হচ্ছে ${prog}`, `Adding ${prog}`) : L("যোগ হচ্ছে…", "Adding…")) : L(`${N(rows.filter((r) => !r.dup).length)} জনকে তালিকায় যোগ করুন`, `Add ${rows.filter((r) => !r.dup).length} players`)}</button>
+            <button className="link" onClick={() => setRows(null)}>{L("অন্য ফাইল", "Another file")}</button>
+          </>
+        )}
+      </div>
+    </div>
   );
 }
