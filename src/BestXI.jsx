@@ -13,16 +13,22 @@ const batPts = (x) => x.r + x.f4 + x.f6 * 2 + x.f50 * 10 + x.f100 * 25 + (x.b >=
 const bowlPts = (x) => x.w * 22 + x.md * 8 + x.dots * 0.8 + x.w3 * 8 + x.w5 * 20 + (x.legal >= 18 && x.econ != null ? (7.5 - x.econ) * 6 : 0);
 const fieldPts = (x) => (x.ct + x.st) * 8 + x.ro * 6;
 
-export function bestXI(items) {
+// প্রত্যেক খেলোয়াড়ের মোট পয়েন্ট আর ভূমিকা (নিলামের ক্রমেও কাজে লাগে)
+export function playerScores(items) {
   const R = rankings(items);
   const all = [...R.players.values()].filter((x) => x.matches > 0 || x.inns > 0 || x.legal > 0);
-  if (all.length < 11) return null;
   for (const x of all) {
     x.bp = Math.max(0, batPts(x)); x.wp = Math.max(0, bowlPts(x)); x.fp = fieldPts(x);
     x.tot = x.bp + x.wp + x.fp + x.potm * 15;
     x.keep = x.ctwk + x.st;
     x.role = x.keep > 0 && x.wkm > 0 && x.wp < 20 ? "wk" : x.bp >= 40 && x.wp >= 40 && x.legal >= 12 ? "ar" : x.wp > x.bp ? "bowl" : "bat";
   }
+  return all;
+}
+
+export function bestXI(items) {
+  const all = playerScores(items);
+  if (all.length < 11) return null;
   const pick = new Set(), xi = [];
   const take = (x, role) => { pick.add(x.id); xi.push({ ...x, slot: role }); };
   const best = (f, sort) => all.filter((x) => !pick.has(x.id) && f(x)).sort(sort);
