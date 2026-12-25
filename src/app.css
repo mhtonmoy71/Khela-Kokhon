@@ -3662,3 +3662,22 @@ button.lc-tag-potm svg { width: 12px; height: 12px; fill: none; stroke: currentC
 .pad-btn.hit { animation: aucPop .4s ease-out; }
 [data-theme="dark"] .auc-callb.c1, [data-theme="dark"] .auc-calls .btn.on { color: #fcd34d; }
 [data-theme="dark"] .auc-callb.c2 { color: #fca5a5; }
+
+/* ── হোমপেজে "নিলাম চলছে" ── */
+.aub-wrap { display: grid; gap: 8px; padding: 0 16px; margin: 10px 0 4px; }
+.aub { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; overflow: hidden; cursor: pointer; color: #eef2ff;
+  background: radial-gradient(ellipse at 90% 0%, rgba(251,191,36,.28), transparent 60%), linear-gradient(135deg, #0b1230, #1e1b4b 60%, #3b0a2a); box-shadow: 0 10px 28px rgba(11,18,48,.25); }
+.aub-glow { position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.12) 50%, transparent 70%); background-size: 250% 100%; animation: aubShine 3.2s ease-in-out infinite; pointer-events: none; }
+@keyframes aubShine { from { background-position: 150% 0; } to { background-position: -100% 0; } }
+.aub-l { position: relative; display: grid; justify-items: center; gap: 4px; flex: none; }
+.aub-l img, .aub-tl { width: 44px; height: 44px; border-radius: 12px; object-fit: cover; background: #fff; box-shadow: 0 0 0 2px #fbbf24; }
+.aub-tl { display: grid; place-items: center; background: linear-gradient(135deg, #fbbf24, #b45309); color: #1a1200; font-weight: 800; font-size: 20px; }
+.aub-live { font-style: normal; font-size: 9.5px; font-weight: 800; color: #fff; background: #ef4444; padding: 1px 7px; border-radius: 99px; white-space: nowrap; animation: pulse 1.2s ease-in-out infinite alternate; }
+.aub-m { position: relative; flex: 1; min-width: 0; display: grid; gap: 2px; }
+.aub-m b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aub-m small { font-size: 12.5px; color: rgba(238,242,255,.75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aub-m em { font-style: normal; color: #fff; font-weight: 700; }
+.aub-m strong { color: #fbbf24; }
+.aub-r { position: relative; display: grid; gap: 4px; justify-items: end; flex: none; }
+.aub-go { font-size: 12.5px; font-weight: 800; color: #1a1200; background: #fbbf24; padding: 6px 12px; border-radius: 99px; }
+.aub-more { font: inherit; font-size: 11.5px; color: rgba(238,242,255,.8); background: none; border: 0; padding: 0 4px; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }

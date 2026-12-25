@@ -170,26 +170,91 @@ body.aul-body { margin: 0; background: #070b1a; overflow: hidden; }
 .aul-snd.on { color: var(--gold); }
 .aul-tap { position: fixed; left: 50%; bottom: clamp(90px, 16vh, 160px); transform: translateX(-50%); z-index: 30; padding: 10px 18px; border-radius: 99px; background: rgba(251,191,36,.95); color: #1a1200; font-weight: 700; font-size: 15px; animation: aulBlink 1.6s infinite; white-space: nowrap; }
 
-/* খাড়া পর্দা (ফোন) */
+/* নতুন: ছবির নম্বর, জলছাপ লোগো, ডাকের ঢেউ, চলমান লেখা, রঙিন কাগজ */
+.aul-ph-n { position: absolute; left: 10px; top: 10px; z-index: 2; font-style: normal; font-weight: 800; font-size: clamp(12px, 1.8vh, 18px); padding: 3px 10px; border-radius: 99px; background: rgba(0,0,0,.55); backdrop-filter: blur(4px); }
+.aul-ph-n small { opacity: .65; font-weight: 600; }
+.aul-bid { position: relative; overflow: hidden; }
+.aul-bid > *:not(.aul-wm):not(.aul-pulse) { position: relative; z-index: 1; }
+.aul-wm { position: absolute; right: -6%; top: 50%; width: 62%; aspect-ratio: 1; object-fit: contain; transform: translateY(-50%) rotate(-8deg); opacity: .09; filter: grayscale(.2); pointer-events: none; animation: aulFade .8s ease-out; }
+.aul-pulse { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 3px var(--tc); animation: aulPulseRing 1s ease-out forwards; }
+@keyframes aulPulseRing { from { box-shadow: inset 0 0 0 6px var(--tc), 0 0 60px var(--tc); opacity: 1; } to { box-shadow: inset 0 0 0 0 var(--tc); opacity: 0; } }
+.aul-hist li span small { color: var(--mut); font-weight: 400; }
+.aul-bottom { display: grid; gap: clamp(6px, 1vh, 12px); min-width: 0; }
+.aul-ticker { display: flex; align-items: center; gap: 12px; min-width: 0; height: clamp(30px, 4vh, 44px); border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid var(--line); overflow: hidden; font-size: clamp(12px, 1.8vh, 18px); }
+.aul-ticker > b { flex: none; height: 100%; display: grid; place-items: center; padding: 0 14px; background: linear-gradient(135deg, var(--gold), var(--gold2)); color: #1a1200; }
+.aul-tick-in { flex: 1; min-width: 0; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent); mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent); }
+.aul-tick-run { display: flex; width: max-content; animation: aulTick linear infinite; }
+.aul-tick-run > span { display: flex; gap: 34px; padding-right: 34px; }
+.aul-tick-run i { font-style: normal; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.aul-tick-run i .aul-logo { width: 22px; height: 22px; border-radius: 6px; font-size: 9px; }
+.aul-tick-run s { text-decoration: none; color: var(--mut); }
+.aul-tick-run em { font-style: normal; color: var(--gold); font-weight: 800; }
+@keyframes aulTick { to { transform: translateX(-50%); } }
+.aul-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.aul-confetti i { position: absolute; top: -4%; width: 10px; height: 16px; border-radius: 2px; opacity: .9; animation: aulDrop 3s cubic-bezier(.3,.6,.5,1) forwards; }
+.aul-confetti i:nth-child(2n) { width: 7px; height: 12px; border-radius: 50%; }
+@keyframes aulDrop { to { transform: translateY(110vh) rotate(720deg) translateX(40px); opacity: .7; } }
+.aul-stamp-card { z-index: 1; }
+
+/* খাড়া পর্দা (ফোন): সবকিছু এক পর্দায়, স্ক্রল ছাড়া */
 @media (max-aspect-ratio: 1/1) {
-  .aul { position: relative; inset: auto; min-height: 100vh; overflow: visible; grid-template-rows: auto auto auto; }
-  body.aul-body { overflow: auto; }
-  .aul-top { flex-wrap: wrap; }
+  .aul { height: 100dvh; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); grid-template-rows: auto minmax(0, 1fr) auto; }
+  .aul-top { flex-wrap: wrap; gap: 6px 10px; padding-right: 48px; }
   .aul-top .aul-brand.sm { display: none; }
-  .aul-meta { width: 100%; justify-content: space-between; }
-  .aul-main { grid-template-columns: 1fr; }
-  .aul-player { grid-template-columns: 1fr; justify-items: center; text-align: center; }
-  .aul-ph { width: min(42vw, 190px); border-radius: 22px; }
-  .aul-pinfo h1 { font-size: clamp(30px, 10vw, 48px); }
-  .aul-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .aul-amt { font-size: clamp(52px, 17vw, 90px); }
-  .aul-bid { padding: 18px; }
-  .aul-row { justify-content: center; }
-  .aul-chips { justify-content: center; }
-  .aul-bid { justify-items: center; text-align: center; }
-  .aul-hist li { text-align: left; }
-  .aul-boards { grid-template-columns: 1fr; }
-  .aul-purses { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .aul-squads { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .aul-snd { top: 12px; }
+  .aul-tour img, .aul-tlogo { width: 38px; height: 38px; border-radius: 10px; font-size: 20px; }
+  .aul-tour b { font-size: 16px; }
+  .aul-tour small { font-size: 11px; }
+  .aul-meta { width: 100%; justify-content: space-between; font-size: 12px; }
+  .aul-live { padding: 2px 9px; font-size: 11px; }
+  .aul-snd { top: 10px; right: 12px; width: 38px; height: 38px; }
+  .aul-main { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); gap: 8px; align-items: stretch; }
+  .aul-player { grid-template-columns: min(30vw, 22vh) minmax(0, 1fr); gap: 12px; align-items: start; }
+  .aul-ph { width: 100%; border-radius: 16px; box-shadow: 0 0 0 2px var(--gold), 0 0 0 5px rgba(251,191,36,.15), 0 12px 30px rgba(0,0,0,.5); }
+  .aul-ph span { font-size: 15vw; }
+  .aul-ph-n { left: 6px; top: 6px; font-size: 10px; padding: 2px 7px; }
+  .aul-pinfo { gap: 4px; }
+  .aul-chips i { font-size: 10px; padding: 2px 8px; }
+  .aul-pinfo h1 { font-size: clamp(20px, 6.4vw, 30px); }
+  .aul-pinfo p { font-size: 12px; }
+  .aul-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 2px; }
+  .aul-stats span { padding: 4px 6px; border-radius: 9px; }
+  .aul-stats b { font-size: clamp(13px, 4vw, 18px); }
+  .aul-stats small { font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .aul-stats.wait span { height: 36px; }
+  .aul-stats.none { font-size: 11px; }
+  .aul-bid { padding: 12px 14px; gap: 6px; border-radius: 20px; justify-items: center; text-align: center; align-content: center; min-height: 0; }
+  .aul-bid > small { font-size: 11px; }
+  .aul-amt { font-size: clamp(40px, 15vw, 72px); }
+  .aul-lead { gap: 10px; }
+  .aul-logo.lg { width: 40px; height: 40px; border-radius: 11px; font-size: 15px; }
+  .aul-lead b { font-size: clamp(15px, 5vw, 22px); }
+  .aul-lead small { font-size: 11px; }
+  .aul-nobid { font-size: 14px; }
+  .aul-row { justify-content: center; min-height: 0; gap: 10px; }
+  .aul-timer { width: 46px; height: 46px; }
+  .aul-timer b { font-size: 16px; }
+  .aul-call { font-size: 16px; padding: 4px 12px; }
+  .aul-next { font-size: 12px; }
+  .aul-hist { gap: 4px; }
+  .aul-hist li { padding: 4px 10px; font-size: 12px; text-align: left; }
+  .aul-hist li:nth-child(n+4) { display: none; }
+  .aul-hist .aul-logo { width: 22px; height: 22px; font-size: 9px; border-radius: 6px; }
+  .aul-wm { width: 70%; right: -15%; }
+  .aul-idle-h { font-size: 20px; }
+  .aul-boards { grid-template-columns: 1fr; gap: 8px; }
+  .aul-board { padding: 10px 12px; }
+  .aul-board:nth-child(2) { display: none; }
+  .aul-brow { font-size: 12.5px; padding: 5px 0; }
+  .aul-ticker { height: 28px; font-size: 11.5px; border-radius: 9px; }
+  .aul-ticker > b { padding: 0 9px; }
+  .aul-purses { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .aul-purse { padding: 6px 8px 9px; gap: 6px; border-radius: 12px; }
+  .aul-purse .aul-logo { width: 24px; height: 24px; border-radius: 7px; font-size: 10px; }
+  .aul-purse.lead { transform: none; }
+  .aul-purse-t b { font-size: 12px; }
+  .aul-purse-t small { font-size: 9.5px; }
+  .aul-purse-m b { font-size: 13px; }
+  .aul-squads { grid-template-columns: repeat(2, minmax(0, 1fr)); overflow-y: auto; }
+  .aul-final { overflow-y: auto; }
+  .aul-tap { bottom: 120px; font-size: 13px; }
 }
