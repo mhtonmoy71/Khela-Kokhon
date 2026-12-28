@@ -37,10 +37,16 @@ export default function Auction({ t, can, user, toast }) {
       const r = await lc.rpc(fn, args);
       if (r?.ok) { ok?.(r); await D.reload(); } else fail(r);
       return r;
-    } catch (e) { toast(aucMissing(e) ? L("নিলামের নতুন ডেটাবেস (lc_auction_v2.sql) এখনও চালানো হয়নি", "Run lc_auction_v2.sql first") : L("হলো না, আবার চেষ্টা করুন", "Failed, try again"), 3500); }
+    } catch (e) { toast(aucMissing(e) ? L(fn === "lc_auction_delete" ? "মোছার ফাংশন (lc_auction_delete.sql) এখনও চালানো হয়নি" : "নিলামের নতুন ডেটাবেস (lc_auction_v2.sql) এখনও চালানো হয়নি", "Run the SQL first") : L("হলো না, আবার চেষ্টা করুন", "Failed, try again"), 3500); }
     finally { setBusy(false); }
   }
   const liveUrl = `${location.origin}/local/t/${t.id}/auction/live`;
+  async function delAuction() {
+    if (!confirm(L("পুরো নিলাম মুছে ফেলবেন? খেলোয়াড়ের তালিকা, সব ডাক, বিডার আর পেডল মুছে যাবে। এটা আর ফেরানো যাবে না।", "Delete the whole auction? The pool, all bids, bidders and paddles will be removed. This can't be undone."))) return;
+    const sold = (D.pl || []).filter((x) => x.status === "sold").length;
+    const squads = sold > 0 && confirm(L(`নিলামে বিক্রি হওয়া ${N(sold)} জন খেলোয়াড়কে দলের স্কোয়াড থেকেও সরাবেন?\n\nঠিক আছে = সরাবেন, বাতিল = স্কোয়াডে থাকবেন`, `Also remove the ${sold} sold players from team squads?\n\nOK = remove, Cancel = keep`));
+    await call("lc_auction_delete", { p_a: a.id, p_squads: squads }, () => toast(L("নিলাম মুছে ফেলা হয়েছে", "Auction deleted")));
+  }
 
   if (a === undefined) return <div className="card empty">{L("আসছে…", "Loading…")}</div>;
   if (a === false) return <div className="card empty">{L("নিলাম শিগগির চালু হবে", "Auctions are coming soon")}</div>;
@@ -179,6 +185,7 @@ export default function Auction({ t, can, user, toast }) {
       <div className="auc-end">
         {a.status !== "done" ? <button className="btn ghost block" disabled={busy || !!a.cur_player} onClick={() => confirm(L("নিলাম শেষ ঘোষণা করবেন? পাবলিক পর্দায় সব দলের স্কোয়াড দেখাবে।", "Finish the auction?")) && call("lc_auction_status", { p_a: a.id, p_status: "done" })}>{L("নিলাম শেষ", "Finish auction")}</button>
           : <button className="btn ghost block" disabled={busy} onClick={() => call("lc_auction_status", { p_a: a.id, p_status: "live" })}>{L("আবার খুলুন", "Reopen")}</button>}
+        <button className="btn ghost block auc-del" disabled={busy} onClick={delAuction}>{L("নিলাম মুছে ফেলুন", "Delete auction")}</button>
       </div>
     </div>
   );

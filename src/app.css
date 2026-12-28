@@ -3735,3 +3735,4 @@ button.lc-tag-potm svg { width: 12px; height: 12px; fill: none; stroke: currentC
 svg .b-on { display: none; }
 .nav button.on svg .b-on { display: inline; }
 .nav button.on svg .b-off { display: none; }
+.auc-del { color: #dc2626; margin-top: 8px; }
