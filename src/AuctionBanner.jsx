@@ -14,7 +14,7 @@ export default function AuctionBanner({ lang = "bn", onOpen }) {
   useEffect(() => {
     let a = true;
     const load = () => sb.from("lc_auctions")
-      .select("id,tournament_id,title,cur_bid,cur_team,cur_player,updated:cur_at,tour:lc_tournaments(id,name,name_bn,logo,hidden),player:lc_players(name,name_bn),team:lc_teams(name,name_bn,short,logo)")
+      .select("id,tournament_id,title,cur_bid,cur_team,cur_player,updated:cur_at,tour:lc_tournaments(id,name,name_bn,logo,hidden),player:lc_players!lc_auctions_cur_player_fkey(name,name_bn),team:lc_teams!lc_auctions_cur_team_fkey(name,name_bn,short,logo)")
       .eq("status", "live").order("cur_at", { ascending: false, nullsFirst: false }).limit(3)
       .then(({ data }) => { const r = (data || []).filter((x) => x.tour && !x.tour.hidden); CACHE = r; if (a) setList(r); }, () => a && setList([]));
     load();
