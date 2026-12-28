@@ -2522,12 +2522,12 @@ const I = (d) => (p) => (
 const SparkIcon = (p) => (
   <svg viewBox="0 0 24 24" fill="currentColor" {...p}><path d="M12 2.5c.5 4.6 2.9 7 7.5 7.5-4.6.5-7 2.9-7.5 7.5-.5-4.6-2.9-7-7.5-7.5 4.6-.5 7-2.9 7.5-7.5z" /><path d="M19 15.5c.2 1.9 1.1 2.8 3 3-1.9.2-2.8 1.1-3 3-.2-1.9-1.1-2.8-3-3 1.9-.2 2.8-1.1 3-3z" opacity=".85" /></svg>
 );
-const TrophyIcon = I(<><path d="M8 4h8v5a4 4 0 0 1-8 0z" /><path d="M16 5h3v2a3 3 0 0 1-3 3M8 5H5v2a3 3 0 0 0 3 3" /><path d="M12 13v4M8 21h8M9 17h6v4H9z" /></>);
+const TrophyIcon = I(<><path className="nf" d="M8 4h8v5a4 4 0 0 1-8 0z" /><path d="M16 5h3v2a3 3 0 0 1-3 3M8 5H5v2a3 3 0 0 0 3 3" /><path d="M12 13v4M8 21h8" /><path className="nf" d="M9 17h6v4H9z" /></>);
 // ক্রিকেট: ব্যাট আর বল (নিচের মেনুতে ফুটবল ↔ ক্রিকেট বদলের জন্য)
-const CricketIcon = I(<><path d="M14.6 4.6 19.4 9.4 9.7 19.1a2.2 2.2 0 0 1-3.1 0l-1.7-1.7a2.2 2.2 0 0 1 0-3.1z" /><path d="m17 7 3.6-3.6" /><path d="m11.5 9.5 3 3" /><circle cx="6" cy="6" r="2.6" /></>);
-const BallIcon = I(<><circle cx="12" cy="12" r="9" /><path d="m12 7 4 3-1.5 4.5h-5L8 10z" /><path d="M12 3v4M21 10.5l-5-.5M18 19l-3.5-4.5M6 19l3.5-4.5M3 10.5l5-.5" /></>);
-const TargetIcon = I(<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></>);
-const UserIcon = I(<><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></>);
+const CricketIcon = I(<><path className="nf" d="M14.6 4.6 19.4 9.4 9.7 19.1a2.2 2.2 0 0 1-3.1 0l-1.7-1.7a2.2 2.2 0 0 1 0-3.1z" /><path d="m17 7 3.6-3.6" /><path className="nh" d="m11.5 9.5 3 3" /><circle className="nf" cx="6" cy="6" r="2.6" /></>);
+const BallIcon = I(<><circle className="nf" cx="12" cy="12" r="9" /><path className="nh nhf" d="m12 7 4 3-1.5 4.5h-5L8 10z" /><path className="nh" d="M12 3v4M21 10.5l-5-.5M18 19l-3.5-4.5M6 19l3.5-4.5M3 10.5l5-.5" /></>);
+const TargetIcon = I(<><circle className="nf" cx="12" cy="12" r="9" /><circle className="nh" cx="12" cy="12" r="5" /><circle className="nh nhf" cx="12" cy="12" r="1" /></>);
+const UserIcon = I(<><circle className="nf" cx="12" cy="8" r="4" /><path className="nf" d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></>);
 const ShareIcon = I(<><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></>);
 const UsersIcon = I(<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c1-3.6 3.6-5.5 6.5-5.5s5.5 1.9 6.5 5.5" /><circle cx="17" cy="9" r="2.8" /><path d="M16.5 14.6c2.4.2 4.2 1.9 5 4.9" /></>);
 const QuizIcon = I(<><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 4v-4h0A2.5 2.5 0 0 1 4 13.5z" /><path d="M9.8 7.6a2.3 2.3 0 0 1 4.4.9c0 1.5-2.2 1.9-2.2 3.1" /><path d="M12 14.2v.1" /></>);
