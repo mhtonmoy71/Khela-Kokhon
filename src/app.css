@@ -3714,3 +3714,16 @@ button.lc-tag-potm svg { width: 12px; height: 12px; fill: none; stroke: currentC
 .auc-imp-r .auc-imp-n b, .auc-imp-r .auc-imp-n small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .auc-warn { display: flex; gap: 10px; align-items: center; justify-content: space-between; border: 1px solid rgba(245,158,11,.5); background: rgba(245,158,11,.08); font-size: 13px; margin-bottom: 8px; }
 .auc-row-n .auc-tag { margin-left: 6px; }
+
+/* ── নিচের ন্যাভ: পিছলে চলা পিল ── */
+.nav-in { position: relative; }
+.nav-pill { position: absolute; top: 4px; bottom: 4px; left: 6px; width: calc((100% - 12px) / var(--n)); border-radius: 18px; pointer-events: none;
+  background: var(--greenDim); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 22%, transparent);
+  transform: translateX(calc(var(--i) * 100%)); transition: transform .42s cubic-bezier(.34, 1.36, .5, 1), opacity .2s ease; }
+.nav-pill.off { opacity: 0; transform: translateX(calc(var(--i) * 100%)) scale(.7); }
+.nav-in > button { position: relative; z-index: 1; transition: color .25s ease; }
+.nav button svg { transition: transform .3s cubic-bezier(.34, 1.56, .64, 1); }
+.nav button.on svg { transform: translateY(-1px) scale(1.1); }
+.nav button.on svg :is(path, rect, circle) { fill: color-mix(in srgb, currentColor 18%, transparent); }
+.nav button:active svg { transform: scale(.86); }
+@media (prefers-reduced-motion: reduce) { .nav-pill, .nav button svg { transition: none; } }
