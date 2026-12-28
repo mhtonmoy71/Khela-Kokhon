@@ -1,5 +1,5 @@
 // খেলা কখন? v2 — পুরো অ্যাপ এক ফাইলে
-import { Fragment, Suspense, createContext, lazy, useContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, Suspense, createContext, lazy, useContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { matchReport, cleanNames } from "./report.js";
 import { clubBn } from "./clubsBn.js";
@@ -6652,6 +6652,26 @@ function Nav({ tab, go, sp }) {
   const S = useSport(sp);
   // প্রথমবার: ম্যাচের পাতায় থাকলে ছোট্ট ইঙ্গিত, আবার চাপলে ক্রিকেট
   const [tip, setTip] = useState(false);
+  // একটাই চাপা ট্যাব; পিল সেই বোতামের আসল জায়গা মেপে বসে
+  const real = TABS.find(({ id, center }) => !center && (id === "matches" && sp.on ? sp.here : id === "leagues" && sp.on ? sp.lgHere : tab === id && !(id === "matches" && sp.local)))?.id
+;
+  // চাপার সঙ্গে সঙ্গে পিল সরে, পাতা আসার অপেক্ষা না করে
+  const [press, setPress] = useState(null);
+  useEffect(() => { setPress(null); }, [real]);
+  useEffect(() => { if (!press) return; const t = setTimeout(() => setPress(null), 1500); return () => clearTimeout(t); }, [press]);
+  const active = press || real;
+  const inRef = useRef(null);
+  const [pill, setPill] = useState(null);
+  useLayoutEffect(() => {
+    const el = inRef.current; if (!el) return;
+    const place = () => {
+      const b = active && el.querySelector(`[data-tab="${active}"]`);
+      setPill((p) => (b ? { x: b.offsetLeft, w: b.offsetWidth, on: true, anim: !!p?.on } : p ? { ...p, on: false } : null));
+    };
+    place();
+    const ro = new ResizeObserver(place); ro.observe(el);
+    return () => ro.disconnect();
+  }, [active]);
   useEffect(() => {
     if (!sp.on || !sp.here || stored("kk_sport_tip", "") === "1") return;
     const a = setTimeout(() => setTip(true), 1500), b = setTimeout(() => { setTip(false); store("kk_sport_tip", "1"); }, 7500);
@@ -6660,26 +6680,22 @@ function Nav({ tab, go, sp }) {
   return (
     <nav className="nav">
       {tip && <div className="sf-tip" onClick={() => setTip(false)}>{sp.sport === "cricket" ? (lang === "bn" ? "আবার চাপলে ফুটবল" : "Tap again for football") : lang === "bn" ? "আবার চাপলে ক্রিকেট" : "Tap again for cricket"}</div>}
-      <div className="nav-in">
-        {(() => {
-          // চাপা ট্যাবের পেছনে একটা পিল, ট্যাব বদলালে পিছলে সরে যায়
-          const on = TABS.findIndex(({ id, center }) => !center && (id === "matches" && sp.on ? sp.here : id === "leagues" && sp.on ? sp.lgHere : tab === id && !(id === "matches" && sp.local)));
-          return <span className={"nav-pill" + (on < 0 ? " off" : "")} style={{ "--i": Math.max(0, on), "--n": TABS.length }} aria-hidden="true" />;
-        })()}
+      <div className="nav-in" ref={inRef} onPointerDown={(e) => { const b = e.target.closest("[data-tab]"); if (b) setPress(b.dataset.tab); else if (e.target.closest(".nav-ask")) setPress("__ask"); }}>
+        <span className={"nav-pill" + (pill?.on ? "" : " off") + (pill?.anim ? " anim" : "")} style={pill ? { transform: `translateX(${pill.x}px)`, width: pill.w } : undefined} aria-hidden="true" />
         {TABS.map(({ id, Icon, center }) => center ? (
           <button key={id} className={"nav-ask" + (tab === id ? " on" : "")} onClick={() => go(id)}>
             <span className="ask-orb"><Icon /></span>{t(id)}
           </button>
         ) : id === "matches" && sp.on ? (
-          <button key={id} className={sp.here ? "on" : ""} onClick={() => { setTip(false); S.click(go); }} aria-label={S.label}>
+          <button key={id} data-tab={id} className={active === id ? "on" : ""} onClick={() => { setTip(false); S.click(go); }} aria-label={S.label}>
             <SportFlip sport={sp.sport} hint={sp.here} />{S.label}
           </button>
         ) : id === "leagues" && sp.on ? (
-          <button key={id} className={sp.lgHere ? "on" : ""} onClick={() => lgClick(sp, sp.lgHere, go)}>
+          <button key={id} data-tab={id} className={active === id ? "on" : ""} onClick={() => lgClick(sp, sp.lgHere, go)}>
             <SportFlip sport={sp.sport} hint={sp.lgHere} F={TrophyIcon} B={TrophyIcon} />{sp.sport === "cricket" ? (lang === "bn" ? "টুর্নামেন্ট" : "Tournaments") : t(id)}
           </button>
         ) : (
-          <button key={id} className={tab === id && !(id === "matches" && sp.local) ? "on" : ""} onClick={() => (id === "predict" ? nav.openGames() : go(id))}>
+          <button key={id} data-tab={id} className={active === id ? "on" : ""} onClick={() => (id === "predict" ? nav.openGames() : go(id))}>
             <Icon />{t(id)}
           </button>
         ))}
