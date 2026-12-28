@@ -3725,3 +3725,9 @@ button.lc-tag-potm svg { width: 12px; height: 12px; fill: none; stroke: currentC
 .nav-pill.off { opacity: 0; }
 .nav button.on:not(.nav-ask) { color: var(--text); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .nav-pill.anim { transition: opacity .2s ease; } }
+/* চাপা ট্যাবের আইকন ভরাট: .nf ভরাট, .nh ভেতরের দাগ পটভূমির রঙে */
+.nav button svg :is(.nf, .nh) { transition: fill .2s ease, stroke .2s ease; }
+.nav button svg .nf, .nav button svg .nh { stroke: currentColor; fill: none; }
+.nav button.on svg .nf { fill: currentColor; }
+.nav button.on svg .nh { stroke: var(--card); }
+.nav button.on svg .nh.nhf { fill: var(--card); }
