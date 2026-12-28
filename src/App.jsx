@@ -6661,6 +6661,11 @@ function Nav({ tab, go, sp }) {
     <nav className="nav">
       {tip && <div className="sf-tip" onClick={() => setTip(false)}>{sp.sport === "cricket" ? (lang === "bn" ? "আবার চাপলে ফুটবল" : "Tap again for football") : lang === "bn" ? "আবার চাপলে ক্রিকেট" : "Tap again for cricket"}</div>}
       <div className="nav-in">
+        {(() => {
+          // চাপা ট্যাবের পেছনে একটা পিল, ট্যাব বদলালে পিছলে সরে যায়
+          const on = TABS.findIndex(({ id, center }) => !center && (id === "matches" && sp.on ? sp.here : id === "leagues" && sp.on ? sp.lgHere : tab === id && !(id === "matches" && sp.local)));
+          return <span className={"nav-pill" + (on < 0 ? " off" : "")} style={{ "--i": Math.max(0, on), "--n": TABS.length }} aria-hidden="true" />;
+        })()}
         {TABS.map(({ id, Icon, center }) => center ? (
           <button key={id} className={"nav-ask" + (tab === id ? " on" : "")} onClick={() => go(id)}>
             <span className="ask-orb"><Icon /></span>{t(id)}
