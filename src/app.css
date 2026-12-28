@@ -3731,3 +3731,7 @@ button.lc-tag-potm svg { width: 12px; height: 12px; fill: none; stroke: currentC
 .nav button.on svg .nf { fill: currentColor; }
 .nav button.on svg .nh { stroke: var(--card); }
 .nav button.on svg .nh.nhf { fill: var(--card); }
+/* ফুটবল: সাধারণ অবস্থায় দাগের নকশা, চাপা থাকলে আসল বলের মতো কালো প্যাচ */
+svg .b-on { display: none; }
+.nav button.on svg .b-on { display: inline; }
+.nav button.on svg .b-off { display: none; }
