@@ -8,7 +8,7 @@ const agoBn = (iso) => {
   return m < 1 ? "এইমাত্র" : m < 60 ? `${num(m, "bn")} মিনিট আগে` : m < 1440 ? `${num(Math.round(m / 60), "bn")} ঘণ্টা আগে` : `${num(Math.round(m / 1440), "bn")} দিন আগে`;
 };
 const uaShort = (ua) => (!ua ? "" : `${/iPhone|iPad/.test(ua) ? "আইফোন" : /Android/.test(ua) ? "অ্যান্ড্রয়েড" : /Windows/.test(ua) ? "উইন্ডোজ" : /Mac/.test(ua) ? "ম্যাক" : "অন্য"} · ${/SamsungBrowser/.test(ua) ? "স্যামসাং" : /Edg\//.test(ua) ? "এজ" : /Firefox/.test(ua) ? "ফায়ারফক্স" : /Chrome/.test(ua) ? "ক্রোম" : /Safari/.test(ua) ? "সাফারি" : "ব্রাউজার"}`);
-const ADMIN_TABS = [["ov", "ওভারভিউ"], ["live", "ম্যাচ"], ["quiz", "কুইজ"], ["usage", "ব্যবহার"], ["users", "ইউজার"], ["errors", "এরর"], ["fb", "মতামত"], ["news", "ঘোষণা"], ["ask", "জিজ্ঞেস"], ["coach", "কোচ"], ["sync", "আপডেট"]];
+const ADMIN_TABS = [["ov", "ওভারভিউ"], ["live", "ম্যাচ"], ["quiz", "কুইজ"], ["usage", "ব্যবহার"], ["act28", "২৮ দিন"], ["users", "ইউজার"], ["errors", "এরর"], ["fb", "মতামত"], ["news", "ঘোষণা"], ["ask", "জিজ্ঞেস"], ["coach", "কোচ"], ["sync", "আপডেট"]];
 const RUN_LIST = [
   ["fd-quick", "আজকের ম্যাচ (ইউরোপের ৬ লিগ)", "গতকাল থেকে আগামীকাল পর্যন্ত স্কোর আর সময়"],
   ["fd-full", "পুরো সূচি (ইউরোপের ৬ লিগ)", "সিজনের সব ম্যাচ নতুন করে"],
@@ -21,7 +21,7 @@ const RUN_LIST = [
   ["af-all", "বাকি সব লিগ একসাথে", "সময় লাগে (১ মিনিট পর্যন্ত), বেশি API কল খরচ হয়"],
   ["remind", "রিমাইন্ডার আর প্রেডিকশনের ফল", "যার যা পাওনা, এখনই পাঠানো"],
 ];
-const SEC_BN = { matches: "ম্যাচের তালিকা", match: "ম্যাচের পাতা", leagues: "লিগ ট্যাব", league: "লিগের পাতা", team: "দলের পাতা", player: "প্লেয়ার", predict: "প্রেডিকশন", quiz: "কুইজ ও চ্যালেঞ্জ", ask: "জিজ্ঞেস করুন", profile: "প্রোফাইল", bangladesh: "বাংলাদেশ দল", pages: "অন্যান্য পাতা", admin: "অ্যাডমিন", other: "অন্যান্য" };
+const SEC_BN = { matches: "ম্যাচের তালিকা", match: "ম্যাচের পাতা", leagues: "লিগ ট্যাব", league: "লিগের পাতা", team: "দলের পাতা", player: "প্লেয়ার", predict: "প্রেডিকশন", quiz: "কুইজ ও চ্যালেঞ্জ", ask: "জিজ্ঞেস করুন", profile: "প্রোফাইল", bangladesh: "বাংলাদেশ দল", cricket: "লোকাল ক্রিকেট", games: "গেম", pages: "অন্যান্য পাতা", admin: "অ্যাডমিন", other: "অন্যান্য" };
 const SRC_BN = { facebook: "ফেসবুক", google: "গুগল সার্চ", search: "অন্য সার্চ", app: "ইনস্টল করা অ্যাপ", direct: "সরাসরি লিংক", x: "এক্স (টুইটার)", youtube: "ইউটিউব", instagram: "ইনস্টাগ্রাম", other: "অন্য সাইট", unknown: "অজানা" };
 const PLAT_BN = { android: "অ্যান্ড্রয়েড ব্রাউজার", "android-app": "অ্যান্ড্রয়েড অ্যাপ", ios: "আইফোন ব্রাউজার", "ios-app": "আইফোন অ্যাপ", desktop: "কম্পিউটার", "desktop-app": "কম্পিউটার অ্যাপ", unknown: "অজানা" };
 const minBn = (m) => (m >= 60 ? `${num(Math.floor(m / 60), "bn")} ঘ ${num(m % 60, "bn")} মি` : `${num(m, "bn")} মি`);
@@ -260,6 +260,67 @@ function AdminPeople({ fetchQ, openPerson }) {
         {!list.length && <div className="card empty">কেউ মেলেনি</div>}
       </div>
       {list.length > n && <button className="btn ghost block" style={{ marginTop: 10 }} onClick={() => setN(n + 60)}>আরও দেখুন ({num(list.length - n, "bn")})</button>}
+    </>
+  );
+}
+// ── গত ২৮ দিন: কে কত সময়, কত দিন, কোন ফিচারে (/admin → ২৮ দিন) ──
+function AdminAct28({ fetchQ, openPerson }) {
+  const [data, err] = useAdminGet(fetchQ, "act28=1");
+  const [who, setWho] = useState("user");      // user | app | all
+  const [sort, setSort] = useState("sec");
+  const [n, setN] = useState(50);
+  const [q, setQ] = useState("");
+  if (err) return <div className="card empty">২৮ দিনের হিসাব আনা গেল না।</div>;
+  if (!data) return <div className="card"><div className="spin" /></div>;
+  const all = Array.isArray(data.list) ? data.list : [];
+  const days = [...Array(28)].map((_, i) => new Date(Date.parse(data.since + "T00:00:00Z") + i * 86400000).toISOString().slice(0, 10));
+  const t = q.trim().toLowerCase();
+  const list = all.filter((x) => (who === "all" || (who === "user" ? x.user : /-app$/.test(x.platform || ""))) && (!t || (x.name || "").toLowerCase().includes(t)))
+    .sort((a, b) => (sort === "days" ? b.nDays - a.nDays || b.sec - a.sec : sort === "last" ? (b.last > a.last ? 1 : b.last < a.last ? -1 : 0) : b.sec - a.sec));
+  const app = all.filter((x) => /-app$/.test(x.platform || ""));
+  const tot = {};
+  for (const x of list) for (const [k, v] of Object.entries(x.pages)) tot[k] = (tot[k] || 0) + v;
+  const totSec = Object.values(tot).reduce((a, b) => a + b, 0) || 1;
+  const m = (sec) => minBn(Math.round(sec / 60));
+  return (
+    <>
+      <div className="adm-h">গত ২৮ দিন <span className="muted">{dayBn(data.since)} থেকে আজ</span></div>
+      <div className="a28-sum">
+        <div className="card"><b>{num(all.filter((x) => x.user).length, "bn")}</b><small>লগইন করা ইউজার</small></div>
+        <div className="card"><b>{num(all.filter((x) => !x.user).length, "bn")}</b><small>অতিথি</small></div>
+        <div className="card"><b>{num(app.length, "bn")}</b><small>অ্যাপে খুলেছেন</small></div>
+        <div className="card"><b>{num(app.filter((x) => x.nDays >= 10).length, "bn")}</b><small>অ্যাপে ১০+ দিন</small></div>
+      </div>
+      <div className="aq-seg ap-sort">{[["user", "লগইন করা"], ["app", "অ্যাপ (প্লে টেস্টার)"], ["all", "সবাই"]].map(([k, l]) => <button key={k} className={who === k ? "on" : ""} onClick={() => { setWho(k); setN(50); }}>{l}</button>)}</div>
+      <div className="aq-seg ap-sort">{[["sec", "মোট সময়"], ["days", "কত দিন"], ["last", "সর্বশেষ"]].map(([k, l]) => <button key={k} className={sort === k ? "on" : ""} onClick={() => setSort(k)}>{l}</button>)}</div>
+      <div className="search-box ap-find"><input value={q} onChange={(e) => { setQ(e.target.value); setN(50); }} placeholder="নাম দিয়ে খুঁজুন" /></div>
+      {list.length > 0 && (
+        <div className="card a28-feat">
+          <small className="muted">এই তালিকার {num(list.length, "bn")} জন কোন ফিচারে সময় কাটিয়েছেন</small>
+          {Object.entries(tot).sort((a, b) => b[1] - a[1]).map(([k, v]) => (
+            <div key={k} className="a28-bar"><span>{SEC_BN[k] || k}</span><i><s style={{ width: `${(v * 100) / totSec}%` }} /></i><b>{m(v)}</b></div>
+          ))}
+        </div>
+      )}
+      <div className="card adm-list">
+        {list.slice(0, n).map((x) => {
+          const on = new Set(x.days);
+          const top = Object.entries(x.pages).sort((a, b) => b[1] - a[1]);
+          return (
+            <button key={x.uid} className="adm-user a28-row" onClick={() => x.user && openPerson(x.uid)} disabled={!x.user}>
+              <div className="a28-top">
+                <b>{x.user ? x.name : `অতিথি ${x.uid.slice(2, 7)}`}</b>
+                <span className="a28-min">{m(x.sec)}</span>
+              </div>
+              <small className="muted">{num(x.nDays, "bn")} দিন · {num(x.sessions, "bn")} বার খোলা · {PLAT_BN[x.platform] || x.platform || "অজানা"}{x.ref ? ` · ${SRC_BN[x.ref] || x.ref}` : ""} · সর্বশেষ {dayBn(x.last)}</small>
+              <span className="a28-days" aria-label={`${x.nDays} দিন সক্রিয়`}>{days.map((d) => <i key={d} className={on.has(d) ? "on" : ""} />)}</span>
+              <small className="a28-pages">{top.slice(0, 5).map(([k, v]) => `${SEC_BN[k] || k} ${m(v)}`).join(" · ")}</small>
+            </button>
+          );
+        })}
+        {!list.length && <div className="card empty">এখানে কেউ নেই</div>}
+      </div>
+      {list.length > n && <button className="btn ghost block" style={{ marginTop: 10 }} onClick={() => setN(n + 80)}>আরও দেখুন ({num(list.length - n, "bn")})</button>}
     </>
   );
 }
@@ -903,7 +964,7 @@ function AdminApp({ user, toast, goProfile, onExit }) {
   );
   if (view?.k === "person") return shell(<AdminPerson key={view.id} fetchQ={fetchQ} id={view.id} onBack={() => setView(null)} openLeague={openLeague} />);
   if (view?.k === "league") return shell(<AdminLeague key={view.id} fetchQ={fetchQ} id={view.id} onBack={() => setView(null)} openPerson={openPerson} />);
-  return shell(tab === "quiz" ? <AdminQuiz fetchQ={fetchQ} /> : tab === "live" ? live : tab === "usage" ? usage : tab === "users" ? users : tab === "errors" ? errors : tab === "fb" ? fbTab : tab === "news" ? news : tab === "ask" ? <AdminAsk call={call} fetchQ={fetchQ} toast={toast} /> : tab === "coach" ? <AdminCoach call={call} fetchQ={fetchQ} toast={toast} /> : tab === "sync" ? sync : ov);
+  return shell(tab === "quiz" ? <AdminQuiz fetchQ={fetchQ} /> : tab === "act28" ? <AdminAct28 fetchQ={fetchQ} openPerson={openPerson} /> : tab === "live" ? live : tab === "usage" ? usage : tab === "users" ? users : tab === "errors" ? errors : tab === "fb" ? fbTab : tab === "news" ? news : tab === "ask" ? <AdminAsk call={call} fetchQ={fetchQ} toast={toast} /> : tab === "coach" ? <AdminCoach call={call} fetchQ={fetchQ} toast={toast} /> : tab === "sync" ? sync : ov);
 }
 
 export { ADMIN_TABS, AdminApp, AdminLeague, AdminPeople, AdminPerson, AdminQuiz, PLAT_BN, RUN_LIST, SEC_BN, SRC_BN, agoBn, bdDayStr, clockBn, dayBn, durBn, minBn, uaShort };

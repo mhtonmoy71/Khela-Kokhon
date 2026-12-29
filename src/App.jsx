@@ -6709,7 +6709,7 @@ function Nav({ tab, go, sp }) {
 // লগইন থাকলে সার্ভার নিজেই চেনে; না থাকলে ফোনের একটা বেনামি আইডি (নাম বা ব্যক্তিগত তথ্য নয়)
 const actSection = (p) => {
   const k = p.split("/")[1] || "";
-  return { "": "matches", leagues: "leagues", league: "league", team: "team", match: "match", player: "player", predict: "predict", quiz: "quiz", daily: "quiz", ask: "ask", profile: "profile", bangladesh: "bangladesh", join: "predict", admin: "admin" }[k] || "pages";
+  return { "": "matches", leagues: "leagues", league: "league", team: "team", match: "match", player: "player", predict: "predict", quiz: "quiz", daily: "quiz", ask: "ask", profile: "profile", bangladesh: "bangladesh", join: "predict", admin: "admin", local: "cricket", games: "games" }[k] || "pages";
 };
 function actRef() {
   try {
