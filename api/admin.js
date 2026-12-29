@@ -280,6 +280,35 @@ export default async function handler(req, res) {
       }
       return res.status(200).json({ ok: true, from, to, plays, answers, sets, questions, names, rooms, roomPlayers: rp, roomAnswers: ra });
     }
+    if (qq.act28) {
+      // গত ২৮ দিন: প্রত্যেক ব্যবহারকারী কত মিনিট, কত দিন, কোন অংশে কত সময় (প্লে-র ক্লোজড টেস্ট দেখার জন্যও)
+      const bd = (t) => new Date(t + 6 * 3600000).toISOString().slice(0, 10);
+      const since = bd(Date.now() - 27 * 86400000);
+      const rows = [];
+      for (let off = 0; off < 200000; off += 10000) {
+        const r = await get(`activity_daily?select=day,uid,is_user,seconds,sessions,pages&day=gte.${since}&order=day.asc&offset=${off}&limit=10000`);
+        if (!Array.isArray(r) || !r.length) break; rows.push(...r); if (r.length < 10000) break;
+      }
+      const per = {};
+      for (const x of rows) {
+        const o = (per[x.uid] ||= { uid: x.uid, user: x.is_user, sec: 0, sessions: 0, days: [], pages: {}, first: x.day, last: x.day });
+        o.sec += x.seconds || 0; o.sessions += x.sessions || 0; o.days.push(x.day); o.last = x.day;
+        for (const [k, v] of Object.entries(x.pages || {})) o.pages[k] = (o.pages[k] || 0) + (+v || 0);
+      }
+      const list = Object.values(per);
+      const ids = list.map((x) => x.uid);
+      const au = [], pf = [];
+      for (let i = 0; i < ids.length; i += 150) {
+        const part = ids.slice(i, i + 150);
+        const u = part.filter((x) => !x.startsWith("a:"));
+        const [a1, p1] = await Promise.all([get(`activity_users?select=uid,platform,ref,first_day&uid=in.(${part.map((x) => `"${x}"`).join(",")})`), u.length ? get(`profiles?select=id,display_name&id=in.(${u.join(",")})`) : []]);
+        au.push(...arr(a1)); pf.push(...arr(p1));
+      }
+      const A = Object.fromEntries(au.map((x) => [x.uid, x])), P = Object.fromEntries(pf.map((x) => [x.id, x.display_name]));
+      const out = list.map((x) => ({ ...x, name: x.user ? P[x.uid] || "নাম নেই" : null, platform: A[x.uid]?.platform || null, ref: A[x.uid]?.ref || null, joined: A[x.uid]?.first_day || null, nDays: x.days.length }))
+        .sort((a, b) => b.sec - a.sec);
+      return res.status(200).json({ ok: true, since, list: out });
+    }
     if (qq.ask) {
       // জিজ্ঞেস করুন: গত ৭ দিনের প্রশ্ন, AI কী বুঝল, টোকেন আর আনুমানিক খরচ (Haiku 5.5: ইনপুট $0.10, আউটপুট $0.50 প্রতি ১০ লাখ টোকেন)
       const days = [...Array(7)].map((_, i) => new Date(Date.now() + 6 * 3600000 - i * 86400000).toISOString().slice(0, 10));

@@ -3736,3 +3736,22 @@ svg .b-on { display: none; }
 .nav button.on svg .b-on { display: inline; }
 .nav button.on svg .b-off { display: none; }
 .auc-del { color: #dc2626; margin-top: 8px; }
+
+/* অ্যাডমিন: ২৮ দিন */
+.a28-sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.a28-sum .card { display: grid; gap: 2px; padding: 10px; text-align: center; }
+.a28-sum b { font-size: 20px; }
+.a28-sum small { font-size: 11px; color: var(--muted); }
+@media (max-width: 520px) { .a28-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.a28-feat { display: grid; gap: 6px; padding: 12px; margin-bottom: 10px; }
+.a28-bar { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 12.5px; }
+.a28-bar i { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.a28-bar s { display: block; height: 100%; background: var(--green); border-radius: 99px; }
+.a28-row { display: grid !important; gap: 4px; text-align: left; width: 100%; }
+.a28-row:disabled { opacity: 1; cursor: default; }
+.a28-top { display: flex; justify-content: space-between; gap: 8px; }
+.a28-min { font-weight: 700; color: var(--green); white-space: nowrap; }
+.a28-days { display: grid; grid-template-columns: repeat(28, 1fr); gap: 2px; }
+.a28-days i { height: 8px; border-radius: 2px; background: var(--line); }
+.a28-days i.on { background: var(--green); }
+.a28-pages { font-size: 11.5px; color: var(--muted); }
