@@ -2485,7 +2485,8 @@ function Footer({ comps = [] }) {
     ]],
   ];
   // ফুটবল বন্ধ থাকলে লিগের কলাম আর ম্যাচের সূচি বাদ
-  const shown = !FB_OFF ? cols : cols.filter(([h]) => h !== (bn ? "লিগ" : "Leagues")).map(([h, l]) => [h, l.filter(([x]) => x !== (bn ? "ম্যাচের সূচি" : "Fixtures"))]);
+  const fbOnly = bn ? ["ম্যাচের সূচি", "প্রেডিকশন", "বন্ধুদের লিগ"] : ["Fixtures", "Predictions", "Friends' leagues"];
+  const shown = !FB_OFF ? cols : cols.filter(([h]) => h !== (bn ? "লিগ" : "Leagues")).map(([h, l]) => [h, l.filter(([x]) => !fbOnly.includes(x))]);
   return (
     <footer className="foot">
       <div className="foot-in">
@@ -3343,6 +3344,7 @@ function GameSwitch({ on }) {
   const { lang } = useT();
   const nav = useNav();
   const bn = lang === "bn";
+  if (FB_OFF) return null;   // ফুটবল বন্ধ: প্রেডিকশন নেই, শুধু কুইজ
   return (
     <div className="game-sw">
       <button className={on === "predict" ? "on" : ""} onClick={() => on !== "predict" && nav.go("predict")}><TargetIcon width={18} height={18} />{bn ? "প্রেডিকশন" : "Predict"}</button>
@@ -6910,7 +6912,7 @@ export default function App() {
     openSearch: () => { setSheet(null); setSearching(true); },
     openDaily: () => { setTab("predict"); openView("/quiz/daily", { kind: "daily" }); },
     // গেম ট্যাব: শেষবার যেখানে ছিলেন সেখানে (প্রথমবার প্রেডিকশন)
-    openGames: () => { const g = ls.get("game_last", "predict"); if (g === "daily") nav.openDaily(); else if (g === "quiz") nav.openQuiz(); else go("predict"); },
+    openGames: () => { if (FB_OFF) return nav.openQuizArea(); const g = ls.get("game_last", "predict"); if (g === "daily") nav.openDaily(); else if (g === "quiz") nav.openQuiz(); else go("predict"); },
     // স্পোর্টস কুইজ বোতাম: কুইজের ভেতরের শেষ ভাগে (প্রথমবার দৈনিক চ্যালেঞ্জ)
     openQuizArea: () => (ls.get("quiz_last", "daily") === "quiz" ? nav.openQuiz() : nav.openDaily()),
     openQuiz: (code, replace) => {
@@ -7063,10 +7065,11 @@ export default function App() {
   sp.lgHere = sp.on && lgHere(sp, tab, view);
   sp.only = fbOff;
   // ফুটবলের পাতায় এলে (পুরোনো লিংক, পেছনে যাওয়া) ক্রিকেটের পাতায়
-  const fbPage = fbOff && ((!view && (tab === "matches" || tab === "leagues")) || ["league", "team", "player", "match"].includes(view?.kind));
+  // প্রেডিকশনও ফুটবলের: তখন গেম মানে কুইজ
+  const fbPage = fbOff && ((!view && (tab === "matches" || tab === "leagues" || tab === "predict")) || ["league", "team", "player", "match"].includes(view?.kind));
   useEffect(() => {
     if (!fbPage) return;
-    history.replaceState(history.state, "", !view && tab === "leagues" ? "/local/tournaments" : "/local");
+    history.replaceState(history.state, "", !view && tab === "leagues" ? "/local/tournaments" : !view && tab === "predict" ? (ls.get("quiz_last", "daily") === "quiz" ? "/quiz" : "/daily") : "/local");
     dispatchEvent(new PopStateEvent("popstate"));
   }, [fbPage]);
   useEffect(() => {
