@@ -34,41 +34,54 @@ function Head({ title, back }) {
 // ── দল বাছাই: আমার দল, কোড দিয়ে, বা নতুন নাম ──
 function TeamPick({ label, value, onChange, exclude, mine, toast }) {
   const { L } = useL();
-  const [mode, setMode] = useState(null);
+  const [code, setCode] = useState(false);   // দলের কোড দিয়ে খোঁজা
   const [v, setV] = useState("");
   const [busy, setBusy] = useState(false);
-  const opts = mine.filter((t) => t.id !== exclude);
   if (value) {
     return (
       <div className="card lc-pick-done"><small className="muted">{label}</small><b>{value.name}</b><button className="link" onClick={() => onChange(null)}>{L("বদলান", "Change")}</button></div>
     );
   }
-  async function submit(e) {
-    e.preventDefault();
-    if (!v.trim()) return;
+  // লিখলে তবেই মিলে যাওয়া দল (খেলোয়াড় খোঁজার মতো); শুরুতে মেলা, তারপর ভেতরে মেলা
+  const q = v.trim().toLowerCase();
+  const opts = mine.filter((t) => t.id !== exclude);
+  const hits = !q || code ? [] : opts
+    .map((t) => { const n = [t.name, t.name_bn, t.short].filter(Boolean).map((x) => x.toLowerCase()); const at = Math.min(...n.map((x) => (x.startsWith(q) ? 0 : x.split(/\s+/).some((w) => w.startsWith(q)) ? 1 : x.includes(q) ? 2 : 9))); return { t, at }; })
+    .filter((x) => x.at < 9).sort((a, b) => a.at - b.at || a.t.name.localeCompare(b.t.name)).slice(0, 6).map((x) => x.t);
+  const exact = hits.find((t) => t.name.trim().toLowerCase() === q);
+  async function create() {
+    if (!v.trim() || busy) return;
     setBusy(true);
     try {
-      const t = mode === "code" ? await lc.teamByCode(v) : await lc.newTeam(v);
+      const t = code ? await lc.teamByCode(v) : await lc.newTeam(v.trim());
       if (!t) toast(L("এই কোডে কোনো দল নেই", "No team with this code"), 3000);
       else if (t.id === exclude) toast(L("একই দল দুবার নয়", "Pick a different team"), 2500);
-      else { onChange(t); setV(""); setMode(null); }
+      else { onChange(t); setV(""); setCode(false); }
     } catch { toast(L("হলো না, আবার চেষ্টা করুন", "Try again"), 3000); }
     setBusy(false);
+  }
+  function submit(e) {
+    e.preventDefault();
+    if (!code && (exact || hits.length === 1)) return onChange(exact || hits[0]);
+    create();
   }
   return (
     <div className="card lc-pad lc-pick">
       <b>{label}</b>
-      {opts.length > 0 && <div className="lc-chips wrap">{opts.map((t) => <button key={t.id} className="chip" onClick={() => onChange(t)}>{t.name}</button>)}</div>}
-      <div className="lc-chips wrap">
-        <button className={"chip" + (mode === "new" ? " on" : "")} onClick={() => setMode("new")}>+ {L("নতুন দল", "New team")}</button>
-        <button className={"chip" + (mode === "code" ? " on" : "")} onClick={() => setMode("code")}>{L("দলের কোড দিয়ে", "By team code")}</button>
-      </div>
-      {mode && (
-        <form className="lc-inline" onSubmit={submit}>
-          <input autoFocus value={v} onChange={(e) => setV(mode === "code" ? e.target.value.toUpperCase() : e.target.value)} placeholder={mode === "code" ? L("দলের কোড", "Team code") : L("দলের নাম", "Team name")} maxLength={60} />
-          <button className="btn" disabled={busy}>{busy ? "…" : L("ঠিক আছে", "OK")}</button>
-        </form>
+      <form className="lc-inline lc-tsearch" onSubmit={submit}>
+        <input value={v} onChange={(e) => setV(code ? e.target.value.toUpperCase() : e.target.value)} maxLength={60} autoComplete="off"
+          placeholder={code ? L("দলের কোড", "Team code") : L("দলের নাম লিখুন", "Type a team name")} />
+        {code && <button className="btn" disabled={busy || !v.trim()}>{busy ? "…" : L("খুঁজুন", "Find")}</button>}
+      </form>
+      {hits.length > 0 && (
+        <div className="lc-tsug">{hits.map((t) => (
+          <button key={t.id} type="button" className="lc-tsug-r" onClick={() => onChange(t)}><Pic kind="team" id={t.id} name={t.name} size={28} /><span>{t.name}</span></button>
+        ))}</div>
       )}
+      {!code && q && !exact && (
+        <button type="button" className="lc-tsug-new" disabled={busy} onClick={create}>+ {L(`"${v.trim()}" নামে নতুন দল`, `New team "${v.trim()}"`)}</button>
+      )}
+      <button type="button" className="link lc-tcode" onClick={() => { setCode((c) => !c); setV(""); }}>{code ? L("নাম দিয়ে খুঁজুন", "Search by name") : L("দলের কোড দিয়ে যোগ করুন", "Add by team code")}</button>
     </div>
   );
 }

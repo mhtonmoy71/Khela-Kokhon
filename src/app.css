@@ -1262,7 +1262,7 @@ button.scr { width: 100%; }
 .nav-in { padding: 2px 6px; }
 .nav button { border-radius: 18px; }
 /* মাঝখানের উঁচু গোল "জিজ্ঞেস করুন" বাটন */
-.nav button.nav-ask { position: relative; padding-top: 32px; color: var(--muted); white-space: nowrap; font-size: 11px; }
+.nav button.nav-ask { position: relative; padding-top: 32px; color: var(--muted); white-space: nowrap; }
 .nav button.nav-ask.on { color: var(--green); }
 .ask-orb { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; color: #fff;
   background: radial-gradient(circle at 30% 25%, #7dffb8 0%, #00b36b 38%, #064e3b 100%);
@@ -3828,3 +3828,16 @@ svg .b-on { display: none; }
 /* লম্বা লেবেল থাকলে পাঁচটা লেবেলই একই ছোট মাপে, যাতে সমান দেখায় */
 .nav:has(.nav-fit) button { font-size: 10.5px; letter-spacing: -.2px; }
 @media (max-width: 370px) { .nav:has(.nav-fit) button { font-size: 9.5px; letter-spacing: -.3px; } }
+
+/* ── দল বাছাই: লিখলে মিলে যাওয়া দল ── */
+.lc-tsearch { margin-top: 10px; }
+.lc-tsearch input { flex: 1; }
+.lc-tsug { display: flex; flex-direction: column; margin-top: 8px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.lc-tsug-r { display: flex; align-items: center; gap: 10px; padding: 10px 12px; text-align: left; color: var(--text); font-weight: 600; font-size: 15px; }
+.lc-tsug-r + .lc-tsug-r { border-top: 1px solid var(--line); }
+.lc-tsug-r:active, .lc-tsug-r:hover { background: color-mix(in srgb, var(--green) 8%, transparent); }
+.lc-tsug-new { margin-top: 8px; width: 100%; padding: 11px 12px; border-radius: 12px; border: 1.5px dashed color-mix(in srgb, var(--green) 50%, transparent); color: var(--green); font-weight: 700; text-align: left; }
+.lc-tcode { margin-top: 10px; font-size: 13px; align-self: flex-start; }
+.lc-pick { display: flex; flex-direction: column; }
+/* নিচের ন্যাভ: সব লেবেল একই নিচের রেখায় (মাঝের "জিজ্ঞেস করুন"-সহ) */
+.nav-in > button { justify-content: flex-end; }
