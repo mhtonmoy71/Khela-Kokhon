@@ -6629,16 +6629,26 @@ function DeskNav({ tab, go, sp }) {
   const { t, lang } = useT();
   const nav = useNav();
   const S = useSport(sp);
+  const bn = lang === "bn";
+  // ডেস্কটপে জায়গা আছে: ফুটবল আর ক্রিকেট পাশাপাশি দুটো আলাদা বোতাম (মোবাইলে একটাই বোতাম উল্টায়)
+  const go2 = (path) => { history.pushState({ inApp: 1 }, "", path); dispatchEvent(new PopStateEvent("popstate")); window.scrollTo(0, 0); };
+  const cr = sp.sport === "cricket";
+  const pick = (sport, path) => { store("kk_sport", sport); store("kk_sport_tip", "1"); if (path) go2(path); else go("matches"); };
   return (
     <nav className="dnav">
       {TABS.map(({ id, Icon }) => (
-        id === "leagues" && sp.on ? (
-          <button key={id} className={sp.lgHere ? "on" : ""} onClick={() => lgClick(sp, sp.lgHere, go)}>
-            <SportFlip sport={sp.sport} F={TrophyIcon} B={TrophyIcon} />{sp.sport === "cricket" ? (lang === "bn" ? "টুর্নামেন্ট" : "Tournaments") : t(id)}
+        id === "matches" && sp.on ? (
+          <Fragment key={id}>
+            <button className={sp.here && !cr ? "on" : ""} onClick={() => pick("football")}><BallIcon />{bn ? "ফুটবল" : "Football"}</button>
+            <button className={sp.here && cr ? "on" : ""} onClick={() => pick("cricket", "/local")}><CricketIcon />{bn ? "ক্রিকেট" : "Cricket"}</button>
+          </Fragment>
+        ) : id === "leagues" && sp.on ? (
+          <button key={id} className={sp.lgHere ? "on" : ""} onClick={() => (cr ? go2("/local/tournaments") : go("leagues"))}>
+            <TrophyIcon />{cr ? (bn ? "টুর্নামেন্ট" : "Tournaments") : t(id)}
           </button>
         ) : (
         <button key={id} className={(id === "matches" ? sp.here : tab === id) ? "on" : ""} onClick={() => (id === "predict" ? nav.openGames() : id === "matches" ? S.click(go) : go(id))}>
-          {id === "matches" && sp.on ? <SportFlip sport={sp.sport} /> : <Icon />}{id === "matches" && S.label ? S.label : t(id)}
+          <Icon />{t(id)}
         </button>
         )
       ))}
@@ -7004,7 +7014,7 @@ export default function App() {
   }
 
   // ডেস্কটপে বাঁ পাশে লিগের তালিকা: হোম, প্রেডিকশন, দৈনিক চ্যালেঞ্জ, লিগ ট্যাব আর জিজ্ঞেস করুন বাদে
-  const railPage = deskWide && !onboarding && !((!view && ["matches", "predict", "leagues", "ask"].includes(tab)) || view?.kind === "daily");
+  const railPage = deskWide && !onboarding && !((!view && ["matches", "predict", "leagues", "ask"].includes(tab)) || view?.kind === "daily" || view?.kind === "local");
   // অ্যাডমিন: সাইটের মেনু ছাড়া আলাদা পাতা
   // লোকাল ক্রিকেট: নাম লিখে যোগ করা খেলোয়াড়ের সাথে আমার নাম মিললে "আপনিই কি তিনি?" (সেশনে একবার দেখা)
   const [claims, setClaims] = useState(null);
