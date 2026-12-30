@@ -345,6 +345,11 @@ export default async function handler(req, res) {
   if (secret && auth !== `Bearer ${secret}` && q.secret !== secret) {
     return res.status(401).json({ ok: false, error: "unauthorized" });
   }
+  // ফুটবল বন্ধ (অ্যাডমিন → ওভারভিউ): নির্ধারিত আপডেট থামানো, API কল খরচ হয় না; অ্যাডমিনের "এখনই আপডেট"-এ force=1
+  if (!(req.query || {}).force) {
+    const f = await sb("api_cache?key=eq.site_flags&select=data", { method: "GET" }).catch(() => null);
+    if (f?.[0]?.data?.football_off) return res.status(200).json({ ok: true, skipped: "football_off" });
+  }
   const mode = ["quick", "tables", "scorers"].includes(q.mode) ? q.mode : "full";
   try {
     const result = await runSync(mode);

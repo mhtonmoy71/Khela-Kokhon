@@ -3850,3 +3850,4 @@ svg .b-on { display: none; }
 .lc-bnbox-h { display: flex; align-items: center; justify-content: space-between; }
 .lc-bnbox-h .link { font-size: 13px; }
 .lc-bnbox .lc-inline input { flex: 1; min-width: 0; }
+.adm-fb.off { border-color: var(--amber); background: color-mix(in srgb, var(--amber) 8%, var(--card)); }

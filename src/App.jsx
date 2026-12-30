@@ -2484,6 +2484,8 @@ function Footer({ comps = [] }) {
       [bn ? "জিজ্ঞেস করুন" : "Ask", () => nav.go("ask")],
     ]],
   ];
+  // ফুটবল বন্ধ থাকলে লিগের কলাম আর ম্যাচের সূচি বাদ
+  const shown = !FB_OFF ? cols : cols.filter(([h]) => h !== (bn ? "লিগ" : "Leagues")).map(([h, l]) => [h, l.filter(([x]) => x !== (bn ? "ম্যাচের সূচি" : "Fixtures"))]);
   return (
     <footer className="foot">
       <div className="foot-in">
@@ -2497,7 +2499,7 @@ function Footer({ comps = [] }) {
         </div>
         </div>
         <div className="foot-cols">
-          {cols.map(([h, links]) => (
+          {shown.map(([h, links]) => (
             <div key={h}>
               <h4>{h}</h4>
               {links.map(([label, to]) => typeof to === "string"
@@ -5501,13 +5503,13 @@ function SearchSheet({ comps, teams, onClose }) {
     return Object.assign(out.map(([x]) => x), { top: out.length ? out[0][1] : 99 });
   };
   const players = people;
-  const res = query.length < 2 ? null : {
+  const res = query.length < 2 || FB_OFF ? null : {
     comps: pick(comps, (c) => [c.name_bn, c.name_en, c.code, ...(COMP_WORDS[c.code] || [])], 6),
     teams: pick(teams, (t) => [...teamAliases(t), t.tla, ...(NICK[t.id] || [])], 8),
     players: pick(players, (r) => r.names, 8),
   };
   // ক্রিকেটে থাকলে ক্রিকেটের ফল আগে; ফুটবলে থাকলে পরে
-  const cricket = typeof location !== "undefined" && location.pathname.startsWith("/local");
+  const cricket = FB_OFF || (typeof location !== "undefined" && location.pathname.startsWith("/local"));
   const cr = query.length >= 2 && !DEMO && <Suspense fallback={null}><LocalSearch q={query} /></Suspense>;
   const empty = res && !res.comps.length && !res.teams.length && !res.players.length && !cricket;
   // খেলোয়াড়ের ছবি: টাইপ থামলে একবারে আনা
@@ -5530,7 +5532,7 @@ function SearchSheet({ comps, teams, onClose }) {
         </div>
       </div>
       <div className="search-body">
-        {!res && recent.length > 0 && (
+        {!res && !FB_OFF && recent.length > 0 && (
           <>
             <div className="lg-h s-recent-h">{bn ? "সাম্প্রতিক খোঁজ" : "Recent"}<button onClick={() => { setRecent([]); saveRecent([]); }}>{bn ? "মুছে ফেলুন" : "Clear"}</button></div>
             <div className="card">{recent.map((x) => {
@@ -6559,11 +6561,16 @@ function everyMin(fn, ms = 60000) {
 }
 const stored = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
 const store = (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
+// ── ফুটবল সাময়িক বন্ধ (অ্যাডমিন → ওভারভিউ): পাবলিকে পুরো সাইট ক্রিকেটের; অ্যাডমিন সব দেখেন ──
+//    সার্ভারের সেটিং ফোনে জমা থাকে (kk_site), তাই খোলার সময়ই ঠিক পাতা; পরে নতুন করে মিলিয়ে নেওয়া
+const siteFlags = () => { try { return JSON.parse(localStorage.getItem("kk_site") || "{}") || {}; } catch { return {}; } };
+let FB_OFF = false;
 // ── অ্যাপ খুললে প্রথম পাতা (প্রোফাইল → সেটিংস): "football" (আগের মতো), "cricket", বা "last" (শেষবার যে খেলায় ছিলেন)
 //    শুধু একদম শুরুর ঠিকানায় ("/") খুললে; অন্য লিংকে খুললে সেই পাতাই
 (() => {
   try {
     if (location.pathname !== "/" || !(LOCAL_FOR_ALL || stored("kk_local", "") === "1")) return;
+    if (siteFlags().football_off && stored("kk_adm", "") !== "1") { history.replaceState(history.state, "", "/local" + location.search + location.hash); return; }
     const pref = stored("kk_start", "football");
     if (pref === "cricket" || (pref === "last" && stored("kk_sport", "football") === "cricket")) history.replaceState(history.state, "", "/local" + location.search + location.hash);
   } catch { /* ignore */ }
@@ -6577,6 +6584,7 @@ function useSport(sp) {
   const bn = lang === "bn";
   const go2 = (path) => { history.pushState({ inApp: 1 }, "", path); dispatchEvent(new PopStateEvent("popstate")); window.scrollTo(0, 0); };
   const click = (go) => {
+    if (sp.only) return go2("/local");
     if (!sp.on) return go("matches");
     if (sp.here) {
       const next = sp.sport === "cricket" ? "football" : "cricket";
@@ -6601,6 +6609,7 @@ function SportFlip({ sport, hint, F = BallIcon, B = CricketIcon }) {
 // নিচের মেনুর দ্বিতীয় বোতাম: লিগ ↔ টুর্নামেন্ট (লিগ/টুর্নামেন্টের পাতায় থাকা অবস্থায় আবার চাপলে খেলা বদলায়)
 const lgHere = (sp, tab, view) => (!view && tab === "leagues") || /^\/local\/(tournaments|t\/)/.test(sp.path || "");
 function lgClick(sp, here, go) {
+  if (sp.only) return crGo("/local/tournaments");
   if (here) {
     const next = sp.sport === "cricket" ? "football" : "cricket";
     store("kk_sport", next); store("kk_sport_tip", "1");
@@ -6639,7 +6648,7 @@ function DeskNav({ tab, go, sp }) {
       {TABS.map(({ id, Icon }) => (
         id === "matches" && sp.on ? (
           <Fragment key={id}>
-            <button className={sp.here && !cr ? "on" : ""} onClick={() => pick("football")}><BallIcon />{bn ? "ফুটবল" : "Football"}</button>
+            {!sp.only && <button className={sp.here && !cr ? "on" : ""} onClick={() => pick("football")}><BallIcon />{bn ? "ফুটবল" : "Football"}</button>}
             <button className={sp.here && cr ? "on" : ""} onClick={() => pick("cricket", "/local")}><CricketIcon />{bn ? "ক্রিকেট" : "Cricket"}</button>
           </Fragment>
         ) : id === "leagues" && sp.on ? (
@@ -6683,7 +6692,7 @@ function Nav({ tab, go, sp }) {
     return () => ro.disconnect();
   }, [active]);
   useEffect(() => {
-    if (!sp.on || !sp.here || stored("kk_sport_tip", "") === "1") return;
+    if (!sp.on || sp.only || !sp.here || stored("kk_sport_tip", "") === "1") return;
     const a = setTimeout(() => setTip(true), 1500), b = setTimeout(() => { setTip(false); store("kk_sport_tip", "1"); }, 7500);
     return () => { clearTimeout(a); clearTimeout(b); };
   }, [sp.on, sp.here]);
@@ -6698,11 +6707,11 @@ function Nav({ tab, go, sp }) {
           </button>
         ) : id === "matches" && sp.on ? (
           <button key={id} data-tab={id} className={active === id ? "on" : ""} onClick={() => { setTip(false); S.click(go); }} aria-label={S.label}>
-            <SportFlip sport={sp.sport} hint={sp.here} />{S.label}
+            <SportFlip sport={sp.sport} hint={sp.here && !sp.only} />{S.label}
           </button>
         ) : id === "leagues" && sp.on ? (
           <button key={id} data-tab={id} className={active === id ? "on" : ""} onClick={() => lgClick(sp, sp.lgHere, go)}>
-            <SportFlip sport={sp.sport} hint={sp.lgHere} F={TrophyIcon} B={TrophyIcon} />{sp.sport === "cricket" ? (lang === "bn" ? "টুর্নামেন্ট" : <span className="nav-fit">Tournaments</span>) : t(id)}
+            <SportFlip sport={sp.sport} hint={sp.lgHere && !sp.only} F={TrophyIcon} B={TrophyIcon} />{sp.sport === "cricket" ? (lang === "bn" ? "টুর্নামেন্ট" : <span className="nav-fit">Tournaments</span>) : t(id)}
           </button>
         ) : (
           <button key={id} data-tab={id} className={active === id ? "on" : ""} onClick={() => (id === "predict" ? nav.openGames() : go(id))}>
@@ -6819,6 +6828,20 @@ export default function App() {
   const [comps, setComps] = useState([]);
   const [teamsById, setTeamsById] = useState({});
   const [user, setUser] = useState(null);
+  const [site, setSite] = useState(siteFlags);
+  useEffect(() => {
+    if (DEMO) return;
+    const pull = () => fetch("/api/extra?type=site").then((r) => (r.ok ? r.json() : null)).then((d) => {
+      if (!d?.ok) return;
+      const v = { football_off: !!d.football_off };
+      try { localStorage.setItem("kk_site", JSON.stringify(v)); } catch { /* ignore */ }
+      setSite((o) => (o.football_off === v.football_off ? o : v));
+    }).catch(() => {});
+    pull();
+    const f = () => { if (!document.hidden) pull(); };
+    document.addEventListener("visibilitychange", f);
+    return () => document.removeEventListener("visibilitychange", f);
+  }, []);
   useActivity(user?.id);
   const [profile, setProfile] = useState(null);
   const [myTeams, setMyTeams] = useState({ fav: [], rival: [] });
@@ -7027,14 +7050,28 @@ export default function App() {
   }, [user?.id]);
   // ফুটবল ↔ ক্রিকেট (নিচের মেনু): লোকাল ক্রিকেটের পাতায় থাকলে ক্রিকেট
   // জিজ্ঞেস করুন আর প্রোফাইলে গেলে আগের খেলার মেনুই থাকে
-  const cricket = localOn(user) && (view?.kind === "local" || (!view && (tab === "ask" || tab === "profile") && stored("kk_sport", "football") === "cricket"));
+  // ফুটবল বন্ধ থাকলে (অ্যাডমিন ছাড়া) সব জায়গায় ক্রিকেট
+  const isAdm = ADMIN_IDS.includes(user?.id);
+  useEffect(() => { if (isAdm) store("kk_adm", "1"); }, [isAdm]);
+  const fbOff = !!site.football_off && !isAdm && !DEMO;
+  FB_OFF = fbOff;
+  const cricket = localOn(user) && (fbOff || view?.kind === "local" || (!view && (tab === "ask" || tab === "profile") && stored("kk_sport", "football") === "cricket"));
   const lpath = view?.kind === "local" ? view.path : "";
   const sp = { on: localOn(user), sport: cricket ? "cricket" : "football", local: cricket, path: lpath,
     // প্রথম বোতাম "চালু": ক্রিকেটের ম্যাচের পাতাগুলোয় (টুর্নামেন্ট আর স্কোর করুন-এর পাতা বাদে)
     here: (view?.kind === "local" && !/^\/local\/(tournaments|t\/|score|new)/.test(lpath) && !/\/(score|start)$/.test(lpath)) || (!view && tab === "matches") };
   sp.lgHere = sp.on && lgHere(sp, tab, view);
+  sp.only = fbOff;
+  // ফুটবলের পাতায় এলে (পুরোনো লিংক, পেছনে যাওয়া) ক্রিকেটের পাতায়
+  const fbPage = fbOff && ((!view && (tab === "matches" || tab === "leagues")) || ["league", "team", "player", "match"].includes(view?.kind));
+  useEffect(() => {
+    if (!fbPage) return;
+    history.replaceState(history.state, "", !view && tab === "leagues" ? "/local/tournaments" : "/local");
+    dispatchEvent(new PopStateEvent("popstate"));
+  }, [fbPage]);
   useEffect(() => {
     if (view?.kind === "local") store("kk_sport", "cricket");
+    else if (fbOff) return;
     else if (!view && (tab === "matches" || tab === "leagues" || tab === "predict")) store("kk_sport", "football");
   }, [view?.kind, tab]);
   if (view?.kind === "admin") return (

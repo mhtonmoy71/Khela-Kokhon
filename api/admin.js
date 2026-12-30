@@ -6,6 +6,7 @@
 //  POST {manual: {id, action}}: API-Football খবর না দিলে টিভি দেখে নিজে আপডেট (শুরু, গোল, বিরতি, শেষ)
 //  GET ?ask=1 / POST {askAi: {off}}: জিজ্ঞেস করুন-এর হিসাব, সাম্প্রতিক প্রশ্ন, AI বন্ধ-চালু
 //  GET ?coaches=1 / POST {coach: {team, name, name_bn, nationality} | {team, remove}}: কোচের নাম হাতে ঠিক করা (_coachfix.js)
+//  POST {site: {football_off}}: ফুটবল সাময়িক বন্ধ (পাবলিকে শুধু ক্রিকেট; ফুটবলের আপডেট-কাজও থামে) — api_cache-এর site_flags
 //  POST {run: "..."}: এখনই আপডেট (লিগ, টেবিল, গোলদাতা, বাংলাদেশ, রিমাইন্ডার) — নিজেদের ক্রন পথই CRON_SECRET দিয়ে ডাকা
 //  লগিন টোকেন দিয়ে যাচাই; ADMIN_UIDS-এ না থাকলে ৪০৩
 // ═══════════════════════════════════════════════════════════════
@@ -226,6 +227,12 @@ export default async function handler(req, res) {
         await fetch(`${base()}/rest/v1/api_cache?on_conflict=key`, { method: "POST", headers: { ...H(), "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ key: "ask_ai_off", data: { off, at: new Date().toISOString() }, updated_at: new Date().toISOString() }) });
         return res.status(200).json({ ok: true, off });
       }
+      if (b?.site) {
+        const data = { football_off: Boolean(b.site.football_off), at: new Date().toISOString() };
+        const r = await fetch(`${base()}/rest/v1/api_cache?on_conflict=key`, { method: "POST", headers: { ...H(), "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ key: "site_flags", data, updated_at: data.at }) });
+        if (!r.ok) return res.status(500).json({ ok: false });
+        return res.status(200).json({ ok: true, site: data });
+      }
       if (b?.coach) {
         const { getCoachFix, saveCoachFix } = await import("./_coachfix.js");
         const team = parseInt(b.coach.team, 10);
@@ -247,7 +254,7 @@ export default async function handler(req, res) {
         const path = RUNS[r] || (/^af:[A-Z0-9]{2,5}$/.test(r) ? `/api/live?mode=leagues&only=${r.slice(3)}` : null);
         if (!path) return res.status(400).json({ ok: false, error: "unknown" });
         const host = req.headers["x-forwarded-host"] || req.headers.host || "khelakokhon.com";
-        const out = await fetch(`https://${host}${path}`, { headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` } }).then((x) => x.json()).catch((e) => ({ ok: false, error: String(e.message || e) }));
+        const out = await fetch(`https://${host}${path}${path.includes("?") ? "&" : "?"}force=1`, { headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` } }).then((x) => x.json()).catch((e) => ({ ok: false, error: String(e.message || e) }));
         return res.status(200).json({ ok: out?.ok !== false, result: out });
       }
       return res.status(200).json({ ok: true });
