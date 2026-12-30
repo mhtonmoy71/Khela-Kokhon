@@ -6,7 +6,7 @@ import { autoPotm } from "./potm.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { sb, Loading } from "./App.jsx";
 import { compute, summaryOf, resultText, battingSide, settingsOf, W_BN, bowlerCap, ballLabel } from "./cricket.js";
-import { MatchTabs, lc, lgo, useL, nameMap, sideName, RulesForm, ballCls, PersonPicker, Pic, useFx, FxOverlay, SoundBtn, VoiceBtn, Confetti } from "./Local.jsx";
+import { MatchTabs, lc, lgo, useL, nameMap, sideName, RulesForm, ballCls, PersonPicker, Pic, findTeams, teamsData, useFx, FxOverlay, SoundBtn, VoiceBtn, Confetti } from "./Local.jsx";
 import { voiceOn, callOf, speak } from "./lcVoice.js";
 import { fxOf, play } from "./lcFx.js";
 import { BallDetail, DetailStrip, BSTYLE } from "./ballDetail.jsx";
@@ -37,6 +37,8 @@ function TeamPick({ label, value, onChange, exclude, mine, toast }) {
   const [code, setCode] = useState(false);   // দলের কোড দিয়ে খোঁজা
   const [v, setV] = useState("");
   const [busy, setBusy] = useState(false);
+  const [site, setSite] = useState([]);   // সাইটের সব দল (খেলোয়াড় খোঁজার মতো)
+  useEffect(() => { teamsData().then(setSite).catch(() => {}); }, []);
   if (value) {
     return (
       <div className="card lc-pick-done"><small className="muted">{label}</small><b>{value.name}</b><button className="link" onClick={() => onChange(null)}>{L("বদলান", "Change")}</button></div>
@@ -44,11 +46,12 @@ function TeamPick({ label, value, onChange, exclude, mine, toast }) {
   }
   // লিখলে তবেই মিলে যাওয়া দল (খেলোয়াড় খোঁজার মতো); শুরুতে মেলা, তারপর ভেতরে মেলা
   const q = v.trim().toLowerCase();
-  const opts = mine.filter((t) => t.id !== exclude);
-  const hits = !q || code ? [] : opts
-    .map((t) => { const n = [t.name, t.name_bn, t.short].filter(Boolean).map((x) => x.toLowerCase()); const at = Math.min(...n.map((x) => (x.startsWith(q) ? 0 : x.split(/\s+/).some((w) => w.startsWith(q)) ? 1 : x.includes(q) ? 2 : 9))); return { t, at }; })
-    .filter((x) => x.at < 9).sort((a, b) => a.at - b.at || a.t.name.localeCompare(b.t.name)).slice(0, 6).map((x) => x.t);
-  const exact = hits.find((t) => t.name.trim().toLowerCase() === q);
+  // আমার দল আর সাইটের সব দল একসাথে; সমান মিলে আমার দল আগে
+  const mineIds = new Set(mine.map((t) => t.id));
+  const siteById = new Map(site.map((t) => [t.id, t]));
+  const pool = [...mine.map((t) => ({ ...t, ...(siteById.get(t.id) || {}) })), ...site.filter((t) => !mineIds.has(t.id))].filter((t) => t.id !== exclude);
+  const hits = !q || code ? [] : findTeams(v, pool, 6, mineIds);
+  const exact = hits.find((t) => t.exact || [t.name, t.name_bn].some((n) => n && n.trim().toLowerCase() === q));
   async function create() {
     if (!v.trim() || busy) return;
     setBusy(true);
@@ -75,7 +78,7 @@ function TeamPick({ label, value, onChange, exclude, mine, toast }) {
       </form>
       {hits.length > 0 && (
         <div className="lc-tsug">{hits.map((t) => (
-          <button key={t.id} type="button" className="lc-tsug-r" onClick={() => onChange(t)}><Pic kind="team" id={t.id} name={t.name} size={28} /><span>{t.name}</span></button>
+          <button key={t.id} type="button" className="lc-tsug-r" onClick={() => onChange(t)}><Pic kind="team" id={t.id} name={t.name} size={28} /><span>{L(t.name_bn || t.name, t.name)}{t.place && <small className="muted"> · {t.place}</small>}</span></button>
         ))}</div>
       )}
       {!code && q && !exact && (
