@@ -455,8 +455,10 @@ function LocalHome({ user, goProfile, toast }) {
   }
   const shown = liveOn ? live || [] : list;
   const nLive = (live || []).length;
+  const wide = useWide();
   return (
-    <>
+    <div className={wide ? "lch-grid" : undefined}>
+    <div className="lch-main">
       <DateStrip day={day} setDay={(d) => { setLiveOn(false); setDay(d); }} />
       <div className="lc-bar">
         <button className={"chip" + (!liveOn ? " on" : "")} onClick={() => setLiveOn(false)}>{L("সব", "All")}</button>
@@ -495,7 +497,81 @@ function LocalHome({ user, goProfile, toast }) {
           <div className="card lc-grp">{recent.filter((m) => !(shown || []).some((x) => x.id === m.id)).map((m) => <LcRow key={m.id} m={m} dated />)}</div>
         </div>
       )}
-    </>
+    </div>
+    {wide && <LocalSide user={user} goProfile={goProfile} />}
+    </div>
+  );
+}
+// ডেস্কটপ (১১০০px+): ডান পাশের কলাম
+function useWide() {
+  const q = "(min-width: 1100px)";
+  const [w, setW] = useState(() => typeof window !== "undefined" && !!window.matchMedia?.(q).matches);
+  useEffect(() => { const mq = window.matchMedia?.(q); if (!mq) return; const f = () => setW(mq.matches); mq.addEventListener?.("change", f); return () => mq.removeEventListener?.("change", f); }, []);
+  return w;
+}
+function LocalSide({ user, goProfile }) {
+  const { L, N } = useL();
+  const [tours, setTours] = useStick("side:tours", null);
+  const [items, setItems] = useStick("side:items", null);
+  const [names, setNames] = useStick("side:names", {});
+  const [k, setK] = useState("bat");
+  useEffect(() => {
+    if (!tours) (async () => {
+      const ts = await lc.tours();
+      const ms = await lc.tourCounts(ts.slice(0, 40).map((t) => t.id));
+      const c = {};
+      for (const m of ms) { const x = (c[m.tournament_id] ||= { live: 0, open: 0, n: 0 }); x.n++; if (m.status === "live") x.live++; else if (m.status !== "done" && m.status !== "abandoned") x.open++; }
+      setTours(ts.slice(0, 40).map((t) => ({ t, ...(c[t.id] || { live: 0, open: 0, n: 0 }) }))
+        .filter((x) => x.live || x.open || Date.now() - new Date(x.t.created_at) < 45 * 864e5)
+        .sort((a, b) => b.live - a.live || b.open - a.open || new Date(b.t.created_at) - new Date(a.t.created_at)).slice(0, 5));
+    })().catch(() => setTours([]));
+    if (!items) (async () => {
+      const ms = okr(await sb.from("lc_matches").select(M_SEL).eq("status", "done").eq("hidden", false).order("updated_at", { ascending: false }).limit(80));
+      const bb = await lc.ballsOf(ms);
+      setItems(ms.map((m) => ({ m, st: compute(m, bb.filter((b) => b.match_id === m.id)) })));
+      lc.players(ms.flatMap((m) => [...(m.xi?.a || []), ...(m.xi?.b || [])])).then((ps) => setNames(nameMap(ps)));
+    })().catch(() => setItems([]));
+  }, []);
+  const top = useMemo(() => {
+    if (!items?.length) return null;
+    const ps = [...rankings(items).players.values()];
+    return {
+      bat: ps.filter((p) => p.r > 0).sort((a, b) => b.r - a.r || a.b - b.b).slice(0, 5).map((p) => ({ id: p.id, v: N(p.r), sub: L(`${N(p.inns)} ইনিংস`, `${p.inns} inns`) })),
+      bowl: ps.filter((p) => p.w > 0).sort((a, b) => b.w - a.w || a.rc - b.rc).slice(0, 5).map((p) => ({ id: p.id, v: N(p.w), sub: L(`${N(p.rc)} রান দিয়ে`, `${p.rc} runs`) })),
+    };
+  }, [items, N, L]);
+  const list = top?.[k] || [];
+  useImgs("player", list.map((x) => x.id));
+  return (
+    <aside className="lch-side">
+      <div className="side-card lch-card">
+        <div className="lch-h"><b>{L("চলমান টুর্নামেন্ট", "Tournaments")}</b><button className="link" onClick={() => lgo("/local/tournaments")}>{L("সব", "All")} ›</button></div>
+        {tours === null ? <div className="spin" /> : !tours.length ? <p className="muted lc-note">{L("এখন কোনো টুর্নামেন্ট চলছে না", "No tournament running")}</p> : tours.map(({ t, live, open, n }) => (
+          <button key={t.id} className="lch-row" onClick={() => lgo(`/local/t/${t.id}`)}>
+            <Pic kind="tour" id={t.id} name={t.name} size={34} round={false} />
+            <span className="lch-nm"><b>{t.name}</b><small className="muted">{live ? <em className="lch-live"><i />{L(`${N(live)}টি ম্যাচ লাইভ`, `${live} live`)}</em> : open ? L(`${N(open)}টি ম্যাচ বাকি`, `${open} to play`) : L(`${N(n)}টি ম্যাচ`, `${n} matches`)}</small></span>
+          </button>
+        ))}
+      </div>
+      <div className="side-card lch-card">
+        <div className="lch-h"><b>{L("সেরা খেলোয়াড়", "Top players")}</b><button className="link" onClick={() => lgo("/local/stats")}>{L("র‍্যাংকিং", "Rankings")} ›</button></div>
+        <div className="lch-seg">{[["bat", L("সর্বোচ্চ রান", "Most runs")], ["bowl", L("সর্বোচ্চ উইকেট", "Most wickets")]].map(([x, l]) => <button key={x} className={k === x ? "on" : ""} onClick={() => setK(x)}>{l}</button>)}</div>
+        {items === null ? <div className="spin" /> : !list.length ? <p className="muted lc-note">{L("শেষ হওয়া ম্যাচ থেকে তালিকা তৈরি হবে", "Appears after finished matches")}</p> : list.map((x, j) => (
+          <button key={x.id} className="lch-row" onClick={() => lgo(`/local/p/${x.id}`)}>
+            <span className={"lch-rk" + (j === 0 ? " g" : "")}>{N(j + 1)}</span>
+            <Pic kind="player" id={x.id} name={names[x.id] || "?"} size={30} />
+            <span className="lch-nm"><b>{names[x.id] || "…"}</b><small className="muted">{x.sub}</small></span>
+            <b className="lch-v">{x.v}</b>
+          </button>
+        ))}
+        <small className="muted lch-foot">{L("সাম্প্রতিক ৮০টি ম্যাচ থেকে", "From the last 80 matches")}</small>
+      </div>
+      <button className="side-card side-ask lch-cta" onClick={() => (user ? lgo("/local/new") : goProfile())}>
+        <b>{L("আপনার মাঠের ম্যাচ স্কোর করুন", "Score your local match")}</b>
+        <span className="muted">{L("বল বাই বল স্কোর, লাইভ লিংক, স্কোরকার্ড আর খেলোয়াড়ের পরিসংখ্যান, সব বিনা খরচে।", "Ball-by-ball scoring, live link, scorecard and player stats, free.")}</span>
+        <span className="side-go">{L("ম্যাচ শুরু করুন", "Start a match")} →</span>
+      </button>
+    </aside>
   );
 }
 const dayTitle = (day, L, N) => {
