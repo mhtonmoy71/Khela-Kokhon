@@ -302,7 +302,7 @@ export default async function handler(req, res) {
   if (q.type === "site") {
     const r = await sb("api_cache?key=eq.site_flags&select=data").catch(() => null);
     const d = r?.[0]?.data || {};
-    res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=300, max-age=30");
+    res.setHeader("Cache-Control", "public, s-maxage=15, stale-while-revalidate=15, max-age=0");
     return res.status(200).json({ ok: true, football_off: !!d.football_off });
   }
   if (q.type === "lcpush") return lcPush(req, res, sb);
