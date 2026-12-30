@@ -3755,3 +3755,14 @@ svg .b-on { display: none; }
 .a28-days i { height: 8px; border-radius: 2px; background: var(--line); }
 .a28-days i.on { background: var(--green); }
 .a28-pages { font-size: 11.5px; color: var(--muted); }
+
+/* ── স্কোর তোলার মোড (ফোন): ন্যাভ কি-প্যাড ঢাকে না, কি-প্যাড নিচে আটকে থাকে ── */
+@media (max-width: 899px) {
+  .lc-scoring .nav, .lc-scoring header.top, .lc-scoring .site-foot, .lc-scoring footer { display: none !important; }
+  .lc-scoring .app { padding-bottom: 0; }
+  .lc-scoring .lc-pad-grid { position: sticky; bottom: 0; z-index: 20; margin: 0 -2px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid var(--line); box-shadow: 0 -8px 24px rgba(0,0,0,.06); gap: 8px; }
+  .lc-scoring .lc-k { height: 56px; }
+  .lc-scoring .lc-k.wide2 { grid-column: span 4; height: 38px; font-size: 14px; border-radius: 12px; }
+}
