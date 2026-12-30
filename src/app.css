@@ -3767,9 +3767,18 @@ svg .b-on { display: none; }
   .lc-scoring .lc-k.wide2 { grid-column: span 4; height: 38px; font-size: 14px; border-radius: 12px; }
 }
 
-/* ওয়াইড/নো-বল: এক চাপে, চেপে ধরলে বাড়তি রান */
-.lc-k.ex { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1.15; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.lc-k.ex small { font-size: 9.5px; font-weight: 600; opacity: .65; color: var(--muted); }
+/* ওয়াইড/নো-বল: কি-প্যাডেই বাড়তি রানের সারি */
+.lc-k.ex.on { background: var(--amber) !important; color: #fff !important; border-color: transparent !important; }
+.lc-quick { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 14px; background: color-mix(in srgb, var(--amber) 12%, var(--card)); border: 1.5px solid color-mix(in srgb, var(--amber) 45%, transparent); animation: lcWarnIn .16s ease-out; }
+.lc-quick-t { font-size: 13px; font-weight: 700; color: var(--amber); }
+.lc-quick-r { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; gap: 6px; }
+.lc-qb { height: 48px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); font-size: 20px; font-weight: 800; color: var(--text); }
+.lc-qb:active { transform: scale(.95); }
+.lc-qb.four { background: linear-gradient(160deg, #22a35a, #137a3f); color: #fff; border-color: transparent; }
+.lc-qb.six { background: linear-gradient(160deg, #7b3fd1, #4e1f96); color: #fff; border-color: transparent; }
+.lc-quick-f { display: flex; justify-content: flex-end; gap: 16px; font-size: 13px; }
+.lc-sun .lc-qb { border: 2px solid #000; font-size: 24px; }
+.lc-sun .lc-k.ex.on { background: #7a3d00 !important; }
 /* সন্দেহজনক বলের সতর্কতা */
 .lc-warn { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; background: color-mix(in srgb, var(--amber) 16%, var(--card)); border: 1px solid color-mix(in srgb, var(--amber) 45%, transparent); font-size: 13px; font-weight: 600; animation: lcWarnIn .2s ease-out; }
 .lc-warn span { flex: 1; }
@@ -3787,7 +3796,6 @@ svg .b-on { display: none; }
 .lc-sun .lc-k.six { background: #4b1aa0 !important; color: #fff !important; border-color: #4b1aa0 !important; }
 .lc-sun .lc-k.out { background: #c00 !important; color: #fff !important; border-color: #c00 !important; }
 .lc-sun .lc-k.ex { color: #7a3d00 !important; font-size: 16px; }
-.lc-sun .lc-k.ex small { color: #000; opacity: .8; font-size: 10.5px; }
 .lc-sun .lc-pad-grid { background: #fff !important; backdrop-filter: none !important; border-top: 2px solid #000 !important; }
 .lc-sun .lc-sc-row b, .lc-sun .lc-sc-row span { font-weight: 800; }
 
