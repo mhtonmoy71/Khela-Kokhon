@@ -2286,6 +2286,7 @@ function TeamPage({ id, user, goProfile, toast }) {
           <FollowBtn user={user} kind="team" id={t.id} goProfile={goProfile} toast={toast} small />
           <button className="lc-card-btn ghost lc-cmp-btn" onClick={() => lgo(`/local/compare?t=${t.id}`)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16M16 4v16M3 9l5-5 5 5M11 15l5 5 5-5" /></svg>{L("অন্য দলের সাথে তুলনা", "Compare with a team")}</button></div>
       </div>
+      {can && !t.name_bn && <BnNameBox kind="team" id={t.id} name={t.name} onDone={load} toast={toast} />}
       {(can || isMember) && (
         <div className="sec">
           <div className="card lc-codebox">
@@ -3472,6 +3473,37 @@ function TourSummary({ items, names }) {
 }
 
 // ═════════ নাম বদলানো: আসল (ইংরেজি) নাম আর বাংলা নাম ═════════
+// বাংলা নাম না থাকলে দলের পাতাতেই সরাসরি যোগ করার ঘর (খোঁজে বাংলায় লিখলেও মিলবে)
+function BnNameBox({ kind, id, name, onDone, toast }) {
+  const { L } = useL();
+  const [v, setV] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [hide, setHide] = useState(() => { try { return sessionStorage.getItem("kk_bn_skip:" + id) === "1"; } catch { return false; } });
+  if (hide) return null;
+  async function save(e) {
+    e.preventDefault();
+    const x = v.trim();
+    if (!x) return;
+    if (!/[ঀ-৿]/.test(x)) return toast(L("বাংলা অক্ষরে লিখুন", "Please type it in Bangla"), 2500);
+    setBusy(true);
+    const { error } = await sb.from(kind === "team" ? "lc_teams" : "lc_players").update({ name_bn: x.slice(0, 60) }).eq("id", id);
+    setBusy(false);
+    if (error) return toast(L("রাখা গেল না", "Couldn't save"), 3000);
+    TEAMS = null; SRCH = null;
+    toast(L("বাংলা নাম যোগ হলো", "Bangla name saved")); onDone();
+  }
+  return (
+    <div className="sec">
+      <form className="card lc-pad lc-bnbox" onSubmit={save}>
+        <div className="lc-bnbox-h"><b>{L("বাংলা নাম যোগ করুন", "Add a Bangla name")}</b>
+          <button type="button" className="link muted" onClick={() => { setHide(true); try { sessionStorage.setItem("kk_bn_skip:" + id, "1"); } catch { /* ignore */ } }}>{L("পরে", "Later")}</button></div>
+        <p className="muted lc-note">{L(`"${name}"-এর বাংলা নাম দিলে অ্যাপ বাংলায় থাকলে সেটাই দেখাবে, আর বাংলায় লিখে খুঁজলেও দলটা পাওয়া যাবে।`, `With a Bangla name, the team shows in Bangla and is found when people search in Bangla.`)}</p>
+        <div className="lc-inline"><input value={v} onChange={(e) => setV(e.target.value)} placeholder={L("যেমন: খোকসা একাদশ", "e.g. খোকসা একাদশ")} maxLength={60} lang="bn" />
+          <button className="btn" disabled={busy || !v.trim()}>{busy ? "…" : L("রাখুন", "Save")}</button></div>
+      </form>
+    </div>
+  );
+}
 function RenameSheet({ r, onClose, onDone, toast }) {
   const { L } = useL();
   const [en, setEn] = useState(r.en);

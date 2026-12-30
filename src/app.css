@@ -3846,3 +3846,7 @@ svg .b-on { display: none; }
 .lc-tpick-done { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; border: 1.5px solid var(--green); background: var(--greenDim); }
 .lc-tpick-done b { flex: 1; font-size: 15px; }
 .lc-tpick .lc-tsug-r span, .lc-tpick-done b { color: var(--text); font-size: 15px; font-weight: 600; margin: 0; text-transform: none; letter-spacing: 0; }
+.lc-bnbox { border: 1.5px dashed color-mix(in srgb, var(--green) 45%, transparent); background: color-mix(in srgb, var(--green) 5%, var(--card)); }
+.lc-bnbox-h { display: flex; align-items: center; justify-content: space-between; }
+.lc-bnbox-h .link { font-size: 13px; }
+.lc-bnbox .lc-inline input { flex: 1; min-width: 0; }
