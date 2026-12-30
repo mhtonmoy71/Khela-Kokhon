@@ -601,6 +601,33 @@ function AdminCoach({ call, fetchQ, toast }) {
   );
 }
 
+// ── ফুটবল চালু/বন্ধ: বন্ধ থাকলে পাবলিকে শুধু ক্রিকেট, ফুটবলের নির্ধারিত আপডেটও থামে (API খরচ হয় না) ──
+function SiteSwitch({ call, toast }) {
+  const [off, setOff] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { fetch("/api/extra?type=site&t=" + Date.now()).then((r) => r.json()).then((x) => setOff(!!x.football_off)).catch(() => setOff(false)); }, []);
+  const flip = async () => {
+    const next = !off;
+    if (!window.confirm(next
+      ? "ফুটবল বন্ধ করবেন?\n\n• সাধারণ দর্শক শুধু ক্রিকেট দেখবেন; হোমপেজ হবে ক্রিকেটের\n• ফুটবলের নির্ধারিত আপডেট থামবে, API কল খরচ হবে না\n• ফুটবলের ডেটা মুছবে না; আপনি অ্যাডমিন হিসেবে সব দেখতে পাবেন\n• পরে এক চাপে আবার চালু করা যাবে"
+      : "ফুটবল আবার চালু করবেন?\n\nসবাই আবার ফুটবল আর ক্রিকেট দুটোই দেখবেন, নির্ধারিত আপডেটও আবার চলবে। দরকার হলে 'ম্যাচ' ট্যাব থেকে এখনই আপডেট চালিয়ে নিন।")) return;
+    setBusy(true);
+    const r = await call({ site: { football_off: next } }).catch(() => ({ ok: false }));
+    setBusy(false);
+    if (!r.ok) return toast("বদলানো গেল না");
+    setOff(r.site.football_off);
+    try { localStorage.setItem("kk_site", JSON.stringify({ football_off: r.site.football_off })); } catch { /* ignore */ }
+    toast(r.site.football_off ? "ফুটবল বন্ধ, ১ মিনিটের মধ্যে সবার কাছে কার্যকর" : "ফুটবল চালু, ১ মিনিটের মধ্যে সবার কাছে কার্যকর");
+  };
+  return (
+    <div className={"card adm-switch adm-fb" + (off ? " off" : "")}>
+      <div><b>ফুটবল {off === null ? "…" : off ? "বন্ধ" : "চালু"}</b>
+        <div className="muted" style={{ fontSize: 12.5, marginTop: 3 }}>{off ? "সাধারণ দর্শক এখন শুধু ক্রিকেট দেখছেন। ফুটবলের আপডেট থামানো, ডেটা রাখা আছে। আপনি অ্যাডমিন বলে সব দেখছেন।" : "বন্ধ করলে পুরো সাইট ক্রিকেটের হয়ে যাবে, ফুটবলের আপডেটও থামবে। বড় টুর্নামেন্ট এলে আবার চালু করুন।"}</div></div>
+      {off !== null && <button className={"btn" + (off ? "" : " ghost")} disabled={busy} onClick={flip}>{busy ? "…" : off ? "চালু করুন" : "বন্ধ করুন"}</button>}
+    </div>
+  );
+}
+
 function AdminApp({ user, toast, goProfile, onExit }) {
   const [d, setD] = useState(null);
   const [err, setErr] = useState("");
@@ -709,6 +736,7 @@ function AdminApp({ user, toast, goProfile, onExit }) {
 
   const ov = (
     <>
+      <SiteSwitch call={call} toast={toast} />
       <div className="adm-h">সাইটের অবস্থা</div>
       <div className="adm-grid">
         {tile(liveState === "ok" ? "চালু" : liveState === "bad" ? "থেমে আছে" : "অপেক্ষায়", `লাইভ আপডেট · শেষ ${agoBn(d.live?.at)}`, liveState === "idle" ? "" : liveState)}

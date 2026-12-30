@@ -1341,6 +1341,11 @@ export default async function handler(req, res) {
         JSON.stringify({ title: "খেলা কখন?", body: "নোটিফিকেশন চালু আছে ✓ প্রিয় দলের খেলার খবর এভাবেই আসবে", url: "/", tag: "test" }), { TTL: 600 }).then(() => "ok", (e) => String(e?.statusCode || e?.message || e).slice(0, 60))));
       return res.status(200).json({ ok: true, subs: subs.length, results: out });
     }
+    // ফুটবল বন্ধ (অ্যাডমিন → ওভারভিউ): নির্ধারিত আপডেট থামানো, API কল খরচ হয় না; অ্যাডমিনের "এখনই আপডেট"-এ force=1
+    if (!(req.query || {}).force) {
+      const f = await sb("api_cache?key=eq.site_flags&select=data", { method: "GET" }).catch(() => null);
+      if (f?.[0]?.data?.football_off) return res.status(200).json({ ok: true, skipped: "football_off" });
+    }
     const result = q0.mode === "leagues" ? await syncAfLeagues(q0.only ? String(q0.only).toUpperCase().split(",") : null)
       : q0.mode === "tables" ? { mode: "tables", ...(await refreshStandings(q0.only ? String(q0.only).toUpperCase().split(",") : TABLE_LEAGUES)) }
       : q0.mode === "remind" ? { mode: "remind", ...(await runReminders(q0.force === "1")) }

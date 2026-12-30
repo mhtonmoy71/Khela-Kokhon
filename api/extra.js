@@ -16,6 +16,7 @@ import { lcPush } from "./_lcpush.js";
 //    ?type=ask (POST)        → জিজ্ঞেস করুন: আগের কথা মিলিয়ে প্রশ্ন বোঝা (_ask-ai.js)
 //    ?type=report&id=123     → খেলা শেষের AI ম্যাচ রিপোর্ট (_match-report.js)
 //    ?type=lcpush&id=<uuid> → লোকাল ক্রিকেটের ফলো করা ম্যাচের নোটিফিকেশন (_lcpush.js)
+//    ?type=site              → সাইটের সাধারণ সেটিং (ফুটবল বন্ধ কিনা), ৩০ সেকেন্ড জমা
 //    ?type=chat (POST)       → জিজ্ঞেস করুন: Sonnet 5.5 + যন্ত্র দিয়ে আসল চ্যাট (_chat.js), NDJSON স্ট্রিম
 //  একই জিনিস বারবার চাইলে football-data-এ আর যায় না, তাই ফ্রি সীমার মধ্যে থাকে।
 // ═══════════════════════════════════════════════════════════════
@@ -297,6 +298,12 @@ export default async function handler(req, res) {
     if (req.method !== "POST") return res.status(405).json({ ok: false });
     let b = req.body; if (typeof b === "string") { try { b = JSON.parse(b); } catch { b = {}; } }
     return chat(req, res, b);
+  }
+  if (q.type === "site") {
+    const r = await sb("api_cache?key=eq.site_flags&select=data").catch(() => null);
+    const d = r?.[0]?.data || {};
+    res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=300, max-age=30");
+    return res.status(200).json({ ok: true, football_off: !!d.football_off });
   }
   if (q.type === "lcpush") return lcPush(req, res, sb);
   if (q.type === "ask") return askAI(req, res);
