@@ -697,11 +697,11 @@ export function ScorePage({ id, user, goProfile, toast }) {
         <div className="lc-pad-grid">
           {quick && (
             <div className="lc-quick" key={quick}>
-              <span className="lc-quick-t">{quick === "wd" ? L(`ওয়াইড (${N(st.S.wd)}) + বাড়তি রান`, "Wide + extra runs") : L(`নো-বল (${N(st.S.nb)}) + ব্যাট থেকে রান`, "No-ball + runs off bat")}</span>
+              <span className="lc-quick-t">{quick === "wd" ? L(`ওয়াইড (${N(st.S.wd)}) + বাড়তি রান`, "Wide + extra runs") : quick === "nb" ? L(`নো-বল (${N(st.S.nb)}) + ব্যাট থেকে রান`, "No-ball + runs off bat") : quick === "b" ? L("বাই: কত রান?", "Byes: how many?") : L("লেগ বাই: কত রান?", "Leg byes: how many?")}</span>
               <div className="lc-quick-r">
-                {(quick === "wd" ? [0, 1, 2, 3, 4] : [0, 1, 2, 3, 4, 6]).map((n) => (
+                {(quick === "wd" ? [0, 1, 2, 3, 4] : quick === "nb" ? [0, 1, 2, 3, 4, 6] : [1, 2, 3, 4]).map((n) => (
                   <button key={n} className={"lc-qb" + (n === 4 ? " four" : n === 6 ? " six" : "")} disabled={busy}
-                    onClick={() => { setQuick(null); ball(quick === "wd" ? { x: "wd", xr: n } : { x: "nb", r: n }); }}>{N(n)}</button>
+                    onClick={() => { setQuick(null); ball(quick === "wd" ? { x: "wd", xr: n } : quick === "nb" ? { x: "nb", r: n } : { x: quick, xr: n }); }}>{N(n)}</button>
                 ))}
               </div>
               <div className="lc-quick-f">
@@ -716,8 +716,8 @@ export function ScorePage({ id, user, goProfile, toast }) {
           {[0, 1, 2, 3, 4, 6].map((r) => <button key={r} className={"lc-k" + (r === 4 ? " four" : r === 6 ? " six" : "")} disabled={busy} onClick={() => runKey(r)}>{r === 0 ? "•" : N(r)}</button>)}
           <button className={"lc-k ex" + (quick === "wd" ? " on" : "")} disabled={busy} onClick={() => { buzz(); setQuick((q) => (q === "wd" ? null : "wd")); }}>{L("ওয়াইড", "Wd")}</button>
           <button className={"lc-k ex" + (quick === "nb" ? " on" : "")} disabled={busy} onClick={() => { buzz(); setQuick((q) => (q === "nb" ? null : "nb")); }}>{L("নো-বল", "Nb")}</button>
-          <button className="lc-k ex" onClick={() => setSheet("b")}>{L("বাই", "B")}</button>
-          <button className="lc-k ex" onClick={() => setSheet("lb")}>{L("লেগ বাই", "Lb")}</button>
+          <button className={"lc-k ex" + (quick === "b" ? " on" : "")} disabled={busy} onClick={() => { buzz(); setQuick((q) => (q === "b" ? null : "b")); }}>{L("বাই", "B")}</button>
+          <button className={"lc-k ex" + (quick === "lb" ? " on" : "")} disabled={busy} onClick={() => { buzz(); setQuick((q) => (q === "lb" ? null : "lb")); }}>{L("লেগ বাই", "Lb")}</button>
           <button className="lc-k out" onClick={() => setSheet("w")}>{L("আউট", "Out")}</button>
           <button className="lc-k sm" disabled={!balls.length || busy} onClick={undo}>{L("মুছুন", "Undo")}</button>
           <button className="lc-k wide2" onClick={() => setSheet("more")}>{L("আরও", "More")}</button>
@@ -974,7 +974,7 @@ function Guide({ onDone }) {
   const [k, setK] = useState(0);
   const steps = [
     [L("প্রতিটা বলের পর একটা চাপ", "One tap per ball"), L("রান হলে সংখ্যায় চাপুন (• মানে ডট বল)। চার আর ছক্কার আলাদা রঙের বোতাম। স্ট্রাইক বদল আর ওভার শেষ অ্যাপ নিজেই সামলায়।", "Tap the runs after each ball. Strike and overs are handled for you.")],
-    [L("ওয়াইড, নো-বল, বাই, আউট", "Extras and wickets"), L("ওয়াইড বা নো-বল চাপলে কি-প্যাডেই ০, ১, ২… আসবে, বাড়তি রান না হলে ০ চাপুন। বাই আর আউটে ছোট একটা প্রশ্ন আসবে।", "Wd/Nb shows 0, 1, 2… right on the keypad; tap 0 if no extra runs. Byes and wickets ask a short question.")],
+    [L("ওয়াইড, নো-বল, বাই, আউট", "Extras and wickets"), L("ওয়াইড, নো-বল, বাই বা লেগ বাই চাপলে কি-প্যাডেই রানের সারি আসবে, একটা সংখ্যা চাপলেই জমা। ওয়াইড-নো-বলে বাড়তি রান না হলে ০। আউটে ছোট একটা প্রশ্ন আসবে।", "Wd, Nb, B and Lb show a row of runs right on the keypad; tap one to save. Wickets ask a short question.")],
     [L("ভুল হলে চিন্তা নেই", "Made a mistake?"), L("\"মুছুন\" চাপলে শেষ বলটা মুছে যায়। আগের কোনো বল ভুল হলে ওভারের নিচে \"ঠিক করুন\" চাপুন। বৃষ্টি, সুপার ওভার আর বাকি সব \"আরও\"-তে।", "Undo removes the last ball; fix earlier ones below the over. Rain, super over and more under More.")],
   ];
   return (
