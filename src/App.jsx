@@ -4205,12 +4205,12 @@ function PushCard({ user, hasFav, toast, bn }) {
         ) : (
           <>
             <div className="push-top">
-              <div><b>{bn ? "প্রিয় দলের খেলার খবর" : "Your teams' match alerts"}</b><small className="muted">{bn ? "খেলা শুরু, প্রতিটা গোল, খেলা শেষ, আর দরকারি সময়ে মনে করিয়ে দেওয়া" : "Kick-off, goals, full time, plus timely reminders"}</small></div>
+              <div><b>{FB_OFF ? (bn ? "খেলার খবর ফোনে" : "Match alerts") : bn ? "প্রিয় দলের খেলার খবর" : "Your teams' match alerts"}</b><small className="muted">{FB_OFF ? (bn ? "ফলো করা ক্রিকেট ম্যাচ, দৈনিক চ্যালেঞ্জ আর ঘোষণা" : "Followed cricket matches, daily challenge and announcements") : bn ? "খেলা শুরু, প্রতিটা গোল, খেলা শেষ, আর দরকারি সময়ে মনে করিয়ে দেওয়া" : "Kick-off, goals, full time, plus timely reminders"}</small></div>
               <button className={"tgl" + (row ? " on" : "")} disabled={busy || row === undefined} onClick={row ? turnOff : turnOn} aria-pressed={!!row} aria-label={bn ? "নোটিফিকেশন" : "Notifications"}><i /></button>
             </div>
             {row && (
               <div className="push-prefs">
-                {[["start", bn ? "খেলা শুরু" : "Kick-off"], ["goal", bn ? "গোল" : "Goals"], ["end", bn ? "খেলা শেষ" : "Full time"], ["day", bn ? "আজ খেলা আছে" : "Match day"], ["pred", bn ? "প্রেডিকশন মনে করানো" : "Prediction reminder"], ["predres", bn ? "প্রেডিকশনের ফল" : "Prediction results"], ["news", bn ? "ঘোষণা" : "Announcements"], ["daily", bn ? "দৈনিক চ্যালেঞ্জ" : "Daily challenge"], ["lc", bn ? "লোকাল ক্রিকেট" : "Local cricket"]].map(([k, l]) => (
+                {[["start", bn ? "খেলা শুরু" : "Kick-off"], ["goal", bn ? "গোল" : "Goals"], ["end", bn ? "খেলা শেষ" : "Full time"], ["day", bn ? "আজ খেলা আছে" : "Match day"], ["pred", bn ? "প্রেডিকশন মনে করানো" : "Prediction reminder"], ["predres", bn ? "প্রেডিকশনের ফল" : "Prediction results"], ["news", bn ? "ঘোষণা" : "Announcements"], ["daily", bn ? "দৈনিক চ্যালেঞ্জ" : "Daily challenge"], ["lc", bn ? "লোকাল ক্রিকেট" : "Local cricket"]].filter(([k]) => !FB_OFF || ["news", "daily", "lc"].includes(k)).map(([k, l]) => (
                   <button key={k} className={"chip" + (P[k] ? " on" : "")} onClick={() => pref(k)}>{P[k] ? "✓ " : ""}{l}</button>
                 ))}
               </div>
@@ -4226,7 +4226,7 @@ function PushCard({ user, hasFav, toast, bn }) {
                 <small className="muted">{bn ? "হোম স্ক্রিনে ইনস্টল করা থাকলে: ফোনের সেটিংস → অ্যাপস → খেলা কখন → নোটিফিকেশন চালু করুন" : "If installed on your home screen: phone Settings → Apps → Khela Kokhon → Notifications"}</small>
               </div>
             )}
-            {row && !hasFav && <div className="muted push-note">{bn ? "এখনো কোনো প্রিয় দল নেই। ওপরে প্রিয় দল যোগ করলে তাদের খেলার খবর আসবে।" : "No favourite teams yet. Add some above to get their alerts."}</div>}
+            {row && !hasFav && !FB_OFF && <div className="muted push-note">{bn ? "এখনো কোনো প্রিয় দল নেই। ওপরে প্রিয় দল যোগ করলে তাদের খেলার খবর আসবে।" : "No favourite teams yet. Add some above to get their alerts."}</div>}
           </>
         )}
       </div>
@@ -4285,7 +4285,7 @@ function Profile({ user, profile, setProfile, toast, myTeams, teamsById, lang, s
             <button className={lang === "en" ? "on" : ""} onClick={() => setLang("en")}>EN</button>
           </div>
         </div>
-        {localOn(user) && <StartPref bn={bn} />}
+        {localOn(user) && !FB_OFF && <StartPref bn={bn} />}
         <div className="kv">{t("theme")}
           <div className="seg" style={{ width: 150 }}>
             <button className={theme === "dark" ? "on" : ""} onClick={() => setTheme("dark")}><MoonIcon width={14} height={14} style={{ verticalAlign: -2 }} /> {t("dark")}</button>
@@ -4342,7 +4342,7 @@ function Profile({ user, profile, setProfile, toast, myTeams, teamsById, lang, s
                     <button type="button" className="btn ghost" onClick={() => setEditName(null)} disabled={busy}>{bn ? "বাতিল" : "Cancel"}</button>
                     <button type="submit" className="btn" disabled={busy}>{bn ? "সেভ" : "Save"}</button>
                   </div>
-                  <small className="muted">{bn ? "লিডারবোর্ড আর বন্ধুদের লিগে এই নাম দেখাবে (২–৩০ অক্ষর)" : "Shown on leaderboards and friends' leagues (2–30 characters)"}</small>
+                  <small className="muted">{FB_OFF ? (bn ? "লিডারবোর্ড আর কুইজে এই নাম দেখাবে (২–৩০ অক্ষর)" : "Shown on leaderboards and quizzes (2–30 characters)") : bn ? "লিডারবোর্ড আর বন্ধুদের লিগে এই নাম দেখাবে (২–৩০ অক্ষর)" : "Shown on leaderboards and friends' leagues (2–30 characters)"}</small>
                 </form>
               ) : (
               <div className="prof-name">
@@ -4363,13 +4363,13 @@ function Profile({ user, profile, setProfile, toast, myTeams, teamsById, lang, s
           </div>
         </div>
       </div>
-      <div className="sec">
+      {!FB_OFF && <div className="sec">
         <div className="sec-h"><h2>{t("myTeams")}</h2><button className="link" onClick={onEditTeams}>{t("edit")}</button></div>
         <div className="card" style={{ paddingTop: 12 }}>
           <div className="muted" style={{ fontSize: 12.5, padding: "0 16px 6px" }}>★ {t("favs")}</div>
           <div className="team-chips">{myTeams.fav.length ? chips(myTeams.fav) : <span className="muted" style={{ fontSize: 13 }}>{lang === "bn" ? "এখনো কোনো প্রিয় দল নেই। যেকোনো দলের পাতায় ☆ চাপুন, বা ওপরে এডিট করুন।" : "No favourites yet. Tap ☆ on any team page, or Edit above."}</span>}</div>
         </div>
-      </div>
+      </div>}
       {localOn(user) && <Suspense fallback={null}><LocalProfileCard user={user} toast={toast} /></Suspense>}
       {ADMIN_IDS.includes(user?.id) && <div className="sec"><a className="btn block admin-btn" href="/admin" onClick={(e) => { e.preventDefault(); history.pushState({}, "", "/admin"); dispatchEvent(new PopStateEvent("popstate")); }}>অ্যাডমিন প্যানেল · শুধু আপনি দেখছেন</a></div>}
       <PushCard user={user} hasFav={myTeams.fav.length > 0} toast={toast} bn={bn} />
