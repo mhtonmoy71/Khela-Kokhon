@@ -3824,3 +3824,6 @@ svg .b-on { display: none; }
 .lch-seg button.on { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 .lch-foot { padding: 6px 6px 2px; font-size: 11.5px; }
 .lch-cta { display: flex; flex-direction: column; gap: 6px; }
+/* লম্বা ইংরেজি লেবেল (Tournaments) ন্যাভের ঘরে আঁটাতে */
+.nav .nav-fit { font-size: 10.5px; letter-spacing: -.2px; }
+@media (max-width: 370px) { .nav .nav-fit { font-size: 9.5px; letter-spacing: -.3px; } }
