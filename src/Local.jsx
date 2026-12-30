@@ -2822,6 +2822,30 @@ function AddTourTeam({ tid, onDone, toast, keep, have = [] }) {
   );
 }
 
+// টুর্নামেন্টের দল বাছাই: নাম লিখলে মিলে যাওয়া দল (অল্প দল হলে সরাসরি দেখায়)
+function TourTeamPick({ label, teams, value, onChange, exclude }) {
+  const { L } = useL();
+  const [v, setV] = useState("");
+  const cur = teams.find((x) => x.id === value);
+  if (cur) return (
+    <div className="field lc-tpick"><span>{label}</span>
+      <div className="lc-tpick-done"><Pic kind="team" id={cur.id} name={cur.name} size={28} /><b>{cur.name}</b><button type="button" className="link" onClick={() => onChange("")}>{L("বদলান", "Change")}</button></div>
+    </div>
+  );
+  const opts = teams.filter((x) => x.id !== exclude);
+  const q = v.trim().toLowerCase();
+  const few = opts.length <= 6;
+  const hits = !q ? (few ? opts : []) : findTeams(v, opts, 6);
+  return (
+    <div className="field lc-tpick"><span>{label}</span>
+      {!few && <input value={v} onChange={(e) => setV(e.target.value)} placeholder={L("দলের নাম লিখুন", "Type a team name")} autoComplete="off"
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (hits.length === 1) onChange(hits[0].id); } }} />}
+      {hits.length > 0 && <div className="lc-tsug">{hits.map((t) => <button key={t.id} type="button" className="lc-tsug-r" onClick={() => { onChange(t.id); setV(""); }}><Pic kind="team" id={t.id} name={t.name} size={28} /><span>{L(t.name_bn || t.name, t.name)}</span></button>)}</div>}
+      {q && !hits.length && <small className="muted">{L("এই নামে টুর্নামেন্টে কোনো দল নেই", "No team in this tournament by that name")}</small>}
+    </div>
+  );
+}
+
 function AddFixture({ t, teams, onClose, onDone, onTeams, toast }) {
   const { L } = useL();
   const [a, setA] = useState(""); const [b, setB] = useState("");
@@ -2843,8 +2867,8 @@ function AddFixture({ t, teams, onClose, onDone, onTeams, toast }) {
         <h3>{L("ম্যাচ যোগ করুন", "Add a match")}</h3>
         {teams.length < 2 ? <><p className="muted">{L(`ম্যাচের জন্য অন্তত দুটো দল লাগবে। এখন আছে ${teams.length ? "একটা" : "একটাও না"}। এখানেই যোগ করুন:`, `A match needs two teams. Add them here:`)}</p>{teams.map((x) => <span key={x.id} className="chip on tf-tchip">{x.name}</span>)}<AddTourTeam tid={t.id} keep have={teams.map((x) => x.id)} onDone={onTeams} toast={toast} /></> : (
           <>
-            <label className="field"><span>{L("প্রথম দল", "Team 1")}</span><select value={a} onChange={(e) => setA(e.target.value)}><option value="">—</option>{teams.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
-            <label className="field"><span>{L("দ্বিতীয় দল", "Team 2")}</span><select value={b} onChange={(e) => setB(e.target.value)}><option value="">—</option>{teams.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+            <TourTeamPick label={L("প্রথম দল", "Team 1")} teams={teams} value={a} onChange={setA} exclude={b} />
+            <TourTeamPick label={L("দ্বিতীয় দল", "Team 2")} teams={teams} value={b} onChange={setB} exclude={a} />
             <label className="field"><span>{L("পর্ব (ঐচ্ছিক)", "Stage (optional)")}</span><input value={stage} onChange={(e) => setStage(e.target.value)} placeholder={L("যেমন: গ্রুপ পর্ব, সেমিফাইনাল, ফাইনাল", "e.g. Group, Semi-final, Final")} maxLength={40} /></label>
             <div className="lc-chips lc-stage-q">{[L("গ্রুপ পর্ব", "Group"), L("কোয়ার্টার ফাইনাল", "Quarter-final"), L("সেমিফাইনাল", "Semi-final"), L("ফাইনাল", "Final")].map((x) => <button type="button" key={x} className={"chip" + (stage === x ? " on" : "")} onClick={() => setStage(stage === x ? "" : x)}>{x}</button>)}</div>
             <p className="muted lc-note">{L("\"ফাইনাল\" লিখলে সেই ম্যাচের ফল থেকে রোল অব অনারে চ্যাম্পিয়ন আর রানার্স আপ উঠবে; সেমিফাইনাল-ফাইনাল পয়েন্ট টেবিলে গোনা হয় না।", "A \"Final\" fills the roll of honour; knockouts aren't counted in the table.")}</p>
@@ -3998,6 +4022,32 @@ function NewSeasonSheet({ t, n, onClose, toast }) {
 }
 
 // ═════════ খোঁজ: ক্লাব, টুর্নামেন্ট (SPL-এর মতো ছোট নামেও), খেলোয়াড় ═════════
+// দল খোঁজা (নতুন ম্যাচ, টুর্নামেন্টের ম্যাচ): সাইটের সব দল একবার এনে রাখা
+let TEAMS = null;
+export const teamsData = () => (TEAMS ||= sb.from("lc_teams").select("id,name,name_bn,short,code,place").eq("hidden", false).limit(3000).then(okr).catch((e) => { TEAMS = null; throw e; }));
+// লেখার সঙ্গে মেলানো: বাংলা/ইংরেজি নাম (উচ্চারণ ধরে), সংক্ষেপ, কোড হুবহু; prefer-এর দল সমান মিলে আগে
+export function findTeams(q, list, max = 6, prefer = null) {
+  q = (q || "").trim();
+  if (!q) return [];
+  const Q = q.toUpperCase();
+  // উচ্চারণ-আন্দাজে XI, 11, একাদশ, Team, FC-র মতো সাধারণ শব্দ বাদ (নইলে সব দলই মেলে)
+  const GEN = /(^|\s)(xi|11|১১|একাদশ|team|টিম|fc|cc|club|ক্লাব)(?=\s|$)/gi;
+  const score = (x) => {
+    if (x.code && x.code.toUpperCase() === Q) return -1;
+    const full = [x.name, x.name_bn, x.short];
+    const sc = lcScore(q, full);
+    if (sc == null || sc <= 3) return sc;
+    const core = full.filter(Boolean).map((n) => n.replace(GEN, " ").trim()).filter((n) => n.length >= 2);
+    return core.length ? lcScore(q, core) : null;
+  };
+  const all = list.map((x) => [x, score(x)]).filter(([, sc]) => sc != null);
+  // লেখায় সত্যিকারের মিল (০-৩) থাকলে উচ্চারণ-আন্দাজের (৪+) দূরের মিল বাদ
+  const text = all.some(([, sc]) => sc <= 3);
+  const best = Math.min(...all.map(([, sc]) => sc));
+  return all.filter(([, sc]) => (text ? sc <= 3 : sc <= best + 0.5))
+    .sort((a, b) => a[1] - b[1] || (prefer ? (prefer.has(b[0].id) - prefer.has(a[0].id)) : 0) || a[0].name.localeCompare(b[0].name))
+    .slice(0, max).map(([x, sc]) => ({ ...x, exact: sc <= 0 }));
+}
 let SRCH = null;
 export const srchData = () => (SRCH ||= Promise.all([
   sb.from("lc_teams").select("id,name,name_bn,short,code,place").eq("hidden", false).limit(2000).then(okr),
