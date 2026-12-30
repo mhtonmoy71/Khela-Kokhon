@@ -3766,3 +3766,27 @@ svg .b-on { display: none; }
   .lc-scoring .lc-k { height: 56px; }
   .lc-scoring .lc-k.wide2 { grid-column: span 4; height: 38px; font-size: 14px; border-radius: 12px; }
 }
+
+/* ওয়াইড/নো-বল: এক চাপে, চেপে ধরলে বাড়তি রান */
+.lc-k.ex { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1.15; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.lc-k.ex small { font-size: 9.5px; font-weight: 600; opacity: .65; color: var(--muted); }
+/* সন্দেহজনক বলের সতর্কতা */
+.lc-warn { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; background: color-mix(in srgb, var(--amber) 16%, var(--card)); border: 1px solid color-mix(in srgb, var(--amber) 45%, transparent); font-size: 13px; font-weight: 600; animation: lcWarnIn .2s ease-out; }
+.lc-warn span { flex: 1; }
+.lc-warn .btn.sm { padding: 6px 10px; font-size: 12.5px; white-space: nowrap; }
+.lc-warn .link { font-size: 12.5px; white-space: nowrap; }
+@keyframes lcWarnIn { from { opacity: 0; transform: translateY(6px); } }
+.lc-sun-b.on { background: #f59e0b; color: #fff; border-color: transparent; }
+/* রোদের মোড: সাদা পটভূমি, কালো গাঢ় অক্ষর, মোটা রেখা */
+.lc-sun body, .lc-sun .app { background: #fff !important; }
+.lc-sun .lc { --text: #000; --muted: #222; --line: #000; --card: #fff; color: #000; }
+.lc-sun .lc-board-score { background: #000 !important; }
+.lc-sun .lc-board-score * { color: #fff !important; }
+.lc-sun .lc-k { border: 2px solid #000 !important; box-shadow: none !important; font-size: 26px; font-weight: 900; color: #000; }
+.lc-sun .lc-k.four { background: #0a7a2f !important; color: #fff !important; border-color: #0a7a2f !important; }
+.lc-sun .lc-k.six { background: #4b1aa0 !important; color: #fff !important; border-color: #4b1aa0 !important; }
+.lc-sun .lc-k.out { background: #c00 !important; color: #fff !important; border-color: #c00 !important; }
+.lc-sun .lc-k.ex { color: #7a3d00 !important; font-size: 16px; }
+.lc-sun .lc-k.ex small { color: #000; opacity: .8; font-size: 10.5px; }
+.lc-sun .lc-pad-grid { background: #fff !important; backdrop-filter: none !important; border-top: 2px solid #000 !important; }
+.lc-sun .lc-sc-row b, .lc-sun .lc-sc-row span { font-weight: 800; }
