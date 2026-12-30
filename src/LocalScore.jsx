@@ -321,6 +321,8 @@ export function ScorePage({ id, user, goProfile, toast }) {
   const inflight = useRef(new Set());
   const flushing = useRef(false);
   const mRef = useRef(null);
+  // স্কোর তোলার সময় মনোযোগের মোড: নিচের ন্যাভ আর সাইটের মাথা লুকানো, কি-প্যাড সবসময় নিচে আটকে থাকে
+  useEffect(() => { document.documentElement.classList.add("lc-scoring"); return () => document.documentElement.classList.remove("lc-scoring"); }, []);
   const load = async () => {
     const [mm, bb] = await Promise.all([lc.match(id), lc.balls(id)]);
     // ফোনে জমা থাকা বল (আগের বার নেট ছিল না) সার্ভারের বলের পরে জুড়ে দেওয়া
