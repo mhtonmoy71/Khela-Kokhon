@@ -2493,7 +2493,7 @@ function Footer({ comps = [] }) {
         <div className="foot-about">
         <div className="foot-brand"><Logo size={36} /><b>খেলা কখন<span>?</span></b></div>
         <div className="foot-tag">{bn ? "ম্যাচের ঘড়ি আপনার হাতে" : "The match clock in your hands"}</div>
-        <p className="foot-desc">{bn ? "ইউরোপের ফুটবল থেকে দেশের মাঠ, সব ম্যাচের তথ্য এক প্ল্যাটফর্মে। পাড়া থেকে বিশ্ববিদ্যালয়, নিজেদের ক্রিকেট টুর্নামেন্টের লাইভ স্কোরিংও এখানে। সাথে কুইজ, দৈনিক চ্যালেঞ্জ আর প্রেডিকশন গেম।" : "From European football to the game at home, every match on one platform. Ball-by-ball live scoring for local and university cricket tournaments. Plus quizzes, a daily challenge and a prediction game."}</p>
+        <p className="foot-desc">{FB_OFF ? (bn ? "পাড়া, অফিস, স্কুল-কলেজ আর বিশ্ববিদ্যালয়ের ক্রিকেট, বল বাই বল লাইভ স্কোর, স্কোরকার্ড, টুর্নামেন্ট আর খেলোয়াড়ের পরিসংখ্যান, সব বাংলায়। নিজের ম্যাচ স্কোর করুন বিনা খরচে। সাথে কুইজ আর দৈনিক চ্যালেঞ্জ।" : "Ball-by-ball live scores, scorecards, tournaments and player stats for neighbourhood, office, school and university cricket. Score your own match for free. Plus quizzes and a daily challenge.") : bn ? "ইউরোপের ফুটবল থেকে দেশের মাঠ, সব ম্যাচের তথ্য এক প্ল্যাটফর্মে। পাড়া থেকে বিশ্ববিদ্যালয়, নিজেদের ক্রিকেট টুর্নামেন্টের লাইভ স্কোরিংও এখানে। সাথে কুইজ, দৈনিক চ্যালেঞ্জ আর প্রেডিকশন গেম।" : "From European football to the game at home, every match on one platform. Ball-by-ball live scoring for local and university cricket tournaments. Plus quizzes, a daily challenge and a prediction game."}</p>
         <div className="foot-social">
           <a href="https://www.facebook.com/khelakokhon" target="_blank" rel="noopener noreferrer" aria-label="Facebook"><FbIcon /></a>
           <a href="mailto:khelakokhon@gmail.com" aria-label="Email"><MailIcon /></a>
@@ -6570,6 +6570,15 @@ let FB_OFF = false;
 // ── অ্যাপ খুললে প্রথম পাতা (প্রোফাইল → সেটিংস): "football" (আগের মতো), "cricket", বা "last" (শেষবার যে খেলায় ছিলেন)
 //    শুধু একদম শুরুর ঠিকানায় ("/") খুললে; অন্য লিংকে খুললে সেই পাতাই
 (() => {
+  // ফুটবল বন্ধ: পুরোনো ফুটবলের লিংকে এলে প্রথম আঁকার আগেই ক্রিকেট/কুইজে (এক মুহূর্তও ফুটবলের পাতা নয়)
+  try {
+    if (siteFlags().football_off && stored("kk_adm", "") !== "1") {
+      const p = location.pathname;
+      const to = /^\/(league|team|player|match)\/|^\/(bangladesh|matches)\/?$/.test(p) ? "/local" : /^\/leagues\/?$/.test(p) ? "/local/tournaments"
+        : /^\/(predict|join)(\/|$)/.test(p) ? (ls.get("quiz_last", "daily") === "quiz" ? "/quiz/play" : "/quiz/daily") : null;
+      if (to) { history.replaceState(history.state, "", to); return; }
+    }
+  } catch { /* ignore */ }
   try {
     if (location.pathname !== "/" || !(LOCAL_FOR_ALL || stored("kk_local", "") === "1")) return;
     if (siteFlags().football_off && stored("kk_adm", "") !== "1") { history.replaceState(history.state, "", "/local" + location.search + location.hash); return; }
@@ -6694,13 +6703,13 @@ function Nav({ tab, go, sp }) {
     return () => ro.disconnect();
   }, [active]);
   useEffect(() => {
-    if (!sp.on || sp.only || !sp.here || stored("kk_sport_tip", "") === "1") return;
+    if (!sp.on || sp.only || !sp.known || !sp.here || stored("kk_sport_tip", "") === "1") return;
     const a = setTimeout(() => setTip(true), 1500), b = setTimeout(() => { setTip(false); store("kk_sport_tip", "1"); }, 7500);
     return () => { clearTimeout(a); clearTimeout(b); };
-  }, [sp.on, sp.here]);
+  }, [sp.on, sp.here, sp.only, sp.known]);   // ফুটবল বন্ধের খবর পরে এলেও আগের টাইমার বাতিল
   return (
     <nav className="nav">
-      {tip && <div className="sf-tip" onClick={() => setTip(false)}>{sp.sport === "cricket" ? (lang === "bn" ? "আবার চাপলে ফুটবল" : "Tap again for football") : lang === "bn" ? "আবার চাপলে ক্রিকেট" : "Tap again for cricket"}</div>}
+      {tip && !sp.only && <div className="sf-tip" onClick={() => setTip(false)}>{sp.sport === "cricket" ? (lang === "bn" ? "আবার চাপলে ফুটবল" : "Tap again for football") : lang === "bn" ? "আবার চাপলে ক্রিকেট" : "Tap again for cricket"}</div>}
       <div className="nav-in" ref={inRef} onPointerDown={(e) => { const b = e.target.closest("[data-tab]"); if (b) setPress(b.dataset.tab); else if (e.target.closest(".nav-ask")) setPress("__ask"); }}>
         <span className={"nav-pill" + (pill?.on ? "" : " off") + (pill?.anim ? " anim" : "")} style={pill ? { transform: `translateX(${pill.x}px)`, width: pill.w } : undefined} aria-hidden="true" />
         {TABS.map(({ id, Icon, center }) => center ? (
@@ -6709,11 +6718,11 @@ function Nav({ tab, go, sp }) {
           </button>
         ) : id === "matches" && sp.on ? (
           <button key={id} data-tab={id} className={active === id ? "on" : ""} onClick={() => { setTip(false); S.click(go); }} aria-label={S.label}>
-            <SportFlip sport={sp.sport} hint={sp.here && !sp.only} />{S.label}
+            <SportFlip sport={sp.sport} hint={sp.here && !sp.only && sp.known} />{S.label}
           </button>
         ) : id === "leagues" && sp.on ? (
           <button key={id} data-tab={id} className={active === id ? "on" : ""} onClick={() => lgClick(sp, sp.lgHere, go)}>
-            <SportFlip sport={sp.sport} hint={sp.lgHere && !sp.only} F={TrophyIcon} B={TrophyIcon} />{sp.sport === "cricket" ? (lang === "bn" ? "টুর্নামেন্ট" : <span className="nav-fit">Tournaments</span>) : t(id)}
+            <SportFlip sport={sp.sport} hint={sp.lgHere && !sp.only && sp.known} F={TrophyIcon} B={TrophyIcon} />{sp.sport === "cricket" ? (lang === "bn" ? "টুর্নামেন্ট" : <span className="nav-fit">Tournaments</span>) : t(id)}
           </button>
         ) : (
           <button key={id} data-tab={id} className={active === id ? "on" : ""} onClick={() => (id === "predict" ? nav.openGames() : go(id))}>
@@ -6831,12 +6840,13 @@ export default function App() {
   const [teamsById, setTeamsById] = useState({});
   const [user, setUser] = useState(null);
   const [site, setSite] = useState(siteFlags);
+  const [siteKnown, setKnown] = useState(() => { try { return !!localStorage.getItem("kk_site"); } catch { return true; } });
   useEffect(() => {
     if (DEMO) return;
     // প্রথমবার index.html আগেই জিজ্ঞেস করে রেখেছে, সেটাই ব্যবহার
     let first = window.__kkSiteP;
     const pull = () => (first || fetch("/api/extra?type=site").then((r) => (r.ok ? r.json() : null))).then((d) => {
-      first = null;
+      first = null; setKnown(true);
       if (!d?.ok) return;
       const v = { football_off: !!d.football_off };
       try { localStorage.setItem("kk_site", JSON.stringify(v)); } catch { /* ignore */ }
@@ -7067,6 +7077,7 @@ export default function App() {
     here: (view?.kind === "local" && !/^\/local\/(tournaments|t\/|score|new)/.test(lpath) && !/\/(score|start)$/.test(lpath)) || (!view && tab === "matches") };
   sp.lgHere = sp.on && lgHere(sp, tab, view);
   sp.only = fbOff;
+  sp.known = siteKnown || DEMO;   // প্রথমবার সার্ভারের উত্তর আসার আগে ফুটবলের কোনো ইঙ্গিত নয়
   // ফুটবলের পাতায় এলে (পুরোনো লিংক, পেছনে যাওয়া) ক্রিকেটের পাতায়
   // প্রেডিকশনও ফুটবলের: তখন গেম মানে কুইজ
   const fbPage = fbOff && ((!view && (tab === "matches" || tab === "leagues" || tab === "predict")) || ["league", "team", "player", "match"].includes(view?.kind));
