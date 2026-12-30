@@ -162,6 +162,9 @@
       // শুরুর বড় লোগো (ফোনের নিজের স্প্ল্যাশের মাপ) থেকে ছোট হওয়ার অনুপাত
       try { document.getElementById('splash').style.setProperty('--k', (Math.min(innerWidth * 0.493, 240) / 104).toFixed(3)); } catch (e) {}
       try { if (sessionStorage.getItem('kk_quiet')) { sessionStorage.removeItem('kk_quiet'); document.getElementById('splash').classList.add('quiet'); } } catch (e) {}
+      // প্রথমবার (ফুটবল চালু/বন্ধের সেটিং ফোনে জমা নেই): এখনই সার্ভারে জিজ্ঞেস, উত্তর আসা পর্যন্ত স্প্ল্যাশ থাকে
+      //   যাতে ফুটবল বন্ধ থাকলে এক মুহূর্তের জন্যও ফুটবলের পাতা না দেখায়
+      try { if (!localStorage.getItem('kk_site')) window.__kkSiteP = fetch('/api/extra?type=site').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); } catch (e) {}
     </script>
 
     <div id="root"><main class="seo-home"><h1>খেলা কখন? - বাংলায় ফুটবলের লাইভ স্কোর</h1><p>খেলা কখন? বাংলাদেশের ফুটবলপ্রেমীদের জন্য বাংলা ভাষার ফুটবল প্ল্যাটফর্ম। চ্যাম্পিয়নস লিগ, প্রিমিয়ার লিগ, লা লিগা, বুন্দেসলিগা, সিরি আ, লিগ ওয়ান, সৌদি প্রো লিগ, এমএলএস, বাংলাদেশ ফুটবল লিগ আর বাংলাদেশ জাতীয় দলের সব খেলার সময় বাংলাদেশ সময়ে, লাইভ স্কোর, লাইনআপ, পয়েন্ট টেবিল আর বাংলায় কমেন্টারি।</p><p>খেলা শুরুর আগে স্কোর প্রেডিক্ট করে পয়েন্ট জিতুন, বন্ধুদের সাথে লিগ খুলুন, প্রতিদিনের ফুটবল কুইজে অংশ নিন। পুরোপুরি বিনা মূল্যে।</p><p>সাথে লোকাল ক্রিকেট: পাড়া, অফিস, স্কুল-কলেজ আর বিশ্ববিদ্যালয়ের আন্তঃবিভাগ ও আন্তঃহল টুর্নামেন্টের প্রতিটি বল ফোনে স্কোর করুন, লিংকে সবাই দেখবে লাইভ স্কোর। পুরো স্কোরকার্ড, পয়েন্ট টেবিল, পরিসংখ্যান, রোল অব অনার আর খেলোয়াড়ের ক্যারিয়ার।</p><nav><a href="/leagues">সব লিগ</a> · <a href="/bangladesh">বাংলাদেশ দল</a> · <a href="/league/PL">প্রিমিয়ার লিগ</a> · <a href="/league/CL">চ্যাম্পিয়নস লিগ</a> · <a href="/predict">প্রেডিকশন</a> · <a href="/quiz/daily">দৈনিক কুইজ</a> · <a href="/local">লোকাল ক্রিকেট</a> · <a href="/faq">প্রশ্নোত্তর</a> · <a href="/about">আমাদের কথা</a></nav></main></div><!--/root-->
@@ -173,15 +176,17 @@
         const sp = document.getElementById('splash');
         const minMs = !sp ? 0 : sp.classList.contains('quiet') ? 0 : sp.classList.contains('app') ? 1450 : 1050;
         // চুপচাপ রিলোডে অ্যাপ আঁকা হলেই (ছবি লোডের অপেক্ষা ছাড়া) পর্দা সরানো
-        if (sp && sp.classList.contains('quiet')) { document.addEventListener('DOMContentLoaded', () => { sp.classList.add('hide'); setTimeout(() => sp.remove(), 300); }); return; }
+        if (sp && sp.classList.contains('quiet') && !window.__kkSiteP) { document.addEventListener('DOMContentLoaded', () => { sp.classList.add('hide'); setTimeout(() => sp.remove(), 300); }); return; }
         let gone = false;
-        const close = () => {
+        // প্রথমবারের সেটিং আসা পর্যন্ত (সর্বোচ্চ ২.৫ সে.), তারপর অ্যাপ ঠিক পাতায় যেতে একটু সময়
+        const siteReady = window.__kkSiteP ? Promise.race([window.__kkSiteP.then(() => new Promise((r) => setTimeout(r, 120))), new Promise((r) => setTimeout(r, 2500))]) : Promise.resolve();
+        const close = () => siteReady.then(() => {
           if (gone || !sp) return; gone = true;
           setTimeout(() => {
             sp.classList.add('out');
             setTimeout(() => { sp.classList.add('hide'); setTimeout(() => sp.remove(), 300); }, 140);
           }, Math.max(80, minMs - (performance.now() - t0)));
-        };
+        });
         // অ্যাপ প্রথম তথ্যসহ আঁকা হলে 'kk-ready' পাঠায়; না এলে পাতা লোড হলে, তাতেও না হলে ৬ সেকেন্ডে
         window.addEventListener('kk-ready', close);
         window.addEventListener('load', () => setTimeout(close, 400));
