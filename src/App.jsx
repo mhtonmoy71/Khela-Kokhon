@@ -6702,7 +6702,7 @@ function Nav({ tab, go, sp }) {
           </button>
         ) : id === "leagues" && sp.on ? (
           <button key={id} data-tab={id} className={active === id ? "on" : ""} onClick={() => lgClick(sp, sp.lgHere, go)}>
-            <SportFlip sport={sp.sport} hint={sp.lgHere} F={TrophyIcon} B={TrophyIcon} />{sp.sport === "cricket" ? (lang === "bn" ? "টুর্নামেন্ট" : "Tournaments") : t(id)}
+            <SportFlip sport={sp.sport} hint={sp.lgHere} F={TrophyIcon} B={TrophyIcon} />{sp.sport === "cricket" ? (lang === "bn" ? "টুর্নামেন্ট" : "Tourneys") : t(id)}
           </button>
         ) : (
           <button key={id} data-tab={id} className={active === id ? "on" : ""} onClick={() => (id === "predict" ? nav.openGames() : go(id))}>
