@@ -6833,7 +6833,10 @@ export default function App() {
   const [site, setSite] = useState(siteFlags);
   useEffect(() => {
     if (DEMO) return;
-    const pull = () => fetch("/api/extra?type=site").then((r) => (r.ok ? r.json() : null)).then((d) => {
+    // প্রথমবার index.html আগেই জিজ্ঞেস করে রেখেছে, সেটাই ব্যবহার
+    let first = window.__kkSiteP;
+    const pull = () => (first || fetch("/api/extra?type=site").then((r) => (r.ok ? r.json() : null))).then((d) => {
+      first = null;
       if (!d?.ok) return;
       const v = { football_off: !!d.football_off };
       try { localStorage.setItem("kk_site", JSON.stringify(v)); } catch { /* ignore */ }
